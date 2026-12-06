@@ -17,7 +17,6 @@ import { MOVEMENTS } from "./holdings";
 import { getParty } from "./parties";
 import { findMatchesMadeBy, type MatchMade } from "./pending";
 import { getStartDate } from "./setup";
-import { findSharedNumbers, isNumberShared } from "./shared-numbers";
 
 /**
  * What went out to one party and came back from it between two dates, month by
@@ -53,10 +52,6 @@ export async function reportStockCard(
   }
   const shown = gases.filter((gas) => used.has(gas.id)).map(({ id, name }) => ({ id, name }));
   const matched = await findMatchesMadeBy(db, [...new Set(inRange.map((line) => line.billId))]);
-  const shared = await findSharedNumbers(db, [
-    ...lines.flatMap((line) => [line.number, ...(line.challan ? [line.challan.number] : [])]),
-    ...matched.map((match) => match.number),
-  ]);
   const opening = shown.map((gas) => ({ gas, quantity: held.get(gas.id) ?? 0 }));
 
   // A month that has not come has nothing to say unless a bill is dated in it, or
@@ -70,7 +65,7 @@ export async function reportStockCard(
     const ofMonth = byMonth.get(month) ?? [];
     ofMonth.forEach(hold);
     const bills = [...grouped(ofMonth, (line) => line.billId).values()].map((ofBill) =>
-      asBill(ofBill, shown, matched, shared),
+      asBill(ofBill, shown, matched),
     );
     return { month, gases: figuresOf(shown, ofMonth, held), bills };
   });
@@ -136,22 +131,16 @@ function figuresOf(
 }
 
 /** A bill as the card lists it, from its lines. */
-function asBill(
-  lines: Line[],
-  gases: StockCard["gases"],
-  matched: MatchMade[],
-  shared: Set<string>,
-): StockCardBill {
+function asBill(lines: Line[], gases: StockCard["gases"], matched: MatchMade[]): StockCardBill {
   // There is a bill only where there are lines.
   const { billId, billType, number, date, writeOffReason, challan } = lines[0]!;
   return {
     id: billId,
     type: billType,
     number,
-    numberShared: isNumberShared(shared, { type: billType, number }),
     date,
     writeOffReason,
-    challan: challan && { ...challan, numberShared: shared.has(challan.number.toLowerCase()) },
+    challan,
     gases: gases.flatMap((gas) => {
       const ofGas = lines.filter((line) => line.gasId === gas.id);
       if (ofGas.length === 0) {
@@ -160,14 +149,8 @@ function asBill(
       const quantity = ofGas.reduce((sum, line) => sum + Math.abs(line.quantity), 0);
       const against = matched
         .filter((part) => part.clearingBillId === billId && part.gasId === gas.id)
-        .map(({ billId: id, type, number, date, quantity }) => ({
-          bill: {
-            id,
-            type,
-            number,
-            date: fromDatabaseDate(date),
-            numberShared: isNumberShared(shared, { type, number }),
-          },
+        .map(({ billId: id, type, number, quantity }) => ({
+          bill: { id, type, number },
           quantity,
         }));
       // Only a return from a customer can bring back more than is matched.
@@ -188,7 +171,7 @@ interface Line {
   date: string;
   writeOffReason: StockCardBill["writeOffReason"];
   /** The challan a return was written on. */
-  challan: Omit<NonNullable<StockCardBill["challan"]>, "numberShared"> | null;
+  challan: StockCardBill["challan"];
   gasId: string;
   /** What it brought to the party, so below zero when it took from it. */
   quantity: number;
@@ -205,12 +188,11 @@ async function findLines(db: Database, partyId: string, to: string): Promise<Lin
       date: Date;
       challanId: string | null;
       challanNumber: string | null;
-      challanDate: Date | null;
     })[]
   >`
     SELECT b.id AS "billId", b.type::text AS "billType",
            b.number::text AS number, b.date, b.write_off_reason::text AS "writeOffReason",
-           c.id AS "challanId", c.number::text AS "challanNumber", c.date AS "challanDate",
+           c.id AS "challanId", c.number::text AS "challanNumber",
            m.gas_id AS "gasId", m.quantity
       FROM (${MOVEMENTS}) m
       JOIN bills b ON b.id = m.bill_id
@@ -218,11 +200,9 @@ async function findLines(db: Database, partyId: string, to: string): Promise<Lin
      WHERE m.party_id = ${partyId}::uuid AND m.date <= ${to}::date
      ORDER BY b.date, b.entered_at, (b.challan_id IS NOT NULL), b.id, m.line_no
   `;
-  return rows.map(({ challanId, challanNumber, challanDate, ...row }) => ({
+  return rows.map(({ challanId, challanNumber, ...row }) => ({
     ...row,
     date: fromDatabaseDate(row.date),
-    challan: challanId
-      ? { id: challanId, number: challanNumber!, date: fromDatabaseDate(challanDate!) }
-      : null,
+    challan: challanId ? { id: challanId, number: challanNumber! } : null,
   }));
 }

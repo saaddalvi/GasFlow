@@ -12,7 +12,6 @@ import { containing, type Database, type Transaction } from "../database";
 import { fromDatabaseDate, toDatabaseDate } from "../database-date";
 import type { Prisma } from "../generated/prisma/client";
 import { Refusal } from "../refusal";
-import { findSharedNumbers, isNumberShared } from "./shared-numbers";
 import {
   countChallanEmpties,
   countDispatchReturns,
@@ -36,7 +35,7 @@ export async function getBill(db: Database, billId: string): Promise<Bill> {
       ...SUMMARY,
       ...CONTENT,
       slipNumber: true,
-      challan: { select: { id: true, number: true, date: true } },
+      challan: { select: { id: true, number: true } },
       enteredBy: { select: STAFF },
       enteredAt: true,
       cancelReason: true,
@@ -55,17 +54,8 @@ export async function getBill(db: Database, billId: string): Promise<Bill> {
   const { enteredAt, cancelReason, cancelNotes, cancelledBy, cancelledAt, revisions, ...rest } =
     bill;
   const last = revisions.at(-1);
-  const { challan, ...own } = rest;
-  const shared = await findSharedNumbers(db, [own.number, ...(challan ? [challan.number] : [])]);
   return {
-    ...asReported(own),
-    numberShared: isNumberShared(shared, own),
-    challan: challan && {
-      id: challan.id,
-      number: challan.number,
-      date: fromDatabaseDate(challan.date),
-      numberShared: shared.has(challan.number.toLowerCase()),
-    },
+    ...asReported(rest),
     enteredAt: enteredAt.toISOString(),
     lastCorrection: last
       ? { correctedBy: last.replacedBy, correctedAt: last.replacedAt.toISOString() }
@@ -139,14 +129,9 @@ export async function listBills(db: Database, query: BillListQuery) {
   const ids = bills.map((bill) => bill.id);
   const counts = await countDispatchReturns(db, ids);
   const empties = await countChallanEmpties(db, ids);
-  const shared = await findSharedNumbers(
-    db,
-    bills.filter(({ type }) => type === "dispatch").map(({ number }) => number),
-  );
   return {
     bills: bills.map((bill) => ({
       ...asReported(bill),
-      numberShared: isNumberShared(shared, bill),
       returns: counts.get(bill.id) ?? null,
       emptiesReturned: bill.type === "dispatch" ? (empties.get(bill.id) ?? 0) : null,
     })),

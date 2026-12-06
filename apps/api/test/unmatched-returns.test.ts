@@ -94,13 +94,7 @@ test("unmatched cylinders are listed oldest first, one row for each return and g
     name: string,
     quantity: number,
   ) => ({
-    return: {
-      id: received.id,
-      number: received.number,
-      numberShared: false,
-      date,
-      challan: received.challan,
-    },
+    return: { id: received.id, number: received.number, date, challan: received.challan },
     customer: { id: party.id, name: party.name },
     gas: { id: gas(name).id, name },
     quantity,

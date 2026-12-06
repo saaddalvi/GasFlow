@@ -44,7 +44,6 @@ test("each party is listed by name with what it holds now and its last bill", as
           id: sent.id,
           type: "dispatch",
           number: "1234",
-          numberShared: false,
           date: "2026-11-20",
         },
       },

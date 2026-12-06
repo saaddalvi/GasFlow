@@ -43,7 +43,7 @@ export type PendingQuery = z.infer<typeof pendingQuerySchema>;
 
 /** One gas on one dispatch bill or opening stock. */
 export const pendingRowSchema = z.object({
-  bill: billSchema.pick({ id: true, type: true, number: true, numberShared: true, date: true }),
+  bill: billSchema.pick({ id: true, type: true, number: true, date: true }),
   gas: gasSchema.pick({ id: true, name: true }),
   sent: z.int().positive(),
   returned: z.int().nonnegative(),
@@ -127,13 +127,7 @@ export type UnmatchedListQuery = z.infer<typeof unmatchedListQuerySchema>;
 
 /** The unmatched cylinders of one gas on one return. */
 export const unmatchedRowSchema = z.object({
-  return: billSchema.pick({
-    id: true,
-    number: true,
-    numberShared: true,
-    date: true,
-    challan: true,
-  }),
+  return: billSchema.pick({ id: true, number: true, date: true, challan: true }),
   customer: billPartySchema.pick({ id: true, name: true }),
   gas: gasSchema.pick({ id: true, name: true }),
   quantity: z.int().positive(),
