@@ -20,7 +20,7 @@ export function CancelBill({
   offered,
 }: {
   billId: string;
-  /** What staff call the bill, such as "Cash memo 88". */
+  /** What staff call the bill, such as "Challan 88". */
   name: string;
   /** Whether to ask. The box that confirms outlasts this, to say why it was refused. */
   offered: boolean;

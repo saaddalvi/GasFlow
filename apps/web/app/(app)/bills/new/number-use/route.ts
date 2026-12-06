@@ -2,7 +2,7 @@ import { auth } from "@clerk/nextjs/server";
 import { billNumberUseQuerySchema } from "@gasflow/shared";
 import { fetchNumberUse } from "@/lib/api";
 
-/** Whether a bill number is taken, for the new bill form to say while it is typed. */
+/** Whether a challan number is taken, for the new bill form to say while it is typed. */
 export async function GET(request: Request) {
   await auth.protect();
   const asked = Object.fromEntries(new URL(request.url).searchParams);
