@@ -84,17 +84,6 @@ model Staff {
   @@map("staff")
 }
 
-model Vehicle {
-  id     String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  /// Case-insensitive, so that lists sort by plate whatever its capitals.
-  plate  String  @db.Citext
-  label  String?
-  active Boolean @default(true)
-  bills  Bill[]
-
-  @@map("vehicles")
-}
-
 enum BillType {
   opening_stock
   dispatch
@@ -164,7 +153,6 @@ model Bill {
   fromPartyId    String?         @map("from_party_id") @db.Uuid
   /// Who receives them. Null when they leave the business.
   toPartyId      String?         @map("to_party_id") @db.Uuid
-  vehicleId      String?         @map("vehicle_id") @db.Uuid
   notes          String?
   /// The paper return slip's number, noted on a return from a customer. Unlike
   /// the bill number, it need not be unique.
@@ -175,7 +163,6 @@ model Bill {
   enteredAt      DateTime        @map("entered_at") @db.Timestamptz(3)
   fromParty      Party?          @relation("bills_from", fields: [fromPartyId], references: [id], onDelete: Restrict)
   toParty        Party?          @relation("bills_to", fields: [toPartyId], references: [id], onDelete: Restrict)
-  vehicle        Vehicle?        @relation(fields: [vehicleId], references: [id], onDelete: Restrict)
   /// These four say who cancelled the bill, when and why. A check in the
   /// migration requires all but the notes on a cancelled bill, and allows none of
   /// the four on a posted one.

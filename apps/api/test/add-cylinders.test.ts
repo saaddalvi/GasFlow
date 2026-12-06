@@ -28,7 +28,6 @@ test("an admin adds cylinders to the shop, and the totals rise", async () => {
     status: "posted",
     from: null,
     to: { id: shop.id, type: "shop" },
-    vehicle: null,
     notes: "Bought new.",
     lines: [
       { gas: { name: "Medical oxygen" }, fillState: "empty", quantity: 10 },

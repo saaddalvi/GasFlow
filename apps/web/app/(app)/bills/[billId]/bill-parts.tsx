@@ -1,4 +1,4 @@
-import { WRITE_OFF_REASON_NAMES, FILL_STATE_NAMES, vehicleName } from "@gasflow/shared";
+import { WRITE_OFF_REASON_NAMES, FILL_STATE_NAMES } from "@gasflow/shared";
 import type { Bill, BillParty } from "@gasflow/shared";
 import Link from "next/link";
 import { BILL_PARTY_TYPE_NAMES } from "@/lib/party-types";
@@ -23,24 +23,19 @@ export function DetailList({ details }: { details: [label: string, value: React.
   );
 }
 
-/** Who the cylinders moved between and why, what carried them and what was noted. */
+/** Who the cylinders moved between and why, and what was noted. */
 export function movementDetails({
   type,
   from,
   to,
   writeOffReason,
-  vehicle,
   notes,
-}: Pick<Bill, "type" | "from" | "to" | "writeOffReason" | "vehicle" | "notes">): [
-  string,
-  React.ReactNode,
-][] {
+}: Pick<Bill, "type" | "from" | "to" | "writeOffReason" | "notes">): [string, React.ReactNode][] {
   return [
     ["From", from && <PartyName party={from} />],
     // Opening stock names only the party that held it.
     [type === "opening_stock" ? "Party" : "To", to && <PartyName party={to} />],
     ["Write-off reason", writeOffReason && WRITE_OFF_REASON_NAMES[writeOffReason]],
-    ["Vehicle", vehicle && vehicleName(vehicle)],
     ["Notes", notes && <Typed text={notes} />],
   ];
 }

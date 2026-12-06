@@ -40,7 +40,6 @@ import {
 import { getStartDate } from "./setup";
 import { getShop } from "./shop";
 import { findUnmatchedLines, noSuchReturn } from "./unmatched";
-import { noSuchVehicle } from "./vehicles";
 
 // The bill ledger: the one place that changes bills. Each operation checks every
 // rule and writes inside a single transaction, so that a bill is saved whole or
@@ -130,9 +129,6 @@ export async function enterBill(
     if (partyId) {
       refuseUnusableParty(await lockParty(tx, partyId), named);
     }
-    if (columns.vehicleId) {
-      await refuseUnusableVehicle(tx, columns.vehicleId);
-    }
     await refuseUnusableGases(tx, lines);
     const saved = await tx.bill.create({
       data: {
@@ -197,10 +193,6 @@ export function correctBill(
       await refuseUnrecordedDate(tx, entry.date);
       if (entry.partyId && entry.partyId !== alreadyNamed) {
         refuseUnusableParty(parties.get(entry.partyId)!, entry.named);
-      }
-      const { vehicleId } = entry.columns;
-      if (vehicleId && vehicleId !== bill.vehicleId) {
-        await refuseUnusableVehicle(tx, vehicleId);
       }
     }
     const gasesOnBill = new Set(bill.lines.map((line) => line.gasId));
@@ -491,7 +483,7 @@ type Numbering = { typed: string; taken: string } | { prefix: string };
 function entryDetails(bill: NewBill) {
   const named = NAMED_PARTY[bill.type];
   // What a bill has none of unless it is copied from paper, or writes cylinders off.
-  const none = { paperKind: null, vehicleId: null, writeOffReason: null };
+  const none = { paperKind: null, writeOffReason: null };
   if (bill.type === "add_cylinders") {
     const numbering: Numbering = { prefix: "ADD" };
     return { named, partyId: bill.supplierId, columns: none, numbering };
@@ -510,7 +502,7 @@ function entryDetails(bill: NewBill) {
       : `This refiller's slip number ${bill.number} is already in use.`,
   };
   const partyId = bill.type === "dispatch" ? bill.customerId : bill.refillerId;
-  const columns = { ...none, paperKind, vehicleId: bill.vehicleId };
+  const columns = { ...none, paperKind };
   return { named, partyId, columns, numbering };
 }
 
@@ -769,7 +761,6 @@ async function lockBill(tx: Transaction, billId: string) {
       status: true,
       fromPartyId: true,
       toPartyId: true,
-      vehicleId: true,
       // The one relation read here, since a transaction's one connection cannot
       // run the queries for several side by side.
       lines: { select: { gasId: true } },
@@ -992,20 +983,6 @@ function refuseUnusableParty(
   }
   if (!party.active) {
     throw inactiveRefusal(party.name);
-  }
-}
-
-/** Refuses a vehicle that does not exist or is not offered on anything new. */
-async function refuseUnusableVehicle(tx: Transaction, vehicleId: string): Promise<void> {
-  const vehicle = await tx.vehicle.findUnique({
-    where: { id: vehicleId },
-    select: { plate: true, active: true },
-  });
-  if (!vehicle) {
-    throw noSuchVehicle();
-  }
-  if (!vehicle.active) {
-    throw inactiveRefusal(vehicle.plate);
   }
 }
 

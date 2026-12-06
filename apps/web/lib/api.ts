@@ -29,7 +29,6 @@ import {
   stockReportSchema,
   todaySchema,
   unmatchedListSchema,
-  vehicleListSchema,
   type BalanceRegister,
   type BalanceRegisterQuery,
   type Bill,
@@ -74,7 +73,6 @@ import {
   type StockReportQuery,
   type UnmatchedList,
   type UnmatchedListQuery,
-  type VehicleList,
 } from "@gasflow/shared";
 import { refresh } from "next/cache";
 import { balanceRegisterSearch } from "./balance-register-search";
@@ -265,11 +263,6 @@ export function fetchBackup(): Promise<Response> {
 /** Today's date in India. */
 export async function fetchToday(): Promise<string> {
   return todaySchema.parse(await getJson("/api/today")).date;
-}
-
-/** The vehicles in use, and the inactive ones too if asked for. */
-export async function fetchVehicles({ inactive = false } = {}): Promise<VehicleList> {
-  return vehicleListSchema.parse(await getJson(`/api/vehicles?inactive=${inactive}`));
 }
 
 export async function fetchShop(): Promise<Shop> {

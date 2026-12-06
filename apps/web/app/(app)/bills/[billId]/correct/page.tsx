@@ -12,15 +12,7 @@ import { notFound } from "next/navigation";
 import { EmptyState } from "@/components/empty-state";
 import { LoadError } from "@/components/load-error";
 import { PageHeading } from "@/components/page-heading";
-import {
-  fetchBill,
-  fetchGases,
-  fetchMe,
-  fetchStartDate,
-  fetchToday,
-  fetchVehicles,
-  orNull,
-} from "@/lib/api";
+import { fetchBill, fetchGases, fetchMe, fetchStartDate, fetchToday, orNull } from "@/lib/api";
 import { billPath } from "@/lib/routes";
 import { CorrectionForm, type Correctable } from "./correction-form";
 
@@ -31,13 +23,12 @@ export const metadata: Metadata = {
 export default async function CorrectBillPage({ params }: { params: Promise<{ billId: string }> }) {
   await auth.protect();
   const { billId } = await params;
-  const [bill, me, today, setup, gases, vehicles] = await Promise.all([
+  const [bill, me, today, setup, gases] = await Promise.all([
     orNull(fetchBill(billId)),
     orNull(fetchMe()),
     orNull(fetchToday()),
     orNull(fetchStartDate()),
     orNull(fetchGases({ retired: true })),
-    orNull(fetchVehicles({ inactive: true })),
   ]);
   if (bill === undefined) {
     notFound();
@@ -46,7 +37,7 @@ export default async function CorrectBillPage({ params }: { params: Promise<{ bi
   const refusal =
     bill && me && today ? (whyUncorrectable(bill) ?? whyNotCorrect(bill, me, today)) : null;
   const correctable: Correctable | null =
-    bill && me && today && !refusal && setup?.startDate && gases && vehicles
+    bill && me && today && !refusal && setup?.startDate && gases
       ? {
           bill,
           choices: {
@@ -56,9 +47,6 @@ export default async function CorrectBillPage({ params }: { params: Promise<{ bi
             // What the bill already names stays on offer, though no longer in use.
             gases: gases.gases.filter(
               (gas) => gas.active || bill.lines.some((line) => line.gas.id === gas.id),
-            ),
-            vehicles: vehicles.vehicles.filter(
-              (vehicle) => vehicle.active || vehicle.id === bill.vehicle?.id,
             ),
           },
         }

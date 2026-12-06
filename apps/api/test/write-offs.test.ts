@@ -35,7 +35,6 @@ test("an admin writes off cylinders from the shop, and the totals fall", async (
     status: "posted",
     from: { id: shop.id, type: "shop" },
     to: null,
-    vehicle: null,
     writeOffReason: "scrapped",
     notes: "Failed the pressure test.",
     lines: [{ gas: { name: "Medical oxygen" }, fillState: "defective", quantity: 3 }],

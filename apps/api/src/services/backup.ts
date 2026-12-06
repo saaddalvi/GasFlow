@@ -48,7 +48,6 @@ export interface BackupBill {
   from: string | null;
   /** The name of who receives them, or null when they leave the business. */
   to: string | null;
-  vehicle: { plate: string; label: string | null } | null;
   slipNumber: string | null;
   notes: string | null;
   writeOffReason: WriteOffReason | null;
@@ -96,8 +95,6 @@ async function findBills(tx: Transaction, from: string): Promise<BackupBill[]> {
   const bills = await tx.$queryRaw<(Omit<BackupBill, "date"> & { date: Date })[]>`
     SELECT b.type::text AS type, b.paper_kind::text AS "paperKind", b.number::text AS number,
            b.date, b.status::text AS status, f.name::text AS "from", t.name::text AS "to",
-           CASE WHEN v.id IS NOT NULL
-                THEN json_build_object('plate', v.plate, 'label', v.label) END AS vehicle,
            b.slip_number AS "slipNumber", b.notes,
            b.write_off_reason::text AS "writeOffReason",
            b.cancel_reason::text AS "cancelReason", b.cancel_notes AS "cancelNotes",
@@ -110,7 +107,6 @@ async function findBills(tx: Transaction, from: string): Promise<BackupBill[]> {
       FROM bills b
       LEFT JOIN parties f ON f.id = b.from_party_id
       LEFT JOIN parties t ON t.id = b.to_party_id
-      LEFT JOIN vehicles v ON v.id = b.vehicle_id
      WHERE b.date >= ${from}::date
      ORDER BY b.date DESC, b.entered_at DESC, b.id DESC
   `;

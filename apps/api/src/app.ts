@@ -16,7 +16,6 @@ import { setupRoutes } from "./routes/setup";
 import { shopRoutes } from "./routes/shop";
 import { staffRoutes } from "./routes/staff";
 import { todayRoutes } from "./routes/today";
-import { vehicleRoutes } from "./routes/vehicles";
 
 /** Everything the app reaches outside itself, so that tests can supply their own. */
 export interface AppDependencies {
@@ -49,6 +48,5 @@ export function buildApp(dependencies: AppDependencies, options: FastifyServerOp
   shopRoutes(app, dependencies);
   staffRoutes(app, dependencies);
   todayRoutes(app, dependencies);
-  vehicleRoutes(app, dependencies);
   return app;
 }

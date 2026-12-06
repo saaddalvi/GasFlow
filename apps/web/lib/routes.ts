@@ -7,9 +7,6 @@ export const DASHBOARD_PATH = "/";
 /** The gases cylinders are counted by. */
 export const GASES_PATH = "/gases";
 
-/** Vehicles that carry cylinders. */
-export const VEHICLES_PATH = "/vehicles";
-
 /** Every bill, a page at a time. */
 export const BILLS_PATH = "/bills";
 

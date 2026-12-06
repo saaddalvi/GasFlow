@@ -192,16 +192,14 @@ test("a section with no parties says so", async () => {
   expect(textOf(partOf(file, "refillers"))).toContain("There are no refillers.");
 });
 
-test("the file shows each bill with its parties, lines, vehicle and notes", async () => {
+test("the file shows each bill with its parties, lines and notes", async () => {
   const agency = await start();
-  const { shop, addParty, addVehicle, dispatch, receive, against, asLines, backup } = agency;
+  const { shop, addParty, dispatch, receive, against, asLines, backup } = agency;
   const customer = await addParty("customer", "City Hospital");
-  const vehicle = await addVehicle({ plate: "MH 12 AB 1234", label: "Tempo" });
   const sent = await dispatch(customer.id, {
     number: "4501",
     paperKind: "cash_memo",
     date: "2026-11-20",
-    vehicleId: vehicle.id,
     notes: "Gate pass taken.\nPay on Friday.",
     lines: asLines([
       { gas: "Argon", quantity: 2 },
@@ -225,7 +223,7 @@ test("the file shows each bill with its parties, lines, vehicle and notes", asyn
       `${shop.name} → City Hospital`,
       // In the order of the lines.
       "Argon 2 filled Medical oxygen 1 empty",
-      "Vehicle: MH 12 AB 1234 (Tempo) Gate pass taken. Pay on Friday.",
+      "Gate pass taken. Pay on Friday.",
     ],
   ]);
 });
@@ -335,8 +333,7 @@ test("the file needs nothing but itself, and carries its own styles", async () =
 
 test("nothing typed into the records is read as markup", async () => {
   const agency = await start();
-  const { app, admin, staff, addVehicle, dispatch, receive, against, cancel, asLines, backup } =
-    agency;
+  const { app, admin, staff, dispatch, receive, against, cancel, asLines, backup } = agency;
   // Text that would break out of a tag or an attribute, or end a part early.
   const hostile = (where: string) => `${where} <script>alert("x")</script></section> &amp; 'y'`;
   const addParty = async (type: string, name: string, notes: string) => {
@@ -358,10 +355,8 @@ test("nothing typed into the records is read as markup", async () => {
     payload: { name: "<b>Argon</b>" },
   });
   expect(renamed.statusCode).toBe(200);
-  const vehicle = await addVehicle({ plate: "<i>MH</i>", label: "</td><td>" });
   const sent = await dispatch(customer.id, {
     number: "<u>1</u>",
-    vehicleId: vehicle.id,
     notes: hostile("bill"),
     lines: asLines([{ gas: "Argon", quantity: 2 }]),
   });
@@ -373,7 +368,7 @@ test("nothing typed into the records is read as markup", async () => {
 
   const file = await backup();
 
-  expect(file).not.toMatch(/<(script|img|b|i|u|s)[\s>]/i);
+  expect(file).not.toMatch(/<(script|img|b|u|s)[\s>]/i);
   // Four parts, none ended early.
   expect(file.match(/<\/section>/g)).toHaveLength(4);
   // Each is shown as it was typed.
@@ -382,13 +377,7 @@ test("nothing typed into the records is read as markup", async () => {
   expect(rowsOf(file, "refillers")[0]![0]).toBe(`"><img src=x onerror=alert(1)> -->`);
   expect(rowsOf(file, "shop").map(([name]) => name)).toContain("<b>Argon</b>");
   const bills = textOf(partOf(file, "bills"));
-  for (const typedText of [
-    "<u>1</u>",
-    "Slip number: <s>",
-    "Vehicle: <i>MH</i> (</td><td>)",
-    hostile("bill"),
-    hostile("cancelled"),
-  ]) {
+  for (const typedText of ["<u>1</u>", "Slip number: <s>", hostile("bill"), hostile("cancelled")]) {
     expect(bills).toContain(typedText);
   }
 });

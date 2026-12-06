@@ -12,7 +12,6 @@ import {
   shopSchema,
   stockReportSchema,
   unmatchedListSchema,
-  vehicleSchema,
   type Bill,
   type FillState,
   type PartyType,
@@ -74,17 +73,6 @@ export async function startAgency({ startDate = START_DATE }: { startDate?: stri
     });
     expect(response.statusCode).toBe(201);
     return partySchema.parse(response.json());
-  }
-
-  async function addVehicle(vehicle: { plate: string; label?: string; active?: boolean }) {
-    const response = await app.inject({
-      method: "POST",
-      url: "/api/vehicles",
-      headers: staff.headers,
-      payload: vehicle,
-    });
-    expect(response.statusCode).toBe(201);
-    return vehicleSchema.parse(response.json());
   }
 
   /** So many cylinders of the named gas, as a holding lists them. */
@@ -325,14 +313,13 @@ export async function startAgency({ startDate = START_DATE }: { startDate?: stri
     if (bill.type === "opening_stock") {
       return { type: bill.type, lines, ...change };
     }
-    const { type, paperKind, number, date, vehicle, writeOffReason, notes } = bill;
+    const { type, paperKind, number, date, writeOffReason, notes } = bill;
     return {
       type,
       paperKind,
       number,
       date,
       ...namedOn(bill),
-      vehicleId: vehicle?.id ?? null,
       writeOffReason,
       notes,
       lines,
@@ -468,7 +455,6 @@ export async function startAgency({ startDate = START_DATE }: { startDate?: stri
     get,
     gas,
     addParty,
-    addVehicle,
     held,
     deactivate,
     asLines,

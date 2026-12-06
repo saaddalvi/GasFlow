@@ -9,14 +9,12 @@ async function start(options?: { startDate: string | null }) {
 }
 
 test("staff save a dispatch bill and see it as it was saved", async () => {
-  const { staff, shop, customer, gas, get, me, addVehicle, asLines, dispatch } = await start();
-  const vehicle = await addVehicle({ plate: "MH-12 AB 1234", label: "Blue tempo" });
+  const { staff, shop, customer, gas, get, me, asLines, dispatch } = await start();
 
   const bill = await dispatch(customer.id, {
     paperKind: "cash_memo",
     number: " 1234 ",
     date: "2026-11-25",
-    vehicleId: vehicle.id,
     notes: "Left with the night nurse.",
     lines: asLines([
       { gas: "Medical oxygen", quantity: 5 },
@@ -32,7 +30,6 @@ test("staff save a dispatch bill and see it as it was saved", async () => {
     status: "posted",
     from: { id: shop.id, name: shop.name, type: "shop" },
     to: { id: customer.id, name: "City Hospital", type: "customer" },
-    vehicle: { id: vehicle.id, plate: "MH-12 AB 1234", label: "Blue tempo" },
     notes: "Left with the night nurse.",
     lines: [
       { gas: { id: gas("Medical oxygen").id }, fillState: "filled", quantity: 5 },
@@ -44,14 +41,16 @@ test("staff save a dispatch bill and see it as it was saved", async () => {
   const viewed = await get(`/api/bills/${bill.id}`);
   expect(viewed.statusCode).toBe(200);
   expect(viewed.json()).toEqual(bill);
+  // Bills no longer say which vehicle carried the cylinders.
+  expect(viewed.json()).not.toHaveProperty("vehicle");
 });
 
-test("a dispatch needs no vehicle or notes", async () => {
+test("a dispatch needs no notes", async () => {
   const { customer, dispatch } = await start();
 
   const bill = await dispatch(customer.id, { notes: "   " });
 
-  expect(bill).toMatchObject({ vehicle: null, notes: null });
+  expect(bill).toMatchObject({ notes: null });
 });
 
 test("a dispatch moves cylinders from the shop to the customer at once", async () => {
@@ -210,18 +209,6 @@ test("a dispatch cannot go to an inactive customer", async () => {
   await expectRefused(agency, {}, 409, "City Hospital is inactive. Make it active first.");
 });
 
-test("a dispatch cannot name an inactive vehicle", async () => {
-  const agency = await start();
-  const vehicle = await agency.addVehicle({ plate: "MH-12 AB 1234", active: false });
-
-  await expectRefused(
-    agency,
-    { vehicleId: vehicle.id },
-    409,
-    "MH-12 AB 1234 is inactive. Make it active first.",
-  );
-});
-
 test("a dispatch cannot use a retired gas", async () => {
   const agency = await start();
   const { app, admin, gas, asLines } = agency;
@@ -244,7 +231,6 @@ const NOTHING = "0b8f2c6e-1f4a-4d0b-9c55-999999999999";
 
 test.each([
   ["customer", { customerId: NOTHING }, "There is no such party."],
-  ["vehicle", { vehicleId: NOTHING }, "There is no such vehicle."],
   [
     "gas",
     { lines: [{ gasId: NOTHING, fillState: "filled", quantity: 1 }] },
@@ -265,7 +251,6 @@ test.each([
   ["no date", { date: undefined }, "Choose the bill date."],
   ["a date that does not exist", { date: "2026-11-31" }, "Choose the bill date."],
   ["no customer", { customerId: "" }, "Choose a customer."],
-  ["a vehicle that is not one", { vehicleId: "tempo" }, "Choose a vehicle from the list."],
   ["long notes", { notes: "x".repeat(1001) }, "Use notes of at most 1000 characters."],
   ["no lines", { lines: [] }, "Add at least one line."],
   [

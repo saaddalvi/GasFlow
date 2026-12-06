@@ -5,7 +5,6 @@ import { PARTY_TYPES } from "./party";
 import { optionalChoice, queryDate, queryFlag, queryPage, querySearch } from "./query";
 import type { Staff } from "./staff";
 import { optionalText, requiredText } from "./text";
-import { vehicleSchema } from "./vehicle";
 
 export const FILL_STATES = ["filled", "empty", "defective"] as const;
 
@@ -240,8 +239,6 @@ export const billContentSchema = z.object({
   from: billPartySchema.nullable(),
   /** Who receives them, or null when they leave the business. */
   to: billPartySchema.nullable(),
-  /** Which vehicle carried the cylinders, if the bill says. */
-  vehicle: vehicleSchema.pick({ id: true, plate: true, label: true }).nullable(),
   notes: z.string().nullable(),
   /** Set on write-offs, and only on those. Versions kept before there were any lack it. */
   writeOffReason: writeOffReasonSchema.nullable().default(null),
@@ -487,7 +484,6 @@ const formFields = {
 /** What every bill entered from paper says, besides its number and its party. */
 const paperFields = {
   ...formFields,
-  vehicleId: z.uuid("Choose a vehicle from the list.").toLowerCase().nullable().default(null),
 };
 
 /**

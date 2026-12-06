@@ -9,7 +9,6 @@ import {
   formatMoment,
   indianDate,
   REGISTER_PARTY_TYPES,
-  vehicleName,
   WRITE_OFF_REASON_NAMES,
   type StockReportRow,
 } from "@gasflow/shared";
@@ -281,10 +280,9 @@ function movement(from: string | null, to: string | null): string {
 }
 
 /** What else the bill says, and why it was cancelled if it was. */
-function billNotes({ slipNumber, vehicle, notes, cancelReason, cancelNotes }: BackupBill): Html[] {
+function billNotes({ slipNumber, notes, cancelReason, cancelNotes }: BackupBill): Html[] {
   return [
     slipNumber && `Slip number: ${slipNumber}`,
-    vehicle && `Vehicle: ${vehicleName(vehicle)}`,
     notes,
     cancelReason && `Cancelled: ${CANCEL_REASON_NAMES[cancelReason]}`,
     cancelNotes,

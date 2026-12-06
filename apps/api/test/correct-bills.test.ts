@@ -11,10 +11,8 @@ async function start() {
 
 test("staff correct a dispatch bill, and every figure follows", async () => {
   const agency = await start();
-  const { customer, addParty, addVehicle, asLines, dispatch, correctionFor, postCorrection } =
-    agency;
+  const { customer, addParty, asLines, dispatch, correctionFor, postCorrection } = agency;
   const other = await addParty("customer", "Lotus Clinic");
-  const vehicle = await addVehicle({ plate: "MH-12 AB 1234" });
   const sent = await dispatch(customer.id, { number: "1234" });
 
   const response = await postCorrection(
@@ -24,7 +22,6 @@ test("staff correct a dispatch bill, and every figure follows", async () => {
       number: "88",
       date: "2026-11-20",
       customerId: other.id,
-      vehicleId: vehicle.id,
       notes: "  Went to the clinic.  ",
       lines: asLines([
         { gas: "Argon", quantity: 2 },
@@ -43,7 +40,6 @@ test("staff correct a dispatch bill, and every figure follows", async () => {
     date: "2026-11-20",
     status: "posted",
     to: { id: other.id },
-    vehicle: { id: vehicle.id },
     notes: "Went to the clinic.",
     lines: [
       { gas: { name: "Argon" }, fillState: "filled", quantity: 2 },
@@ -427,10 +423,10 @@ test.each([
   },
 );
 
-/** Makes a party, vehicle or gas inactive, as an admin does. */
+/** Makes a party or gas inactive, as an admin does. */
 async function retire(
   { app, admin }: Awaited<ReturnType<typeof start>>,
-  kind: "parties" | "vehicles" | "gases",
+  kind: "parties" | "gases",
   { id }: { id: string },
 ) {
   const response = await app.inject({
@@ -462,26 +458,6 @@ test("a correction cannot newly name an inactive customer, but may keep the bill
   expect((await correct(sent, six(agency))).lines).toMatchObject([{ quantity: 6 }]);
 });
 
-test("a correction cannot newly name an inactive vehicle, but may keep the bill's own", async () => {
-  const agency = await start();
-  const { customer, addVehicle, dispatch, correct } = agency;
-  const own = await addVehicle({ plate: "MH-12 AB 1234" });
-  const other = await addVehicle({ plate: "MH-14 CD 5678" });
-  const sent = await dispatch(customer.id, { vehicleId: own.id });
-  await retire(agency, "vehicles", other);
-
-  await expectRefused(
-    agency,
-    sent,
-    { vehicleId: other.id },
-    409,
-    "MH-14 CD 5678 is inactive. Make it active first.",
-  );
-  await retire(agency, "vehicles", own);
-  expect((await correct(sent, six(agency))).vehicle).toMatchObject({ id: own.id });
-  expect((await correct(sent, { vehicleId: null })).vehicle).toBeNull();
-});
-
 test("a correction cannot add a retired gas, but may keep one the bill has", async () => {
   const agency = await start();
   const { customer, dispatch, asLines, gas, correct } = agency;
@@ -501,7 +477,6 @@ test("a correction cannot add a retired gas, but may keep one the bill has", asy
 
 test.each([
   ["customer", { customerId: "0b8f2c6e-1f4a-4d0b-9c55-999999999999" }, "There is no such party."],
-  ["vehicle", { vehicleId: "0b8f2c6e-1f4a-4d0b-9c55-999999999999" }, "There is no such vehicle."],
   [
     "gas",
     {
@@ -526,15 +501,13 @@ test("a bill never corrected has no earlier versions", async () => {
 
 test("each correction keeps the version before it, with who saved it and when", async () => {
   const agency = await start();
-  const { clock, admin, staff, customer, addParty, addVehicle, asLines, dispatch, me } = agency;
+  const { clock, admin, staff, customer, addParty, asLines, dispatch, me } = agency;
   const other = await addParty("customer", "Lotus Clinic");
-  const vehicle = await addVehicle({ plate: "MH-12 AB 1234", label: "Blue tempo" });
   const ravi = { id: (await me(staff.headers)).id, displayName: "Ravi Shah" };
   const asha = { id: (await me(admin.headers)).id, displayName: "Asha Patil" };
   const first = await dispatch(customer.id, {
     number: "1234",
     date: "2026-11-20",
-    vehicleId: vehicle.id,
     notes: "First try.",
   });
 
@@ -544,7 +517,6 @@ test("each correction keeps the version before it, with who saved it and when", 
     agency.correctionFor(first, {
       number: "1235",
       customerId: other.id,
-      vehicleId: null,
       notes: null,
       lines: asLines([{ gas: "Argon", quantity: 2 }]),
     }),
@@ -559,7 +531,6 @@ test("each correction keeps the version before it, with who saved it and when", 
     date: "2026-11-20",
     from: first.from,
     to: first.to,
-    vehicle: first.vehicle,
     notes: "First try.",
     writeOffReason: null,
     lines: first.lines,
@@ -583,7 +554,6 @@ test("each correction keeps the version before it, with who saved it and when", 
       date: "2026-11-20",
       from: second.from,
       to: second.to,
-      vehicle: null,
       notes: null,
       writeOffReason: null,
       lines: second.lines,
@@ -594,7 +564,7 @@ test("each correction keeps the version before it, with who saved it and when", 
   expect(await agency.viewBill(first.id)).toEqual(third);
 });
 
-test("earlier versions name parties and vehicles as they were named then", async () => {
+test("earlier versions name parties as they were named then", async () => {
   const agency = await start();
   const { app, staff, customer, dispatch, correct, viewBill } = agency;
   const sent = await dispatch(customer.id);

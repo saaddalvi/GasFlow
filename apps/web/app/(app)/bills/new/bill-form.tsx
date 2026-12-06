@@ -15,9 +15,7 @@ import {
   type NewBill,
   type PaperKind,
   type PartyType,
-  type Vehicle,
   FILL_STATE_NAMES,
-  vehicleName,
 } from "@gasflow/shared";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
@@ -54,7 +52,6 @@ export interface FormChoices {
   startDate: string;
   today: string;
   gases: Gas[];
-  vehicles: Vehicle[];
 }
 
 /** A bill of a type this form offers, to be corrected on it. */
@@ -70,7 +67,7 @@ const BILL_FORMS: Record<
     partyOptional?: boolean;
     /** What each line shows until a fill state is chosen for it. */
     fillState: FillState;
-    /** Whether it is copied from paper, which gives its number and may name a vehicle. */
+    /** Whether it is copied from paper, which gives its number. */
     fromPaper: boolean;
   }
 > = {
@@ -112,7 +109,7 @@ export function BillForm({
 }
 
 function Form({
-  choices: { isAdmin, startDate, today, gases, vehicles },
+  choices: { isAdmin, startDate, today, gases },
   bill,
 }: {
   choices: FormChoices;
@@ -177,7 +174,6 @@ function Form({
       number: type === "return_from_refiller" ? refillerSlipNumber : paperNumber,
       date,
       [`${partyType}Id`]: namesParty ? (party?.id ?? (partyOptional ? null : "")) : null,
-      vehicleId: form.get("vehicleId") || null,
       writeOffReason: form.get("writeOffReason"),
       notes: form.get("notes"),
       lines: asNewLines(lines, defaultFillState),
@@ -290,16 +286,6 @@ function Form({
                 {WRITE_OFF_REASONS.map((reason) => (
                   <option key={reason} value={reason}>
                     {WRITE_OFF_REASON_NAMES[reason]}
-                  </option>
-                ))}
-              </SelectField>
-            )}
-            {fromPaper && (
-              <SelectField label="Vehicle" name="vehicleId" defaultValue={bill?.vehicle?.id ?? ""}>
-                <option value="">No vehicle</option>
-                {vehicles.map((vehicle) => (
-                  <option key={vehicle.id} value={vehicle.id}>
-                    {vehicleName(vehicle)}
                   </option>
                 ))}
               </SelectField>

@@ -18,7 +18,6 @@ import {
   SIGN_IN_PATH,
   STOCK_CARD_PATH,
   STOCK_REPORT_PATH,
-  VEHICLES_PATH,
 } from "@/lib/routes";
 import { LogoMark } from "./logo-mark";
 
@@ -33,7 +32,6 @@ const LINKS: (NavLink & { adminOnly?: boolean })[] = [
   { href: BILLS_PATH, label: "Bills" },
   { href: PARTIES_PATH, label: "Parties" },
   { href: GASES_PATH, label: "Gases" },
-  { href: VEHICLES_PATH, label: "Vehicles" },
   { href: OPENING_STOCK_PATH, label: "Opening stock" },
   { href: "/staff", label: "Staff", adminOnly: true },
 ];

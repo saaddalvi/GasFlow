@@ -84,14 +84,13 @@ export async function getBill(db: Database, billId: string): Promise<Bill> {
 /** What a bill says now that a correction can change, as the API reports it. */
 export async function readContent(tx: Transaction, billId: string): Promise<BillContent> {
   const where = { id: billId };
-  const { fromParty, toParty, vehicle, ...columns } = CONTENT;
+  const { fromParty, toParty, ...columns } = CONTENT;
   // One relation at a time, since a transaction's one connection cannot run the
   // queries for several side by side.
   const bill = {
     ...(await tx.bill.findUniqueOrThrow({ where, select: columns })),
     ...(await tx.bill.findUniqueOrThrow({ where, select: { fromParty } })),
     ...(await tx.bill.findUniqueOrThrow({ where, select: { toParty } })),
-    ...(await tx.bill.findUniqueOrThrow({ where, select: { vehicle } })),
   };
   return billContentSchema.parse(asReported(bill));
 }
@@ -279,7 +278,6 @@ const CONTENT = {
   date: true,
   fromParty: { select: PARTY },
   toParty: { select: PARTY },
-  vehicle: { select: { id: true, plate: true, label: true } },
   notes: true,
   writeOffReason: true,
   lines: {

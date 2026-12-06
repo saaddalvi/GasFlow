@@ -176,7 +176,7 @@ In the API:
   that stand in the way. Check request bodies and query strings
   with `parseRequest`. The forms check what was typed against the same schemas
   first, with `checkInput` from `packages/shared`.
-- Parties, vehicles and gases are never deleted: they are made inactive (a gas is
+- Parties and gases are never deleted: they are made inactive (a gas is
   "retired"), and their lists leave them out unless asked. Anything that offers
   them on a new entry must ask for the default list.
 - Tests replace the clock and the identity provider, and nothing else, with the
