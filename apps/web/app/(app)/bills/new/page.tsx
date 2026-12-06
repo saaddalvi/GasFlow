@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { EmptyState } from "@/components/empty-state";
 import { PageHeading } from "@/components/page-heading";
-import { fetchGases, fetchMe, fetchStartDate, fetchToday, orNull } from "@/lib/api";
+import { fetchGases, fetchStartDate, fetchToday, orNull } from "@/lib/api";
 import { OPENING_STOCK_PATH } from "@/lib/routes";
 import { BillForm, type FormChoices } from "./bill-form";
 
@@ -13,31 +13,21 @@ export const metadata: Metadata = {
 
 export default async function NewBillPage() {
   await auth.protect();
-  const [me, setup, today, gases] = await Promise.all([
-    orNull(fetchMe()),
+  const [setup, today, gases] = await Promise.all([
     orNull(fetchStartDate()),
     orNull(fetchToday()),
     orNull(fetchGases()),
   ]);
   const choices: FormChoices | null =
-    me && setup?.startDate && today && gases
-      ? {
-          isAdmin: me.isAdmin,
-          startDate: setup.startDate,
-          today,
-          gases: gases.gases,
-        }
+    setup?.startDate && today && gases
+      ? { startDate: setup.startDate, today, gases: gases.gases }
       : null;
 
   return (
     <div className="space-y-6">
       <PageHeading
         title="New bill"
-        subtitle={
-          me?.isAdmin
-            ? "Cylinders moving to or from the shop, or joining or leaving the business."
-            : "Cylinders going out from the shop or copied from the paper."
-        }
+        subtitle="Cylinders going out from the shop, copied from the paper."
       />
       {setup && !setup.startDate ? (
         <EmptyState>

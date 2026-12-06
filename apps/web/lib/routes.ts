@@ -10,8 +10,11 @@ export const GASES_PATH = "/gases";
 /** Every bill, a page at a time. */
 export const BILLS_PATH = "/bills";
 
-/** Where a bill is entered: one copied from paper or, by an admin, one that is not. */
+/** Where a dispatch bill is entered, copied from paper. */
 export const NEW_BILL_PATH = "/bills/new";
+
+/** Where an admin adds cylinders to the business or writes them off. */
+export const ADD_OR_WRITE_OFF_PATH = "/bills/add-or-write-off";
 
 /** The page of one bill. */
 export function billPath(billId: string): string {

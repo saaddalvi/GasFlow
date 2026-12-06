@@ -18,9 +18,9 @@ import { CheckboxField, Field, SelectField } from "@/components/fields";
 import { LoadError } from "@/components/load-error";
 import { PageHeading } from "@/components/page-heading";
 import { EmptyPage, Pagination } from "@/components/pagination";
-import { fetchBills, orNull } from "@/lib/api";
+import { fetchBills, fetchMe, orNull } from "@/lib/api";
 import { billListSearch } from "@/lib/bill-list-search";
-import { BILLS_PATH, NEW_BILL_PATH, OPENING_STOCK_PATH } from "@/lib/routes";
+import { ADD_OR_WRITE_OFF_PATH, BILLS_PATH, NEW_BILL_PATH, OPENING_STOCK_PATH } from "@/lib/routes";
 
 export const metadata: Metadata = {
   title: "Bills · GasFlow",
@@ -36,7 +36,7 @@ export default async function BillsPage({
   // One party's bills are listed on its own page, as nothing here shows that choice.
   const asked = billListQuerySchema.omit({ partyId: true }).safeParse(await searchParams);
   const query = asked.data ?? billListQuerySchema.parse({});
-  const list = await orNull(fetchBills(query));
+  const [list, me] = await Promise.all([orNull(fetchBills(query)), orNull(fetchMe())]);
 
   return (
     <div className="space-y-6">
@@ -45,6 +45,12 @@ export default async function BillsPage({
           <Link href={OPENING_STOCK_PATH} className={buttonStyles.secondary}>
             Opening stock
           </Link>
+          {/* Only admins are offered it. The page and the API refuse everyone else. */}
+          {me?.isAdmin && (
+            <Link href={ADD_OR_WRITE_OFF_PATH} className={buttonStyles.secondary}>
+              Add or write off cylinders
+            </Link>
+          )}
           <Link href={NEW_BILL_PATH} className={buttonStyles.primary}>
             + New bill
           </Link>

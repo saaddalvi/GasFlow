@@ -2,6 +2,7 @@
 
 import type { Bill } from "@gasflow/shared";
 import { useLastGiven } from "@/lib/use-last-given";
+import { CylindersForm, type CylindersBill } from "../../add-or-write-off/cylinders-form";
 import { BillForm, type FormBill, type FormChoices } from "../../new/bill-form";
 import { OpeningStockCorrectionForm } from "./opening-stock-correction-form";
 
@@ -30,9 +31,10 @@ export function CorrectionForm({
   const { bill, choices } = shown;
   return bill.type === "opening_stock" ? (
     <OpeningStockCorrectionForm key={bill.id} bill={bill} gases={choices.gases} />
+  ) : bill.type === "add_cylinders" || bill.type === "write_off" ? (
+    <CylindersForm key={bill.id} bill={bill as CylindersBill} choices={choices} />
   ) : (
-    // A return from a customer is never offered here, which leaves the types the
-    // form is for.
+    // A return from a customer is never offered here, which leaves dispatch bills.
     <BillForm key={bill.id} bill={bill as FormBill} choices={choices} />
   );
 }
