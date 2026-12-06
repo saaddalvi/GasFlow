@@ -24,7 +24,7 @@ import { billPath, BILLS_PATH } from "@/lib/routes";
 import { useLastGiven } from "@/lib/use-last-given";
 import { correctBill } from "../actions";
 import { saveBill } from "./actions";
-import { ChallanNumberField } from "./bill-number-fields";
+import { ChallanNumberField, useEarlierBills, type RefusedRepeat } from "./bill-number-fields";
 import { NewPartyDialog } from "./new-party-dialog";
 import { PartyPicker, type ChosenParty } from "./party-picker";
 
@@ -76,21 +76,41 @@ function Form({
   );
   // How many saves have been turned down, each of which may mean the number is taken.
   const [refusals, setRefusals] = useState(0);
+  // Staff have said the number is a repeat of an earlier bill's. It is for this number only.
+  const [repeatConfirmed, setRepeatConfirmed] = useState(false);
+  // The earlier bills the server named when it refused an unconfirmed repeat.
+  const [refused, setRefused] = useState<RefusedRepeat>();
+  const earlierBills = useEarlierBills(paperNumber, refusals, bill, refused);
   const newParty = useRef<ActionDialogHandle>(null);
+
+  function changeNumber(number: string) {
+    setPaperNumber(number);
+    setRepeatConfirmed(false);
+  }
 
   async function submit(form: FormData): Promise<Outcome> {
     // The check leaves out whatever is no part of a dispatch bill.
     const { data, problem } = checkInput(newBillSchema, {
       type: "dispatch",
       number: paperNumber,
+      repeatConfirmed,
       date,
       customerId: customer?.id ?? "",
       notes: form.get("notes"),
       lines: asNewDispatchLines(lines),
     });
-    const outcome: Outcome = data
-      ? await (bill ? correctBill(bill.id, data) : saveBill(data))
-      : { error: problem };
+    let outcome: Outcome;
+    if (!data) {
+      outcome = { error: problem };
+    } else if (earlierBills.length > 0 && !repeatConfirmed) {
+      outcome = { error: "Confirm that the challan number is a repeat before saving." };
+    } else {
+      outcome = await (bill ? correctBill(bill.id, data) : saveBill(data));
+      // Another bill may have taken the number meanwhile: show the confirmation now.
+      if (outcome.earlierBills && data.type === "dispatch") {
+        setRefused({ number: data.number, bills: outcome.earlierBills });
+      }
+    }
     if (outcome.error) setRefusals((count) => count + 1);
     return outcome;
   }
@@ -122,9 +142,10 @@ function Form({
           <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2">
             <ChallanNumberField
               number={paperNumber}
-              onNumber={setPaperNumber}
-              askAgain={refusals}
-              ownBillId={bill?.id}
+              onNumber={changeNumber}
+              earlierBills={earlierBills}
+              confirmed={repeatConfirmed}
+              onConfirmed={setRepeatConfirmed}
             />
             <BillDateField startDate={startDate} value={date} onChange={setDate} />
             <PartyPicker

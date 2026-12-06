@@ -41,6 +41,7 @@ import {
   type DayLedger,
   type DayLedgerQuery,
   type GasList,
+  type NumberUser,
   type OpeningStockList,
   type OpeningStockListQuery,
   type OpeningStockParties,
@@ -251,6 +252,8 @@ export interface Outcome {
   error?: string;
   /** The bills that stand in the way, when that is why it was not made. */
   blockingBills?: BlockingBill[];
+  /** The earlier posted dispatch bills with the number, when a repeat of it was not confirmed. */
+  earlierBills?: NumberUser[];
   goTo?: string;
 }
 
@@ -287,8 +290,8 @@ async function askForChange(
     }
     // A refusal says why, in words for the person. A server error does not.
     if (response.status < 500) {
-      const { message, blockingBills } = refusalSchema.parse(await response.json());
-      return { error: message, blockingBills };
+      const { message, blockingBills, earlierBills } = refusalSchema.parse(await response.json());
+      return { error: message, blockingBills, earlierBills };
     }
     console.error(`The API answered ${response.status} for ${method} ${path}.`);
   } catch (error) {

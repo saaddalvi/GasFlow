@@ -2,90 +2,117 @@
 
 import { billNumberUseQuerySchema, billNumberUseSchema, type NumberUser } from "@gasflow/shared";
 import Link from "next/link";
-import { Field } from "@/components/fields";
+import { CheckboxField, Field } from "@/components/fields";
 import { formatDate } from "@/lib/dates";
 import { billPath, NEW_BILL_PATH } from "@/lib/routes";
 import { useLookup } from "@/lib/use-lookup";
 
-/** The challan number, with a warning while a number already used is typed. */
-export function ChallanNumberField({
-  number,
-  onNumber,
-  askAgain,
-  ownBillId,
-}: {
+/** Posted dispatch bills that already have a challan number, as the server refused it. */
+export interface RefusedRepeat {
   number: string;
-  onNumber: (number: string) => void;
-  /** Changes when the number should be looked up again. */
-  askAgain: number;
-  /** The bill being corrected, whose own number is no cause for warning. */
-  ownBillId?: string;
-}) {
-  const query = billNumberUseQuerySchema.safeParse({ number });
-  const usedBy = useNumberUse("number-use", query.data, askAgain, ownBillId);
-
-  return (
-    <NumberField label="Challan No" number={number} onNumber={onNumber} usedBy={usedBy}>
-      Challan number {query.data?.number} is already used, on a bill
-    </NumberField>
-  );
+  bills: NumberUser[];
 }
 
 /**
- * The other posted bill that has the number asked about, if the answer is in and
- * there is one.
+ * The other posted dispatch bills that have the number typed, which staff must confirm
+ * a repeat of. None while the number is free, or is the bill being corrected's own saved
+ * number, or while the answer is not in. Until the lookup answers, what the server
+ * last refused for the same number stands in.
  */
-function useNumberUse(
-  question: "number-use",
-  query: Record<string, string> | undefined,
+export function useEarlierBills(
+  number: string,
   askAgain: number,
-  ownBillId: string | undefined,
-) {
+  /** The bill being corrected, whose own number is no cause for confirmation. */
+  ownBill: { id: string; number: string } | undefined,
+  refused: RefusedRepeat | undefined,
+): NumberUser[] {
+  const query = billNumberUseQuerySchema.safeParse({ number });
+  const typed = query.data?.number;
+  const own = typed !== undefined && typed === ownBill?.number;
   const answer = useLookup(
-    query ? `${NEW_BILL_PATH}/${question}?${new URLSearchParams(query).toString()}` : null,
+    query.data && !own
+      ? `${NEW_BILL_PATH}/number-use?${new URLSearchParams(query.data).toString()}`
+      : null,
     billNumberUseSchema,
     askAgain,
   );
-  // Until the form asks for a confirmation, it warns of the first other bill.
-  return answer?.data?.usedBy.find((bill) => bill.id !== ownBillId);
+  if (typed === undefined || own) return [];
+  const bills = answer?.data?.usedBy ?? (refused?.number === typed ? refused.bills : []);
+  return bills.filter((bill) => bill.id !== ownBill?.id);
 }
 
-/** A box for a bill's number, warning of the bill that already has it. */
-function NumberField({
-  label,
+/** The challan number, with a confirmation to ask for while a number already used is typed. */
+export function ChallanNumberField({
   number,
   onNumber,
-  usedBy,
-  children,
+  earlierBills,
+  confirmed,
+  onConfirmed,
 }: {
-  label: string;
   number: string;
   onNumber: (number: string) => void;
-  usedBy: NumberUser | undefined;
-  /** The start of the warning, which goes on to give the bill's date. */
-  children: React.ReactNode;
+  earlierBills: NumberUser[];
+  confirmed: boolean;
+  onConfirmed: (confirmed: boolean) => void;
 }) {
+  const repeated = earlierBills.length > 0;
+
   return (
     <div>
       <Field
-        label={label}
+        label="Challan No"
         required
         autoComplete="off"
         value={number}
-        aria-invalid={Boolean(usedBy)}
+        aria-invalid={repeated && !confirmed}
         onChange={(event) => onNumber(event.target.value)}
       />
-      <p aria-live="polite" className="mt-1 text-sm text-rose-700 empty:hidden">
-        {usedBy && (
-          <>
-            {children} dated {formatDate(usedBy.date)}.{" "}
-            {/* In a new tab, so that this bill is not lost. */}
-            <Link href={billPath(usedBy.id)} target="_blank" className="underline">
-              View it<span className="sr-only"> in a new tab</span>
-            </Link>
-          </>
+      <div aria-live="polite" className="empty:hidden">
+        {repeated && (
+          <div className="mt-1 space-y-1 text-sm text-rose-700">
+            <EarlierBills number={number.trim()} bills={earlierBills} />
+            <CheckboxField
+              label="Yes, this is a repeat of the number"
+              checked={confirmed}
+              onChange={(event) => onConfirmed(event.target.checked)}
+            />
+          </div>
         )}
-      </p>
+      </div>
     </div>
+  );
+}
+
+/** Names the earlier bills, and asks whether this is a repeat of the number. */
+function EarlierBills({ number, bills }: { number: string; bills: NumberUser[] }) {
+  const [bill] = bills;
+  if (bills.length === 1 && bill) {
+    return (
+      <p>
+        Challan {number} is already on a bill for {bill.customer.name}, {formatDate(bill.date)}.{" "}
+        <ViewLink bill={bill} /> Is this a repeat of the number?
+      </p>
+    );
+  }
+  return (
+    <>
+      <p>Challan {number} is already on these bills. Is this a repeat of the number?</p>
+      <ul className="list-inside list-disc">
+        {bills.map((bill) => (
+          <li key={bill.id}>
+            {bill.customer.name}, {formatDate(bill.date)}. <ViewLink bill={bill} />
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+/** In a new tab, so that the bill being entered is not lost. */
+function ViewLink({ bill }: { bill: NumberUser }) {
+  return (
+    <Link href={billPath(bill.id)} target="_blank" className="underline">
+      View it<span className="sr-only"> in a new tab</span>
+    </Link>
   );
 }
