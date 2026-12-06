@@ -13,7 +13,6 @@ import {
   type FillState,
   type Gas,
   type NewBill,
-  type PaperKind,
   type PartyType,
   FILL_STATE_NAMES,
 } from "@gasflow/shared";
@@ -40,7 +39,7 @@ import { useLastGiven } from "@/lib/use-last-given";
 import { CustomerPicker } from "../../returns/new/customer-picker";
 import { correctBill } from "../actions";
 import { saveBill, saveCustomerWriteOff } from "./actions";
-import { BillNumberFields, RefillerSlipNumberField } from "./bill-number-fields";
+import { ChallanNumberField, RefillerSlipNumberField } from "./bill-number-fields";
 import { NewPartyDialog } from "./new-party-dialog";
 import { PartyPicker, type ChosenParty } from "./party-picker";
 import { WrittenOffCylinders } from "./written-off-cylinders";
@@ -117,9 +116,10 @@ function Form({
 }) {
   const router = useRouter();
   const [type, setType] = useState<NewBill["type"]>(bill?.type ?? "dispatch");
-  const [paperKind, setPaperKind] = useState<PaperKind>(bill?.paperKind ?? "bill");
-  // Kept apart, so that a number copied from one paper is not saved as the other's.
-  const [paperNumber, setPaperNumber] = useState(bill?.paperKind ? bill.number : "");
+  // Kept apart, so that a challan number is not saved as a refiller's slip number.
+  const [paperNumber, setPaperNumber] = useState(
+    bill && bill.type !== "return_from_refiller" ? bill.number : "",
+  );
   const [refillerSlipNumber, setRefillerSlipNumber] = useState(
     bill?.type === "return_from_refiller" ? bill.number : "",
   );
@@ -170,7 +170,6 @@ function Form({
     // The check leaves out whatever is no part of a bill of this type.
     const { data, problem } = checkInput(newBillSchema, {
       type,
-      paperKind,
       number: type === "return_from_refiller" ? refillerSlipNumber : paperNumber,
       date,
       [`${partyType}Id`]: namesParty ? (party?.id ?? (partyOptional ? null : "")) : null,
@@ -232,10 +231,8 @@ function Form({
               />
             ) : (
               fromPaper && (
-                <BillNumberFields
-                  paperKind={paperKind}
+                <ChallanNumberField
                   number={paperNumber}
-                  onPaperKind={setPaperKind}
                   onNumber={setPaperNumber}
                   askAgain={refusals}
                   ownBillId={bill?.id}

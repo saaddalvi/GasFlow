@@ -30,7 +30,6 @@ test("an admin writes off cylinders from the shop, and the totals fall", async (
   expect(writtenOff).toMatchObject({
     type: "write_off",
     number: "WOF-20261126-001",
-    paperKind: null,
     date: "2026-11-26",
     status: "posted",
     from: { id: shop.id, type: "shop" },

@@ -7,7 +7,6 @@ import {
   type BillType,
   type CancelReason,
   type FillState,
-  type PaperKind,
   type RegisterParty,
   type Shop,
   type StockReportRow,
@@ -40,7 +39,6 @@ export type BackupParty = RegisterParty & { notes: string | null };
 /** A bill as the file shows it. */
 export interface BackupBill {
   type: BillType;
-  paperKind: PaperKind | null;
   number: string;
   date: string;
   status: BillStatus;
@@ -93,7 +91,7 @@ async function findParties(tx: Transaction): Promise<BackupParty[]> {
 async function findBills(tx: Transaction, from: string): Promise<BackupBill[]> {
   // In one query, with each bill's lines gathered into it.
   const bills = await tx.$queryRaw<(Omit<BackupBill, "date"> & { date: Date })[]>`
-    SELECT b.type::text AS type, b.paper_kind::text AS "paperKind", b.number::text AS number,
+    SELECT b.type::text AS type, b.number::text AS number,
            b.date, b.status::text AS status, f.name::text AS "from", t.name::text AS "to",
            b.slip_number AS "slipNumber", b.notes,
            b.write_off_reason::text AS "writeOffReason",

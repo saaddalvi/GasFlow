@@ -18,7 +18,6 @@ test("staff correct a dispatch bill, and every figure follows", async () => {
   const response = await postCorrection(
     sent,
     correctionFor(sent, {
-      paperKind: "cash_memo",
       number: "88",
       date: "2026-11-20",
       customerId: other.id,
@@ -35,7 +34,6 @@ test("staff correct a dispatch bill, and every figure follows", async () => {
   expect(corrected).toMatchObject({
     id: sent.id,
     type: "dispatch",
-    paperKind: "cash_memo",
     number: "88",
     date: "2026-11-20",
     status: "posted",
@@ -211,7 +209,7 @@ test.each([
   ["no type", { type: undefined }, "Choose the type of bill."],
   ["a return's type", { type: "return_from_customer" }, "Choose the type of bill."],
   ["no lines", { lines: [] }, "Add at least one line."],
-  ["a blank number", { number: " " }, "Enter the bill number."],
+  ["a blank number", { number: " " }, "Enter the challan number."],
 ])("a correction with %s is refused", async (_case, change, message) => {
   const { customer, dispatch, correctionFor, postCorrection, viewBill } = await start();
   const sent = await dispatch(customer.id);
@@ -276,22 +274,23 @@ test.each([
   await agency[other](party.id, { number: "ab-1" });
   const sent = await dispatch(customer.id, { number: "1234" });
 
-  await expectRefused(agency, sent, { number: "AB-1" }, 409, "Bill number AB-1 is already in use.");
-});
-
-test("a bill cannot move to paper on which its number is taken", async () => {
-  const agency = await start();
-  const { customer, dispatch } = agency;
-  await dispatch(customer.id, { paperKind: "cash_memo", number: "88" });
-  const sent = await dispatch(customer.id, { number: "88" });
-
   await expectRefused(
     agency,
     sent,
-    { paperKind: "cash_memo" },
+    { number: "AB-1" },
     409,
-    "Cash memo number 88 is already in use.",
+    "Challan number AB-1 is already in use.",
   );
+});
+
+test("a dispatch cannot take a challan number a send to refiller has", async () => {
+  const agency = await start();
+  const { customer, addParty, dispatch, send } = agency;
+  const refiller = await addParty("refiller", "Zenith Gases");
+  await send(refiller.id, { number: "88" });
+  const sent = await dispatch(customer.id, { number: "99" });
+
+  await expectRefused(agency, sent, { number: "88" }, 409, "Challan number 88 is already in use.");
 });
 
 test("a corrected number is taken, and the one given up is free again", async () => {
@@ -353,7 +352,6 @@ test.each([
   const toRefiller = kind === "send";
   expect(corrected).toMatchObject({
     type: bill.type,
-    paperKind: bill.paperKind,
     date: "2026-11-20",
     [toRefiller ? "to" : "from"]: { id: apex.id },
     [toRefiller ? "from" : "to"]: { id: agency.shop.id },
@@ -526,7 +524,6 @@ test("each correction keeps the version before it, with who saved it and when", 
   const third = await agency.correct(second, { date: "2026-11-21" });
 
   const original = {
-    paperKind: "bill",
     number: "1234",
     date: "2026-11-20",
     from: first.from,
@@ -549,7 +546,6 @@ test("each correction keeps the version before it, with who saved it and when", 
   expect(third.earlierVersions).toEqual([
     original,
     {
-      paperKind: "bill",
       number: "1235",
       date: "2026-11-20",
       from: second.from,
@@ -816,7 +812,7 @@ test("the customer of a bill with returns cannot be changed", async () => {
   await expectBlocked(
     agency,
     { customerId: other.id },
-    "Bill 1234 has returns matched to it, so its customer cannot be changed. Cancel those returns first.",
+    "Challan 1234 has returns matched to it, so its customer cannot be changed. Cancel those returns first.",
     // The oldest first.
     [agency.oxygen, agency.argon],
   );
@@ -837,7 +833,7 @@ test.each([
   await expectBlocked(
     agency,
     { lines: agency.asLines(lines) },
-    "Bill 1234 cannot have fewer than the 1 Argon returned against it. Cancel the returns in the way first, or change the correction.",
+    "Challan 1234 cannot have fewer than the 1 Argon returned against it. Cancel the returns in the way first, or change the correction.",
     [agency.argon],
   );
 });
@@ -854,7 +850,7 @@ test("a gas cannot be lowered below what has been returned of it", async () => {
         { gas: "Argon", quantity: 2 },
       ]),
     },
-    "Bill 1234 cannot have fewer than the 3 Medical oxygen returned against it. Cancel the returns in the way first, or change the correction.",
+    "Challan 1234 cannot have fewer than the 3 Medical oxygen returned against it. Cancel the returns in the way first, or change the correction.",
     [agency.oxygen],
   );
 });
@@ -868,7 +864,7 @@ test.each([
   await expectBlocked(
     agency,
     { date },
-    "Bill 1234 cannot be dated after cylinders were returned against it. Cancel the returns in the way first, or change the correction.",
+    "Challan 1234 cannot be dated after cylinders were returned against it. Cancel the returns in the way first, or change the correction.",
     names.map((name) => agency[name]),
   );
 });
@@ -889,9 +885,9 @@ test("a refusal says everything in the way, and names each return once", async (
   await expectBlocked(
     agency,
     { date: "2026-11-21", lines: agency.asLines([{ gas: "Medical oxygen", quantity: 1 }]) },
-    "Bill 1234 cannot have fewer than the 3 Medical oxygen returned against it. " +
-      "Bill 1234 cannot have fewer than the 1 Argon returned against it. " +
-      "Bill 1234 cannot be dated after cylinders were returned against it. " +
+    "Challan 1234 cannot have fewer than the 3 Medical oxygen returned against it. " +
+      "Challan 1234 cannot have fewer than the 1 Argon returned against it. " +
+      "Challan 1234 cannot be dated after cylinders were returned against it. " +
       "Cancel the returns in the way first, or change the correction.",
     [agency.oxygen, agency.argon],
   );

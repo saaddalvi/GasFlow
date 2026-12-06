@@ -25,7 +25,6 @@ test("every pending bill and gas is listed with its customer, the longest out fi
   const clinic = await addParty("customer", "Apex Clinic");
   const newest = await dispatch(customer.id, { number: "1234", date: "2026-11-20" });
   const older = await dispatch(clinic.id, {
-    paperKind: "cash_memo",
     number: "88",
     date: "2026-11-12",
     // Two lines of one gas make one row.
@@ -47,7 +46,6 @@ test("every pending bill and gas is listed with its customer, the longest out fi
     bill: {
       id: bill.id,
       type: bill.type,
-      paperKind: bill.paperKind,
       number: bill.number,
       date: bill.date,
     },

@@ -44,43 +44,30 @@ export const FILL_STATE_NAMES: Record<FillState, string> = {
   defective: "Defective",
 };
 
-/** Which of the agency's paper a bill was written on. */
-export const PAPER_KINDS = ["bill", "cash_memo"] as const;
+/** The types of bill written on the agency's own paper, a challan, and numbered from it. */
+export const CHALLAN_TYPES = ["dispatch", "send_to_refiller"] as const satisfies BillType[];
 
-export const paperKindSchema = z.enum(PAPER_KINDS, "Choose bill or cash memo.");
-
-export type PaperKind = z.infer<typeof paperKindSchema>;
-
-/** The paper kinds as people read them, on the screens and in refusals. */
-export const PAPER_KIND_NAMES: Record<PaperKind, string> = {
-  bill: "Bill",
-  cash_memo: "Cash memo",
-};
-
-/**
- * What staff call a bill that cylinders are pending on, such as "Bill 1234" or
- * "Opening stock". Only dispatch bills, which have a paper kind, and opening
- * stock, which has none, can have cylinders pending.
- */
-export function pendingBillName({
-  paperKind,
-  number,
-}: {
-  paperKind: PaperKind | null;
-  number: string;
-}): string {
-  return paperKind ? billName({ paperKind, number }) : "Opening stock";
+/** Whether a bill of this type is written on the agency's own paper. */
+export function isChallan(type: BillType): boolean {
+  return (CHALLAN_TYPES as readonly BillType[]).includes(type);
 }
 
-/** What staff call one bill, such as "Cash memo 88", or its number if it was not on paper. */
-export function billName({
-  paperKind,
-  number,
-}: {
-  paperKind: PaperKind | null;
-  number: string;
-}): string {
-  return paperKind ? `${PAPER_KIND_NAMES[paperKind]} ${number}` : number;
+/**
+ * What staff call a bill that cylinders are pending on, such as "Challan 1234" or
+ * "Opening stock". Only dispatch bills and opening stock can have cylinders pending.
+ */
+export function pendingBillName({ type, number }: { type: BillType; number: string }): string {
+  return type === "opening_stock" ? "Opening stock" : billName({ type, number });
+}
+
+/** What staff call one bill, such as "Challan 88", or its number if it was not on a challan. */
+export function billName({ type, number }: { type: BillType; number: string }): string {
+  return isChallan(type) ? `Challan ${number}` : number;
+}
+
+/** What the number field of a bill of this type is called on the screens. */
+export function billNumberLabel(type: BillType): string {
+  return isChallan(type) ? "Challan No" : "Number";
 }
 
 export const WRITE_OFF_REASONS = ["scrapped", "lost"] as const;
@@ -231,8 +218,6 @@ export type Cancellation = z.infer<typeof cancellationSchema>;
 
 /** What a bill says that a correction can change. */
 export const billContentSchema = z.object({
-  /** Set on bills numbered from the agency's own paper, and only on those. */
-  paperKind: paperKindSchema.nullable(),
   number: z.string().min(1),
   date: dateSchema,
   /** Whom the cylinders leave, or null when they join the business. */
@@ -286,7 +271,6 @@ export const billListQuerySchema = z.object({
   number: querySearch,
   /** Narrows the list to the returns whose paper slip number contains this. */
   slipNumber: querySearch,
-  paperKind: optionalChoice(paperKindSchema),
   type: optionalChoice(billTypeSchema),
   /** Narrows the list to the bills naming a customer, refiller or supplier like this. */
   party: querySearch,
@@ -311,7 +295,6 @@ export const listedBillSchema = billSchema
   .pick({
     id: true,
     type: true,
-    paperKind: true,
     number: true,
     date: true,
     status: true,
@@ -461,11 +444,11 @@ export const newBillLinesSchema = z
   .min(1, "Add at least one line.")
   .max(MOST_LINES, `Use at most ${MOST_LINES} lines.`);
 
-/** A bill's number, as copied from the agency's paper. */
+/** A challan number, as copied from the agency's own paper. */
 export const billNumberSchema = requiredText({
-  missing: "Enter the bill number.",
+  missing: "Enter the challan number.",
   max: 30,
-  tooLong: "Use a bill number of at most 30 characters.",
+  tooLong: "Use a challan number of at most 30 characters.",
 });
 
 const CHOOSE_TYPE = "Choose the type of bill.";
@@ -492,7 +475,6 @@ const paperFields = {
  */
 export const newDispatchSchema = z.object({
   type: z.literal("dispatch", CHOOSE_TYPE),
-  paperKind: paperKindSchema,
   number: billNumberSchema,
   customerId: z.uuid("Choose a customer.").toLowerCase(),
   ...paperFields,
@@ -503,7 +485,6 @@ export type NewDispatch = z.infer<typeof newDispatchSchema>;
 /** A send to a refiller as it is entered, also numbered from the agency's paper. */
 export const newSendToRefillerSchema = z.object({
   type: z.literal("send_to_refiller", CHOOSE_TYPE),
-  paperKind: paperKindSchema,
   number: billNumberSchema,
   refillerId: refillerIdSchema,
   ...paperFields,
@@ -611,9 +592,8 @@ export const billCorrectionSchema = z.discriminatedUnion(
 
 export type BillCorrection = z.infer<typeof billCorrectionSchema>;
 
-/** Asks whether a number is taken, while it is being typed. */
+/** Asks whether a challan number is taken, while it is being typed. */
 export const billNumberUseQuerySchema = z.object({
-  paperKind: paperKindSchema,
   number: billNumberSchema,
 });
 

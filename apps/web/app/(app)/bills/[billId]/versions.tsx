@@ -1,4 +1,4 @@
-import { PAPER_KIND_NAMES, type Bill, type BillVersion } from "@gasflow/shared";
+import { billNumberLabel, type Bill, type BillVersion } from "@gasflow/shared";
 import { formatDate, formatMoment } from "@/lib/dates";
 import { DetailList, Lines, movementDetails } from "./bill-parts";
 
@@ -52,7 +52,7 @@ function Version({
   /** The version's place among them, counted from 1, the bill as first entered. */
   number: number;
 }) {
-  const { paperKind, date, lines } = content;
+  const { date, lines } = content;
 
   return (
     <details className="rounded-xl border border-slate-200 bg-white text-sm">
@@ -67,9 +67,8 @@ function Version({
       <div className="space-y-3 rounded-b-xl border-t border-slate-100 bg-slate-50 p-3">
         <DetailList
           details={[
-            ["Number", content.number],
+            [billNumberLabel(type), content.number],
             ["Date", formatDate(date)],
-            ["Paper kind", paperKind && PAPER_KIND_NAMES[paperKind]],
             ...movementDetails({ type, ...content }),
           ]}
         />

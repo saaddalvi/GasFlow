@@ -32,7 +32,6 @@ test("an admin writes off a customer's lost cylinders against a dispatch bill", 
   expect(writtenOff).toMatchObject({
     type: "write_off",
     number: "WOF-20261126-001",
-    paperKind: null,
     date: "2026-11-26",
     status: "posted",
     from: { id: customer.id, type: "customer" },
@@ -81,7 +80,7 @@ test("a write-off can clear a whole bill, across its lines of one gas, and no mo
     agency.customerWriteOffFor(customer.id, twoLines, "Argon", 1),
   );
   expect(response.statusCode).toBe(409);
-  expect(response.json()).toMatchObject({ message: "Bill 77 has no Argon pending." });
+  expect(response.json()).toMatchObject({ message: "Challan 77 has no Argon pending." });
 });
 
 test("no more can be written off than a bill has pending, whatever the date of what used it up", async () => {
@@ -96,7 +95,7 @@ test("no more can be written off than a bill has pending, whatever the date of w
 
   expect(response.statusCode).toBe(409);
   expect(response.json()).toMatchObject({
-    message: "Bill 1234 has only 2 Medical oxygen pending.",
+    message: "Challan 1234 has only 2 Medical oxygen pending.",
   });
   expect(await pending(customer.id)).toMatchObject([{ writtenOff: 0, pending: 2 }]);
   expect(await figures("Medical oxygen")).toMatchObject({ customers: 2, total: 20 });
@@ -111,7 +110,7 @@ test("a write-off is dated no earlier than its bill, and may be dated the same d
   );
 
   expect(response.statusCode).toBe(409);
-  expect(response.json()).toMatchObject({ message: "Bill 1234 is dated after the write-off." });
+  expect(response.json()).toMatchObject({ message: "Challan 1234 is dated after the write-off." });
   const sameDay = await customerWriteOff(customer.id, sent, "Medical oxygen", 1, {
     date: "2026-11-10",
   });
@@ -175,10 +174,10 @@ test("a write-off is only against the customer's own bills, for gases on them", 
     "88 is not a dispatch bill or opening stock of City Hospital.",
   );
   expect(await refused(customerWriteOffFor(customer.id, cancelled, "Medical oxygen", 1))).toBe(
-    "Bill 99 has been cancelled.",
+    "Challan 99 has been cancelled.",
   );
   expect(await refused(customerWriteOffFor(customer.id, sent, "Argon", 1))).toBe(
-    "Bill 1234 has no Argon on it.",
+    "Challan 1234 has no Argon on it.",
   );
 });
 
@@ -295,7 +294,7 @@ test("what is written off is no longer there to be returned or matched", async (
   const response = await postReturn(returnFor(customer.id, [against(sent, "Medical oxygen", 2)]));
 
   expect(response.json()).toMatchObject({
-    message: "Bill 1234 has only 1 Medical oxygen pending.",
+    message: "Challan 1234 has only 1 Medical oxygen pending.",
   });
   expect(await split(customer.id, "Medical oxygen", 3)).toEqual({
     rows: [{ billId: sent.id, quantity: 1 }],
@@ -378,11 +377,11 @@ test("staff who are not admins cannot cancel a customer write-off", async () => 
 });
 
 test.each([
-  ["write-offs", false, "Bill 1234 has write-offs matched to it. Cancel those first."],
+  ["write-offs", false, "Challan 1234 has write-offs matched to it. Cancel those first."],
   [
     "returns and write-offs",
     true,
-    "Bill 1234 has returns and write-offs matched to it. Cancel those first.",
+    "Challan 1234 has returns and write-offs matched to it. Cancel those first.",
   ],
 ])(
   "a dispatch bill with %s cannot be cancelled until they are",
@@ -418,22 +417,22 @@ test.each([
   [
     "its customer changed",
     { customerId: "other" },
-    "Bill 1234 has write-offs matched to it, so its customer cannot be changed. Cancel those write-offs first.",
+    "Challan 1234 has write-offs matched to it, so its customer cannot be changed. Cancel those write-offs first.",
   ],
   [
     "the gas removed",
     { gas: "Argon", quantity: 5 },
-    "Bill 1234 cannot have fewer than the 2 Medical oxygen written off against it. Cancel the write-offs in the way first, or change the correction.",
+    "Challan 1234 cannot have fewer than the 2 Medical oxygen written off against it. Cancel the write-offs in the way first, or change the correction.",
   ],
   [
     "the gas lowered below it",
     { gas: "Medical oxygen", quantity: 1 },
-    "Bill 1234 cannot have fewer than the 2 Medical oxygen written off against it. Cancel the write-offs in the way first, or change the correction.",
+    "Challan 1234 cannot have fewer than the 2 Medical oxygen written off against it. Cancel the write-offs in the way first, or change the correction.",
   ],
   [
     "its date moved after it",
     { date: "2026-11-21" },
-    "Bill 1234 cannot be dated after cylinders were written off against it. Cancel the write-offs in the way first, or change the correction.",
+    "Challan 1234 cannot be dated after cylinders were written off against it. Cancel the write-offs in the way first, or change the correction.",
   ],
 ])("a bill with a write-off cannot have %s", async (_case, change, message) => {
   const agency = await start();
@@ -478,8 +477,8 @@ test("a refusal names the returns and the write-offs in the way together", async
 
   expect(response.json()).toMatchObject({
     message:
-      "Bill 1234 cannot have fewer than the 3 Medical oxygen returned or written off against it. " +
-      "Bill 1234 cannot be dated after cylinders were returned against it. " +
+      "Challan 1234 cannot have fewer than the 3 Medical oxygen returned or written off against it. " +
+      "Challan 1234 cannot be dated after cylinders were returned against it. " +
       "Cancel the returns and write-offs in the way first, or change the correction.",
     blockingBills: [{ id: returned.id }, { id: writtenOff.id }],
   });
@@ -502,7 +501,7 @@ test("a refusal speaks only of what is in the way", async () => {
 
   expect(response.json()).toMatchObject({
     message:
-      "Bill 1234 cannot be dated after cylinders were written off against it. " +
+      "Challan 1234 cannot be dated after cylinders were written off against it. " +
       "Cancel the write-offs in the way first, or change the correction.",
     blockingBills: [{ id: writtenOff.id }],
   });

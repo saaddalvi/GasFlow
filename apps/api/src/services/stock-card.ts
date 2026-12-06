@@ -136,11 +136,10 @@ function figuresOf(
 /** A bill as the card lists it, from its lines. */
 function asBill(lines: Line[], gases: StockCard["gases"], matched: MatchMade[]): StockCardBill {
   // There is a bill only where there are lines.
-  const { billId, billType, paperKind, number, date, writeOffReason } = lines[0]!;
+  const { billId, billType, number, date, writeOffReason } = lines[0]!;
   return {
     id: billId,
     type: billType,
-    paperKind,
     number,
     date,
     writeOffReason,
@@ -152,8 +151,8 @@ function asBill(lines: Line[], gases: StockCard["gases"], matched: MatchMade[]):
       const quantity = ofGas.reduce((sum, line) => sum + Math.abs(line.quantity), 0);
       const against = matched
         .filter((part) => part.clearingBillId === billId && part.gasId === gas.id)
-        .map(({ billId: id, type, paperKind, number, quantity }) => ({
-          bill: { id, type, paperKind, number },
+        .map(({ billId: id, type, number, quantity }) => ({
+          bill: { id, type, number },
           quantity,
         }));
       // Only a return from a customer can bring back more than is matched.
@@ -170,7 +169,6 @@ function asBill(lines: Line[], gases: StockCard["gases"], matched: MatchMade[]):
 interface Line {
   billId: string;
   billType: BillType;
-  paperKind: StockCardBill["paperKind"];
   number: string;
   date: string;
   writeOffReason: StockCardBill["writeOffReason"];
@@ -186,7 +184,7 @@ interface Line {
  */
 async function findLines(db: Database, partyId: string, to: string): Promise<Line[]> {
   const rows = await db.$queryRaw<(Omit<Line, "date"> & { date: Date })[]>`
-    SELECT b.id AS "billId", b.type::text AS "billType", b.paper_kind::text AS "paperKind",
+    SELECT b.id AS "billId", b.type::text AS "billType",
            b.number::text AS number, b.date, b.write_off_reason::text AS "writeOffReason",
            m.gas_id AS "gasId", m.quantity
       FROM (${MOVEMENTS}) m

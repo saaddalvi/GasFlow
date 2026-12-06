@@ -3,58 +3,37 @@
 import {
   billNumberUseQuerySchema,
   billNumberUseSchema,
-  PAPER_KIND_NAMES,
-  PAPER_KINDS,
   refillerRefillerSlipNumberUseQuerySchema,
   type BillNumberUse,
-  type PaperKind,
 } from "@gasflow/shared";
 import Link from "next/link";
-import { Field, SelectField } from "@/components/fields";
+import { Field } from "@/components/fields";
 import { formatDate } from "@/lib/dates";
 import { billPath, NEW_BILL_PATH } from "@/lib/routes";
 import { useLookup } from "@/lib/use-lookup";
 import type { ChosenParty } from "./party-picker";
 
-/** The paper kind and bill number, with a warning while a number already used is typed. */
-export function BillNumberFields({
-  paperKind,
+/** The challan number, with a warning while a number already used is typed. */
+export function ChallanNumberField({
   number,
-  onPaperKind,
   onNumber,
   askAgain,
   ownBillId,
 }: {
-  paperKind: PaperKind;
   number: string;
-  onPaperKind: (paperKind: PaperKind) => void;
   onNumber: (number: string) => void;
   /** Changes when the number should be looked up again. */
   askAgain: number;
   /** The bill being corrected, whose own number is no cause for warning. */
   ownBillId?: string;
 }) {
-  const query = billNumberUseQuerySchema.safeParse({ paperKind, number });
+  const query = billNumberUseQuerySchema.safeParse({ number });
   const usedBy = useNumberUse("number-use", query.data, askAgain, ownBillId);
 
   return (
-    <>
-      <SelectField
-        label="Paper kind"
-        required
-        value={paperKind}
-        onChange={(event) => onPaperKind(event.target.value as PaperKind)}
-      >
-        {PAPER_KINDS.map((kind) => (
-          <option key={kind} value={kind}>
-            {PAPER_KIND_NAMES[kind]}
-          </option>
-        ))}
-      </SelectField>
-      <NumberField label="Bill number" number={number} onNumber={onNumber} usedBy={usedBy}>
-        {PAPER_KIND_NAMES[paperKind]} number {query.data?.number} is already used, on a bill
-      </NumberField>
-    </>
+    <NumberField label="Challan No" number={number} onNumber={onNumber} usedBy={usedBy}>
+      Challan number {query.data?.number} is already used, on a bill
+    </NumberField>
   );
 }
 

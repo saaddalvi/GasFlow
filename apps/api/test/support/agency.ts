@@ -155,7 +155,6 @@ export async function startAgency({ startDate = START_DATE }: { startDate?: stri
     billsNumbered += 1;
     return {
       type: "dispatch",
-      paperKind: "bill",
       number: String(1000 + billsNumbered),
       date: "2026-11-26",
       customerId,
@@ -182,7 +181,6 @@ export async function startAgency({ startDate = START_DATE }: { startDate?: stri
     billsNumbered += 1;
     return {
       type: "send_to_refiller",
-      paperKind: "bill",
       number: String(1000 + billsNumbered),
       date: "2026-11-26",
       refillerId,
@@ -313,10 +311,9 @@ export async function startAgency({ startDate = START_DATE }: { startDate?: stri
     if (bill.type === "opening_stock") {
       return { type: bill.type, lines, ...change };
     }
-    const { type, paperKind, number, date, writeOffReason, notes } = bill;
+    const { type, number, date, writeOffReason, notes } = bill;
     return {
       type,
-      paperKind,
       number,
       date,
       ...namedOn(bill),

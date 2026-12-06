@@ -1,23 +1,13 @@
-import {
-  BILL_TYPE_NAMES,
-  PAPER_KIND_NAMES,
-  WRITE_OFF_REASON_NAMES,
-  type Bill,
-  type BillLine,
-} from "@gasflow/shared";
+import { BILL_TYPE_NAMES, WRITE_OFF_REASON_NAMES, type Bill, type BillLine } from "@gasflow/shared";
 
 /**
- * What sort of bill it is, with its paper kind or reason if it has one, such as
- * "Dispatch · Cash memo" or "Write-off · Lost".
+ * What sort of bill it is, with its reason if it has one, such as "Write-off · Lost".
  */
 export function describeBillType({
   type,
-  paperKind,
   writeOffReason,
-}: Pick<Bill, "type" | "paperKind" | "writeOffReason">): string {
-  const detail =
-    (paperKind && PAPER_KIND_NAMES[paperKind]) ??
-    (writeOffReason && WRITE_OFF_REASON_NAMES[writeOffReason]);
+}: Pick<Bill, "type" | "writeOffReason">): string {
+  const detail = writeOffReason && WRITE_OFF_REASON_NAMES[writeOffReason];
   return [BILL_TYPE_NAMES[type], detail].filter(Boolean).join(" · ");
 }
 

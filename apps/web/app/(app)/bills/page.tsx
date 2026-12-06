@@ -3,8 +3,6 @@ import {
   billListQuerySchema,
   billStatusSchema,
   billTypeSchema,
-  PAPER_KIND_NAMES,
-  PAPER_KINDS,
   BILL_TYPE_NAMES,
   type BillList,
   type BillListQuery,
@@ -71,11 +69,11 @@ function Filters({ query }: { query: BillListQuery }) {
     <Form action={BILLS_PATH} className="rounded-xl border border-slate-200 bg-white p-5">
       <div className="grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Field
-          label="Bill number"
+          label="Challan No"
           name="number"
           type="search"
           defaultValue={query.number}
-          hint="A refiller's slip number counts as one."
+          hint="A refiller's slip number or an automatic number counts as one."
         />
         <Field
           label="Slip number"
@@ -90,14 +88,6 @@ function Filters({ query }: { query: BillListQuery }) {
           {billTypeSchema.options.map((type) => (
             <option key={type} value={type}>
               {BILL_TYPE_NAMES[type]}
-            </option>
-          ))}
-        </SelectField>
-        <SelectField label="Paper kind" name="paperKind" defaultValue={query.paperKind ?? ""}>
-          <option value="">All bills, on paper or not</option>
-          {PAPER_KINDS.map((kind) => (
-            <option key={kind} value={kind}>
-              {PAPER_KIND_NAMES[kind]}
             </option>
           ))}
         </SelectField>

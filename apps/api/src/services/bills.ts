@@ -1,4 +1,5 @@
 import {
+  CHALLAN_TYPES,
   addDays,
   indianDayStart,
   billContentSchema,
@@ -127,19 +128,7 @@ export async function listBills(db: Database, query: BillListQuery) {
 /** The bills that meet everything asked of them. */
 async function whereAsked(
   db: Database,
-  {
-    number,
-    slipNumber,
-    paperKind,
-    type,
-    party,
-    partyId,
-    from,
-    to,
-    enteredOn,
-    status,
-    pending,
-  }: BillListQuery,
+  { number, slipNumber, type, party, partyId, from, to, enteredOn, status, pending }: BillListQuery,
 ): Promise<Prisma.BillWhereInput> {
   // The shop is on nearly every bill, so its name finds none of them.
   const partyNamed = party
@@ -149,7 +138,6 @@ async function whereAsked(
     id: pending ? { in: await findPendingDispatchIds(db) } : undefined,
     number: number ? containing(number) : undefined,
     slipNumber: slipNumber ? containing(slipNumber) : undefined,
-    paperKind,
     type,
     status,
     date: {
@@ -170,9 +158,9 @@ export function enteredDuring(date: string): Prisma.DateTimeFilter<"Bill"> {
   return { gte: indianDayStart(date), lt: indianDayStart(addDays(date, 1)) };
 }
 
-/** The posted bill that has this number on this paper kind, if there is one. */
-export function findNumberUse(db: Database, { paperKind, number }: BillNumberUseQuery) {
-  return findUse(db, { paperKind, number });
+/** The posted dispatch or send to refiller that has this challan number, if there is one. */
+export function findNumberUse(db: Database, { number }: BillNumberUseQuery) {
+  return findUse(db, { type: { in: [...CHALLAN_TYPES] }, number });
 }
 
 /** The posted return from this refiller that has this number of theirs, if there is one. */
@@ -273,7 +261,6 @@ const STAFF = { id: true, displayName: true } as const;
 
 /** The columns that hold what a correction can change. */
 const CONTENT = {
-  paperKind: true,
   number: true,
   date: true,
   fromParty: { select: PARTY },
@@ -295,7 +282,6 @@ const CONTENT = {
 const SUMMARY = {
   id: true,
   type: true,
-  paperKind: true,
   number: true,
   date: true,
   status: true,

@@ -51,7 +51,6 @@ test("each party is listed by name with what it holds now and its last bill", as
         lastBill: {
           id: sent.id,
           type: "dispatch",
-          paperKind: "bill",
           number: "1234",
           date: "2026-11-20",
         },
@@ -64,7 +63,6 @@ test("each party is listed by name with what it holds now and its last bill", as
         lastBill: {
           id: added.id,
           type: "add_cylinders",
-          paperKind: null,
           number: added.number,
           date: "2026-11-26",
         },

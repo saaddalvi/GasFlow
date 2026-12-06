@@ -12,14 +12,12 @@ test("staff save a send to refiller and see it as it was saved", async () => {
   const { shop, refiller, get, asLines, send } = await start();
 
   const bill = await send(refiller.id, {
-    paperKind: "cash_memo",
     number: " 1234 ",
     lines: asLines([{ gas: "Medical oxygen", fillState: "empty", quantity: 8 }]),
   });
 
   expect(bill).toMatchObject({
     type: "send_to_refiller",
-    paperKind: "cash_memo",
     number: "1234",
     status: "posted",
     from: { id: shop.id, type: "shop" },
@@ -62,7 +60,6 @@ test("staff save a return from refiller under the slip number and see it as it w
 
   expect(bill).toMatchObject({
     type: "return_from_refiller",
-    paperKind: null,
     number: "ZG/551",
     date: "2026-11-25",
     status: "posted",
@@ -208,8 +205,7 @@ test.each(KINDS)("a %s dated before the start date is refused", async (_kind, en
 
 test.each([
   ["sendFor", "no refiller", { refillerId: undefined }, "Choose a refiller."],
-  ["sendFor", "no paper kind", { paperKind: undefined }, "Choose bill or cash memo."],
-  ["sendFor", "no number", { number: "  " }, "Enter the bill number."],
+  ["sendFor", "no number", { number: "  " }, "Enter the challan number."],
   ["refillerReturnFor", "no refiller", { refillerId: "" }, "Choose a refiller."],
   ["refillerReturnFor", "no slip number", { number: "  " }, "Enter the refiller's slip number."],
   [
@@ -249,7 +245,6 @@ test("the bill list shows refiller bills with their type, number and sides", asy
     {
       id: back.id,
       type: "return_from_refiller",
-      paperKind: null,
       number: "ZG-9",
       from: { id: refiller.id },
       to: { id: shop.id },
@@ -257,7 +252,6 @@ test("the bill list shows refiller bills with their type, number and sides", asy
     {
       id: sent.id,
       type: "send_to_refiller",
-      paperKind: "bill",
       number: "41",
       from: { id: shop.id },
       to: { id: refiller.id },

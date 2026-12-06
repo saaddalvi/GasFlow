@@ -1,7 +1,7 @@
 import { auth } from "@clerk/nextjs/server";
 import {
   billName,
-  PAPER_KIND_NAMES,
+  billNumberLabel,
   whyNotCancel,
   whyNotCorrect,
   whyUncorrectable,
@@ -106,12 +106,12 @@ export default async function BillPage({ params }: { params: Promise<{ billId: s
 }
 
 function Details({ bill }: { bill: Bill }) {
-  const { paperKind, slipNumber, enteredBy, enteredAt } = bill;
+  const { type, number, slipNumber, enteredBy, enteredAt } = bill;
 
   return (
     <DetailList
       details={[
-        ["Paper kind", paperKind && PAPER_KIND_NAMES[paperKind]],
+        [billNumberLabel(type), number],
         ["Slip number", slipNumber],
         ...movementDetails(bill),
         ["Entered by", enteredBy.displayName],

@@ -228,7 +228,7 @@ test("a cancelled dispatch bill has nothing pending and takes no part in any fig
   expect(await closed(customer.id)).toMatchObject({ total: 0 });
   expect(await returnCustomers()).toMatchObject({ customers: [{ pending: 0 }] });
   expect((await viewBill(sent.id)).returns).toBeNull();
-  const use = await get("/api/bills/number-use?paperKind=bill&number=1234");
+  const use = await get("/api/bills/number-use?number=1234");
   expect(use.json()).toEqual({ usedBy: null });
 });
 
@@ -455,7 +455,7 @@ test("a dispatch bill with returns cannot be cancelled, and the refusal gives ea
 
   expect(response.statusCode).toBe(409);
   expect(response.json()).toMatchObject({
-    message: "Bill 1234 has returns matched to it. Cancel those first.",
+    message: "Challan 1234 has returns matched to it. Cancel those first.",
     // The oldest first, each named once.
     blockingBills: [
       { id: earlier.id, number: earlier.number },
@@ -503,14 +503,14 @@ test("a return matched to a bill later stands in the way of cancelling it too", 
   const returned = await receive(customer.id, [], {
     unmatched: [unmatchedRow("Medical oxygen", 3)],
   });
-  const missing = await dispatch(customer.id, { number: "77", paperKind: "cash_memo" });
+  const missing = await dispatch(customer.id, { number: "77" });
   await match(returned, against(missing, "Medical oxygen", 1));
 
   const response = await postCancel(missing);
 
   expect(response.statusCode).toBe(409);
   expect(response.json()).toMatchObject({
-    message: "Cash memo 77 has returns matched to it. Cancel those first.",
+    message: "Challan 77 has returns matched to it. Cancel those first.",
     blockingBills: [{ id: returned.id }],
   });
 });
@@ -535,7 +535,7 @@ test("cylinders cannot be returned against a bill that has been cancelled", asyn
   const response = await postReturn(returnFor(customer.id, [against(sent, "Medical oxygen", 1)]));
 
   expect(response.statusCode).toBe(409);
-  expect(response.json()).toMatchObject({ message: "Bill 1234 has been cancelled." });
+  expect(response.json()).toMatchObject({ message: "Challan 1234 has been cancelled." });
   expect(await bills()).toMatchObject({ total: 1 });
 });
 

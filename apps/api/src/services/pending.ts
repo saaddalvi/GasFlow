@@ -40,7 +40,7 @@ const PAGE_SIZE = 50;
 const CLEARABLE_LINES = Prisma.sql`
   SELECT l.id AS line_id, l.line_no, l.gas_id, l.quantity AS sent,
          b.id AS bill_id, b.to_party_id AS customer_id, p.name AS customer_name,
-         p.active AS customer_active, b.type, b.paper_kind, b.number, b.date, b.entered_at,
+         p.active AS customer_active, b.type, b.number, b.date, b.entered_at,
          cleared.returned, cleared.written_off,
          l.quantity - cleared.returned - cleared.written_off AS pending
     FROM bills b
@@ -66,7 +66,7 @@ const NEWEST_FIRST = Prisma.sql`c.date DESC, c.type = 'opening_stock', c.entered
 export interface ClearableLine {
   lineId: string;
   billId: string;
-  paperKind: PendingRow["bill"]["paperKind"];
+  type: PendingRow["bill"]["type"];
   number: string;
   gasId: string;
   gasName: string;
@@ -84,7 +84,7 @@ export function findClearableLines(
 ): Promise<ClearableLine[]> {
   return tx.$queryRaw<ClearableLine[]>`
     WITH lines AS (${CLEARABLE_LINES})
-    SELECT c.line_id AS "lineId", c.bill_id AS "billId", c.paper_kind::text AS "paperKind",
+    SELECT c.line_id AS "lineId", c.bill_id AS "billId", c.type::text AS type,
            c.number::text AS number, c.gas_id AS "gasId", g.name::text AS "gasName",
            c.pending
       FROM lines c JOIN gases g ON g.id = c.gas_id
@@ -138,7 +138,6 @@ export interface MatchMade {
   /** The bill they are matched to, which is a dispatch bill or opening stock. */
   billId: string;
   type: StockCardMatchedBill["type"];
-  paperKind: PendingRow["bill"]["paperKind"];
   number: string;
   quantity: number;
 }
@@ -150,15 +149,15 @@ export interface MatchMade {
 export function findMatchesMadeBy(db: Database, clearingBillIds: string[]): Promise<MatchMade[]> {
   return db.$queryRaw<MatchMade[]>`
     SELECT cl.bill_id AS "clearingBillId", cl.gas_id AS "gasId", c.bill_id AS "billId",
-           c.type::text AS type, c.paper_kind::text AS "paperKind", c.number::text AS number,
+           c.type::text AS type, c.number::text AS number,
            SUM(a.quantity)::int AS quantity
       FROM allocations a
       JOIN bill_lines cl ON cl.id = a.clearing_line_id
       JOIN bill_lines l ON l.id = a.cleared_line_id
-      JOIN (SELECT id AS bill_id, type, paper_kind, number, date, entered_at FROM bills) c
+      JOIN (SELECT id AS bill_id, type, number, date, entered_at FROM bills) c
         ON c.bill_id = l.bill_id
      WHERE cl.bill_id = ANY(${clearingBillIds}::uuid[])
-     GROUP BY cl.bill_id, cl.gas_id, c.bill_id, c.type, c.paper_kind, c.number, c.date,
+     GROUP BY cl.bill_id, cl.gas_id, c.bill_id, c.type, c.number, c.date,
               c.entered_at
      ORDER BY ${OLDEST_FIRST}
   `;
@@ -475,7 +474,6 @@ interface Row {
   customerName: string;
   customerActive: boolean;
   type: PendingRow["bill"]["type"];
-  paperKind: PendingRow["bill"]["paperKind"];
   number: string;
   date: Date;
   gasId: string;
@@ -495,14 +493,14 @@ function rowsWhere(condition: Prisma.Sql): Prisma.Sql {
     WITH lines AS (${CLEARABLE_LINES})
     SELECT c.bill_id AS "billId", c.customer_id AS "customerId",
            c.customer_name::text AS "customerName", c.customer_active AS "customerActive",
-           c.type::text AS type, c.paper_kind::text AS "paperKind",
+           c.type::text AS type,
            c.number::text AS number, c.date,
            c.gas_id AS "gasId", g.name::text AS "gasName",
            SUM(c.sent)::int AS sent, SUM(c.returned)::int AS returned,
            SUM(c.written_off)::int AS "writtenOff", SUM(c.pending)::int AS pending
       FROM lines c JOIN gases g ON g.id = c.gas_id
      WHERE ${condition}
-     GROUP BY c.bill_id, c.customer_id, c.customer_name, c.customer_active, c.type, c.paper_kind,
+     GROUP BY c.bill_id, c.customer_id, c.customer_name, c.customer_active, c.type,
               c.number, c.date, c.entered_at, c.gas_id, g.name
   `;
 }
@@ -543,7 +541,6 @@ async function pageOfRows(
 function asRow({
   billId,
   type,
-  paperKind,
   number,
   date,
   gasId,
@@ -554,7 +551,7 @@ function asRow({
   pending,
 }: Row): PendingRow {
   return {
-    bill: { id: billId, type, paperKind, number, date: fromDatabaseDate(date) },
+    bill: { id: billId, type, number, date: fromDatabaseDate(date) },
     gas: { id: gasId, name: gasName },
     sent,
     returned,

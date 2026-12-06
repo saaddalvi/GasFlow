@@ -59,7 +59,7 @@ type Cell = string | number;
 
 /** One row for each gas on a bill, with its quantity under the figure it adds to. */
 function billRows(bill: StockCardBill): Cell[][] {
-  const { type, paperKind, number, date, writeOffReason, gases } = bill;
+  const { type, number, date, writeOffReason, gases } = bill;
   const described = writeOffReason
     ? `${BILL_TYPE_NAMES[type]} (${WRITE_OFF_REASON_NAMES[writeOffReason]})`
     : BILL_TYPE_NAMES[type];
@@ -69,7 +69,7 @@ function billRows(bill: StockCardBill): Cell[][] {
     "Bill",
     date,
     described,
-    billName({ paperKind, number }),
+    billName({ type, number }),
     line.gas.name,
     under("sent", line.quantity),
     under("returned", line.quantity),

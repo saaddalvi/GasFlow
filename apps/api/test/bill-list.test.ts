@@ -6,7 +6,6 @@ test("the list shows each bill's number, date, type, from and to, lines and stat
   const customer = await addParty("customer", "City Hospital");
   const opening = await enter(shop.id, [{ gas: "Argon", fillState: "empty", quantity: 4 }]);
   const sent = await dispatch(customer.id, {
-    paperKind: "cash_memo",
     number: "77",
     lines: asLines([
       { gas: "Medical oxygen", quantity: 5 },
@@ -19,7 +18,6 @@ test("the list shows each bill's number, date, type, from and to, lines and stat
       {
         id: sent.id,
         type: "dispatch",
-        paperKind: "cash_memo",
         number: "77",
         date: "2026-11-26",
         status: "posted",
@@ -32,7 +30,6 @@ test("the list shows each bill's number, date, type, from and to, lines and stat
       {
         id: opening.id,
         type: "opening_stock",
-        paperKind: null,
         number: opening.number,
         date: START_DATE,
         status: "posted",
@@ -149,21 +146,6 @@ test("staff find returns by part of the slip number, in any capitals", async () 
   expect(found.total).toBe(1);
 });
 
-test("staff narrow the list to one paper kind", async () => {
-  const { addParty, dispatch, send, enter, bills } = await startAgency();
-  const customer = await addParty("customer", "City Hospital");
-  const refiller = await addParty("refiller", "Sharp Gases");
-  await enter(customer.id, [{ gas: "Argon", quantity: 1 }]);
-  await dispatch(customer.id, { paperKind: "bill", number: "1", date: "2026-11-20" });
-  await dispatch(customer.id, { paperKind: "cash_memo", number: "2", date: "2026-11-21" });
-  await send(refiller.id, { paperKind: "cash_memo", number: "3", date: "2026-11-22" });
-
-  const found = await bills("paperKind=cash_memo");
-
-  expect(found.bills.map((bill) => bill.number)).toEqual(["3", "2"]);
-  expect(found.total).toBe(2);
-});
-
 test("staff narrow the list to one type of bill", async () => {
   const { addParty, dispatch, send, bills } = await startAgency();
   const customer = await addParty("customer", "City Hospital");
@@ -269,8 +251,9 @@ test("the entry date filter lists what was entered that day in India, whatever i
 });
 
 test("filters apply together, and the total counts the matches on every page", async () => {
-  const { addParty, dispatch, cancel, bills } = await startAgency();
+  const { addParty, dispatch, send, cancel, bills } = await startAgency();
   const hospital = await addParty("customer", "City Hospital");
+  const refiller = await addParty("refiller", "Sharp Gases");
   const clinic = await addParty("customer", "Lake Clinic");
   for (let count = 1; count <= 51; count += 1) {
     await dispatch(hospital.id, { number: `HA-${count}`, date: "2026-11-20" });
@@ -279,10 +262,9 @@ test("filters apply together, and the total counts the matches on every page", a
   await dispatch(clinic.id, { number: "HA-other party", date: "2026-11-20" });
   await dispatch(hospital.id, { number: "HA-other date", date: "2026-11-21" });
   await dispatch(hospital.id, { number: "HB-other number", date: "2026-11-20" });
-  await dispatch(hospital.id, { number: "HA-memo", date: "2026-11-20", paperKind: "cash_memo" });
+  await send(refiller.id, { number: "HA-other type", date: "2026-11-20" });
   await cancel(await dispatch(hospital.id, { number: "HA-cancelled", date: "2026-11-20" }));
-  const asked =
-    "number=ha-&party=city&from=2026-11-20&to=2026-11-20&type=dispatch&paperKind=bill&status=posted";
+  const asked = "number=ha-&party=city&from=2026-11-20&to=2026-11-20&type=dispatch&status=posted";
 
   const first = await bills(asked);
   const second = await bills(`${asked}&page=2`);
@@ -298,18 +280,17 @@ test("filters left blank narrow nothing", async () => {
   const { id } = await addParty("customer", "City Hospital");
   await dispatch(id);
 
-  const blank = "number=&slipNumber=+&paperKind=&type=&party=&from=&to=&status=&pending=";
+  const blank = "number=&slipNumber=+&type=&party=&from=&to=&status=&pending=";
 
   expect((await bills(blank)).total).toBe(1);
 });
 
-test("bills sharing a number are told apart by type, date and party", async () => {
+test("bills sharing a number are told apart by type and party", async () => {
   const { addParty, dispatch, refillerReturn, bills } = await startAgency();
   const customer = await addParty("customer", "City Hospital");
   const sharp = await addParty("refiller", "Sharp Gases");
   const lake = await addParty("refiller", "Lake Gases");
-  await dispatch(customer.id, { number: "88", paperKind: "bill", date: "2026-11-20" });
-  await dispatch(customer.id, { number: "88", paperKind: "cash_memo", date: "2026-11-21" });
+  await dispatch(customer.id, { number: "88", date: "2026-11-20" });
   await refillerReturn(sharp.id, { number: "88", date: "2026-11-22" });
   await refillerReturn(lake.id, { number: "88", date: "2026-11-23" });
 
@@ -317,10 +298,9 @@ test("bills sharing a number are told apart by type, date and party", async () =
     bills: [
       { type: "return_from_refiller", date: "2026-11-23", from: { name: "Lake Gases" } },
       { type: "return_from_refiller", date: "2026-11-22", from: { name: "Sharp Gases" } },
-      { type: "dispatch", paperKind: "cash_memo", date: "2026-11-21", to: { id: customer.id } },
-      { type: "dispatch", paperKind: "bill", date: "2026-11-20", to: { id: customer.id } },
+      { type: "dispatch", date: "2026-11-20", to: { id: customer.id } },
     ],
-    total: 4,
+    total: 3,
   });
 });
 

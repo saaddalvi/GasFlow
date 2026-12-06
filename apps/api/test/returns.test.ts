@@ -21,12 +21,11 @@ test("staff receive empties against a dispatch bill, as one numbered return", as
     customer: { id: customer.id, name: "City Hospital" },
     quantity: 3,
     unmatched: 0,
-    bills: [{ id: sent.id, paperKind: "bill", number: "1234" }],
+    bills: [{ id: sent.id, type: "dispatch", number: "1234" }],
   });
   expect(await viewBill(received.id)).toMatchObject({
     type: "return_from_customer",
     number: "RET-20261126-001",
-    paperKind: null,
     slipNumber: null,
     date: "2026-11-26",
     status: "posted",
@@ -43,7 +42,6 @@ test("staff receive empties against a dispatch bill, as one numbered return", as
 test("pending cylinders are listed oldest first, one row for each bill and gas", async () => {
   const { customer, enter, dispatch, asLines, gas, pending } = await start();
   const later = await dispatch(customer.id, {
-    paperKind: "cash_memo",
     number: "88",
     date: "2026-11-20",
   });
@@ -62,7 +60,6 @@ test("pending cylinders are listed oldest first, one row for each bill and gas",
     bill: {
       id: bill.id,
       type: bill.type,
-      paperKind: bill.paperKind,
       number: bill.number,
       date: bill.date,
     },
@@ -110,7 +107,6 @@ test("one save makes one return across several bills and opening stock", async (
   const { customer, enter, dispatch, asLines, receive, against, viewBill, pending, bills } =
     await start();
   const first = await dispatch(customer.id, {
-    paperKind: "cash_memo",
     number: "88",
     date: "2026-11-12",
     lines: asLines([
@@ -131,11 +127,7 @@ test("one save makes one return across several bills and opening stock", async (
   expect(received).toMatchObject({
     quantity: 9,
     // The oldest first, each named once.
-    bills: [
-      { id: opening.id, paperKind: null },
-      { id: first.id, paperKind: "cash_memo", number: "88" },
-      { id: second.id, paperKind: "bill", number: "1234" },
-    ],
+    bills: [{ id: opening.id }, { id: first.id, number: "88" }, { id: second.id, number: "1234" }],
   });
   // One line for each gas and fill state, however many bills they came from.
   expect((await viewBill(received.id)).lines).toMatchObject([
@@ -271,7 +263,7 @@ test("more than a bill has pending is refused, and no other row is saved", async
       against(sent, "Medical oxygen", 3),
     ]),
     409,
-    "Bill 1234 has only 2 Medical oxygen pending.",
+    "Challan 1234 has only 2 Medical oxygen pending.",
   );
   expect(await pending(customer.id)).toMatchObject([{ pending: 2 }, { pending: 5 }]);
 });
@@ -287,7 +279,7 @@ test("rows against the same cylinders are counted together", async () => {
       against(sent, "Medical oxygen", 3, { fillState: "filled" }),
     ]),
     409,
-    "Bill 1234 has only 5 Medical oxygen pending.",
+    "Challan 1234 has only 5 Medical oxygen pending.",
   );
 });
 
@@ -316,7 +308,7 @@ test("nothing more can be returned against a bill with none pending", async () =
     agency,
     returnFor(customer.id, [against(sent, "Medical oxygen", 1)]),
     409,
-    "Bill 1234 has no Medical oxygen pending.",
+    "Challan 1234 has no Medical oxygen pending.",
   );
 });
 
@@ -341,7 +333,7 @@ test("cylinders cannot come back before the bill they left on", async () => {
     agency,
     returnFor(customer.id, [against(sent, "Medical oxygen", 1)], { date: "2026-11-11" }),
     409,
-    "Bill 1234 is dated after the return.",
+    "Challan 1234 is dated after the return.",
   );
 });
 
@@ -366,7 +358,7 @@ test("pending counts every return, whatever its date", async () => {
     agency,
     returnFor(customer.id, [against(sent, "Medical oxygen", 2)], { date: "2026-11-15" }),
     409,
-    "Bill 1234 has only 1 Medical oxygen pending.",
+    "Challan 1234 has only 1 Medical oxygen pending.",
   );
 });
 
@@ -403,7 +395,7 @@ test("a gas that is not on the bill cannot be returned against it", async () => 
     agency,
     returnFor(customer.id, [against(sent, "Argon", 1)]),
     409,
-    "Bill 1234 has no Argon on it.",
+    "Challan 1234 has no Argon on it.",
   );
 });
 
@@ -604,7 +596,7 @@ test("saves at the same moment never over-return a bill", async () => {
   expect(responses.map((response) => response.statusCode).sort()).toEqual([201, 201, 409, 409]);
   for (const response of responses.filter((response) => response.statusCode === 409)) {
     expect(response.json()).toMatchObject({
-      message: "Bill 1234 has only 1 Medical oxygen pending.",
+      message: "Challan 1234 has only 1 Medical oxygen pending.",
     });
   }
   expect(await pending(customer.id)).toMatchObject([{ returned: 4, pending: 1 }]);

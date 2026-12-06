@@ -1,6 +1,5 @@
 import {
   billName,
-  PAPER_KIND_NAMES,
   pendingBillName,
   whyNotCancel,
   whyNotCorrect,
@@ -483,7 +482,7 @@ type Numbering = { typed: string; taken: string } | { prefix: string };
 function entryDetails(bill: NewBill) {
   const named = NAMED_PARTY[bill.type];
   // What a bill has none of unless it is copied from paper, or writes cylinders off.
-  const none = { paperKind: null, writeOffReason: null };
+  const none = { writeOffReason: null };
   if (bill.type === "add_cylinders") {
     const numbering: Numbering = { prefix: "ADD" };
     return { named, partyId: bill.supplierId, columns: none, numbering };
@@ -494,16 +493,15 @@ function entryDetails(bill: NewBill) {
     return { named, partyId: bill.refillerId, columns, numbering };
   }
   // A return from a refiller is numbered by the refiller's slip, not the agency's paper.
-  const paperKind = bill.type === "return_from_refiller" ? null : bill.paperKind;
   const numbering: Numbering = {
     typed: bill.number,
-    taken: paperKind
-      ? `${PAPER_KIND_NAMES[paperKind]} number ${bill.number} is already in use.`
-      : `This refiller's slip number ${bill.number} is already in use.`,
+    taken:
+      bill.type === "return_from_refiller"
+        ? `This refiller's slip number ${bill.number} is already in use.`
+        : `Challan number ${bill.number} is already in use.`,
   };
   const partyId = bill.type === "dispatch" ? bill.customerId : bill.refillerId;
-  const columns = { ...none, paperKind };
-  return { named, partyId, columns, numbering };
+  return { named, partyId, columns: none, numbering };
 }
 
 /**
@@ -625,7 +623,7 @@ export function receiveReturn(
       // Each bill once, in the order its lines came in.
       bills: [
         ...new Map(
-          billLines.map(({ billId: id, paperKind, number }) => [id, { id, paperKind, number }]),
+          billLines.map(({ billId: id, type, number }) => [id, { id, type, number }]),
         ).values(),
       ],
     };
@@ -756,7 +754,6 @@ async function lockBill(tx: Transaction, billId: string) {
     where: { id: billId },
     select: {
       type: true,
-      paperKind: true,
       number: true,
       status: true,
       fromPartyId: true,
@@ -814,7 +811,7 @@ async function refuseUnusableAllocations(
 ): Promise<void> {
   const bills = await tx.bill.findMany({
     where: { id: { in: allocations.map((allocation) => allocation.billId) } },
-    select: { id: true, type: true, paperKind: true, number: true, date: true, status: true },
+    select: { id: true, type: true, number: true, date: true, status: true },
   });
   /** What has been asked of each bill and gas so far, on the rows before and this one. */
   const asked = new Map<string, number>();
@@ -934,7 +931,7 @@ function clearingLines(
 }
 
 /**
- * The database keeps apart the numbers on each paper kind, and each refiller's
+ * The database keeps the challan numbers in one series, and each refiller's
  * slip numbers, even between saves at once. Saving a bill copied from paper, new
  * or corrected, can repeat nothing else. Numbers the app issues are never taken.
  */

@@ -24,25 +24,25 @@ _Avoid_: Balance, outstanding
 
 **Bill**:
 A dated record of cylinders moving between parties, or joining or leaving the business.
-_Avoid_: Invoice, challan, transaction
+_Avoid_: Invoice, transaction
+
+**Challan number**:
+The number on the agency's own paper challan, which every dispatch and send to a refiller is written on. No two bills ever share one, in any year. Cancelling a bill frees its number.
+_Avoid_: Bill number, cash memo number, serial
 
 **Bill number**:
-The number identifying a bill. On the agency's own paper (dispatches and sends to a refiller) no two bills of the same paper kind ever share one, in any year; on returns from a refiller it is the refiller's slip number, unique for that refiller; all other bills are numbered automatically. Cancelling a bill frees its number.
+The number identifying a bill: its challan number on the agency's own paper, the refiller's slip number on a return from a refiller (unique for that refiller), and otherwise numbered automatically.
 _Avoid_: Serial, bill serial
 
 **Slip number**:
 The optional number of a paper return slip, noted on a return. It need not be unique.
 
-**Paper kind**:
-Which kind of paper record a bill was written on, such as a bill or a cash memo.
-_Avoid_: Bill type
-
 **Dispatch bill**:
-A bill for cylinders sent from the shop to a customer. It cannot be cancelled or changed in a way that breaks a return or write-off allocated to it.
+A bill, written on a challan, for filled cylinders sent from the shop to a customer and any empties the customer hands back at the same time, which are its return. Either may be absent. It cannot be cancelled or changed in a way that breaks a return or write-off allocated to it.
 _Avoid_: Sale, delivery
 
 **Return**:
-Cylinders coming back from a customer, recorded by receiving empties and matched to the dispatch bills they went out on. The cylinders may occasionally be filled or defective. A wrong return is cancelled and recorded again, never corrected.
+Empty cylinders coming back from a customer, written on a dispatch bill and matched to that customer's earlier dispatch bills and opening stock, oldest first, never to the bill they are written on. Correcting or cancelling the dispatch bill matches its return again or cancels it too. Returns from before this rule may have been filled or defective, and are cancelled rather than corrected.
 _Avoid_: Internal transfer, collection
 
 **Allocation**:

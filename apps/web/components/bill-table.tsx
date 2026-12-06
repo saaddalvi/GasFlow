@@ -14,7 +14,7 @@ export function BillTable({ bills }: { bills: ListedBill[] }) {
         <thead className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-400">
           <tr>
             <th scope="col" className="px-5 py-3 font-semibold">
-              Number
+              Challan / bill no
             </th>
             <th scope="col" className="hidden px-3 py-3 font-semibold md:table-cell">
               Date

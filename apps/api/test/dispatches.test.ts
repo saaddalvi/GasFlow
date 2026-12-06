@@ -12,7 +12,6 @@ test("staff save a dispatch bill and see it as it was saved", async () => {
   const { staff, shop, customer, gas, get, me, asLines, dispatch } = await start();
 
   const bill = await dispatch(customer.id, {
-    paperKind: "cash_memo",
     number: " 1234 ",
     date: "2026-11-25",
     notes: "Left with the night nurse.",
@@ -24,7 +23,6 @@ test("staff save a dispatch bill and see it as it was saved", async () => {
 
   expect(bill).toMatchObject({
     type: "dispatch",
-    paperKind: "cash_memo",
     number: "1234",
     date: "2026-11-25",
     status: "posted",
@@ -244,10 +242,13 @@ test.each([
   ["no type", { type: undefined }, "Choose the type of bill."],
   ["the type of a return", { type: "return" }, "Choose the type of bill."],
   ["the type of opening stock", { type: "opening_stock" }, "Choose the type of bill."],
-  ["no paper kind", { paperKind: undefined }, "Choose bill or cash memo."],
-  ["no number", { number: undefined }, "Enter the bill number."],
-  ["a blank number", { number: "   " }, "Enter the bill number."],
-  ["too long a number", { number: "1".repeat(31) }, "Use a bill number of at most 30 characters."],
+  ["no number", { number: undefined }, "Enter the challan number."],
+  ["a blank number", { number: "   " }, "Enter the challan number."],
+  [
+    "too long a number",
+    { number: "1".repeat(31) },
+    "Use a challan number of at most 30 characters.",
+  ],
   ["no date", { date: undefined }, "Choose the bill date."],
   ["a date that does not exist", { date: "2026-11-31" }, "Choose the bill date."],
   ["no customer", { customerId: "" }, "Choose a customer."],

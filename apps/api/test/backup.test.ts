@@ -198,7 +198,6 @@ test("the file shows each bill with its parties, lines and notes", async () => {
   const customer = await addParty("customer", "City Hospital");
   const sent = await dispatch(customer.id, {
     number: "4501",
-    paperKind: "cash_memo",
     date: "2026-11-20",
     notes: "Gate pass taken.\nPay on Friday.",
     lines: asLines([
@@ -219,7 +218,7 @@ test("the file shows each bill with its parties, lines and notes", async () => {
     ],
     [
       "20 Nov 2026",
-      "Cash memo 4501 Dispatch",
+      "Challan 4501 Dispatch",
       `${shop.name} → City Hospital`,
       // In the order of the lines.
       "Argon 2 filled Medical oxygen 1 empty",
@@ -250,11 +249,11 @@ test("a cancelled bill is listed, marked with why it was cancelled", async () =>
 
   const [row] = rowsOf(await backup(), "bills");
 
-  expect(row![1]).toBe("Bill 4501 Dispatch Cancelled");
+  expect(row![1]).toBe("Challan 4501 Dispatch Cancelled");
   expect(row![4]).toBe("Cancelled: Duplicate entry Same as 4500.");
 });
 
-/** The bill numbers listed, from names such as "Bill 4501 Dispatch". */
+/** The bill numbers listed, from names such as "Challan 4501 Dispatch". */
 const numbersIn = (file: string) => rowsOf(file, "bills").map(([, bill]) => bill!.split(" ")[1]);
 
 test("the bills go back 60 days, today among them, and no further", async () => {

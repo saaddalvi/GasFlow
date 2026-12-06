@@ -74,7 +74,7 @@ export const receivedReturnSchema = z.object({
   /** How many of them were saved as unmatched. */
   unmatched: z.int().nonnegative(),
   /** The bills the cylinders were returned against, the oldest first. */
-  bills: z.array(billSchema.pick({ id: true, paperKind: true, number: true })),
+  bills: z.array(billSchema.pick({ id: true, type: true, number: true })),
 });
 
 export type ReceivedReturn = z.infer<typeof receivedReturnSchema>;
@@ -89,7 +89,7 @@ export type PendingQuery = z.infer<typeof pendingQuerySchema>;
 
 /** One gas on one dispatch bill or opening stock. */
 export const pendingRowSchema = z.object({
-  bill: billSchema.pick({ id: true, type: true, paperKind: true, number: true, date: true }),
+  bill: billSchema.pick({ id: true, type: true, number: true, date: true }),
   gas: gasSchema.pick({ id: true, name: true }),
   sent: z.int().positive(),
   returned: z.int().nonnegative(),

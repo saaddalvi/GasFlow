@@ -419,7 +419,7 @@ test("no more can be matched than the bill has pending", async () => {
     agency,
     [returned, against(missing, "Medical oxygen", 2)],
     409,
-    "Bill 1300 has only 1 Medical oxygen pending.",
+    "Challan 1300 has only 1 Medical oxygen pending.",
   );
 });
 
@@ -435,7 +435,7 @@ test("unmatched cylinders cannot be matched to a bill dated after the return", a
     agency,
     [earlier, against(agency.missing, "Medical oxygen", 1)],
     409,
-    "Bill 1300 is dated after the return.",
+    "Challan 1300 is dated after the return.",
   );
 });
 
@@ -465,7 +465,7 @@ test("unmatched cylinders can only be matched to their own gas", async () => {
     agency,
     [returned, against(argon, "Medical oxygen", 1)],
     409,
-    "Bill 1500 has no Medical oxygen on it.",
+    "Challan 1500 has no Medical oxygen on it.",
   );
   await expectMatchRefused(
     agency,

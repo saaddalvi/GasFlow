@@ -134,7 +134,7 @@ export async function fetchBills(query: BillListQuery): Promise<BillList> {
   return billListSchema.parse(await getJson(`/api/bills?${billListSearch(query)}`));
 }
 
-/** Which bill, if any, already has this number on this paper kind. */
+/** Which posted dispatch or send to refiller, if any, already has this challan number. */
 export async function fetchNumberUse(query: BillNumberUseQuery): Promise<BillNumberUse> {
   return billNumberUseSchema.parse(
     await getJson(`/api/bills/number-use?${new URLSearchParams(query).toString()}`),

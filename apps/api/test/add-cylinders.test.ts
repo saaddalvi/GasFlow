@@ -23,7 +23,6 @@ test("an admin adds cylinders to the shop, and the totals rise", async () => {
   expect(added).toMatchObject({
     type: "add_cylinders",
     number: "ADD-20261126-001",
-    paperKind: null,
     date: "2026-11-26",
     status: "posted",
     from: null,

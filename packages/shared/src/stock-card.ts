@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { billSchema, billTypeSchema, paperKindSchema, type BillType } from "./bill";
+import { billSchema, billTypeSchema, type BillType } from "./bill";
 import { dateSchema } from "./date";
 import { gasSchema } from "./gas";
 import { gasHeldSchema } from "./holding";
@@ -41,7 +41,6 @@ export type StockCardFigures = z.infer<typeof stockCardFiguresSchema>;
 const matchedBillSchema = z.object({
   id: z.uuid(),
   type: billTypeSchema.extract(["dispatch", "opening_stock"]),
-  paperKind: paperKindSchema.nullable(),
   number: z.string().min(1),
 });
 
@@ -97,7 +96,7 @@ export const CARD_FIGURES: Record<BillType, "sent" | "returned" | "writtenOff" |
 
 /** A bill as a card lists it. */
 const stockCardBillSchema = billSchema
-  .pick({ id: true, type: true, paperKind: true, number: true, date: true, writeOffReason: true })
+  .pick({ id: true, type: true, number: true, date: true, writeOffReason: true })
   .extend({
     /** One for each gas on it, in the order of the card's gases. */
     gases: z.array(stockCardLineSchema),

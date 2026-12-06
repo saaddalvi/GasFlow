@@ -45,7 +45,7 @@ async function findLastBills(db: Database, partyIds: string[]): Promise<Map<stri
   const rows = await db.$queryRaw<(Omit<LastBill, "date"> & { partyId: string; date: Date })[]>`
     SELECT DISTINCT ON (side.party_id)
            side.party_id AS "partyId", b.id, b.type::text AS type,
-           b.paper_kind::text AS "paperKind", b.number::text AS number, b.date
+           b.number::text AS number, b.date
       FROM bills b
      CROSS JOIN LATERAL (VALUES (b.from_party_id), (b.to_party_id)) AS side (party_id)
      WHERE b.status = 'posted'

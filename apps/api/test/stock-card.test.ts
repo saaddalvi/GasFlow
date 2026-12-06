@@ -262,7 +262,7 @@ test("each month lists its bills, the oldest first, with the cylinders of each g
   const named = (name: string) => ({ id: gas(name).id, name });
   // Opening stock is where the card starts from, not one of its bills.
   expect(month!.bills).toMatchObject([
-    { id: earlier.id, type: "dispatch", paperKind: "bill", number: earlier.number },
+    { id: earlier.id, type: "dispatch", number: earlier.number },
     {
       id: later.id,
       date: "2026-11-08",
@@ -271,7 +271,7 @@ test("each month lists its bills, the oldest first, with the cylinders of each g
         { gas: named("Argon"), quantity: 2, against: [], unmatched: 0 },
       ],
     },
-    { id: back.id, type: "return_from_customer", paperKind: null, number: back.number },
+    { id: back.id, type: "return_from_customer", number: back.number },
   ]);
 });
 
@@ -280,7 +280,7 @@ test("a return says which bills it was against, and what of it is unmatched", as
   const { addParty, enter, dispatch, receive, against, unmatchedRow, card, figures } = agency;
   const customer = await addParty("customer", "City Hospital");
   const opening = await enter(customer.id, [{ gas: "Medical oxygen", quantity: 2 }]);
-  const sent = await dispatch(customer.id, { date: "2026-11-05", paperKind: "cash_memo" });
+  const sent = await dispatch(customer.id, { date: "2026-11-05" });
   await receive(
     customer.id,
     [
@@ -300,11 +300,11 @@ test("a return says which bills it was against, and what of it is unmatched", as
       // Opening stock first, being the oldest.
       against: [
         {
-          bill: { id: opening.id, type: "opening_stock", paperKind: null, number: opening.number },
+          bill: { id: opening.id, type: "opening_stock", number: opening.number },
           quantity: 2,
         },
         {
-          bill: { id: sent.id, type: "dispatch", paperKind: "cash_memo", number: sent.number },
+          bill: { id: sent.id, type: "dispatch", number: sent.number },
           quantity: 5,
         },
       ],
@@ -503,7 +503,7 @@ test("the card downloads as CSV with the figures the screen shows", async () => 
     [against(opening, "Medical oxygen", 2), against(sent, "Medical oxygen", 5)],
     { date: "2026-11-10", unmatched: [unmatchedRow("Medical oxygen", 1)] },
   );
-  const again = await dispatch(customer.id, { date: "2026-11-12", paperKind: "cash_memo" });
+  const again = await dispatch(customer.id, { date: "2026-11-12" });
   const lost = await customerWriteOff(customer.id, again, "Medical oxygen", 2, {
     date: "2026-11-20",
   });
@@ -527,12 +527,12 @@ test("the card downloads as CSV with the figures the screen shows", async () => 
         "",
         "Row,Date,Bill type,Bill,Gas,Dispatched,Received back,Written off,Holding,Against",
         "Opening,2026-11-01,,,Medical oxygen,,,,2,",
-        `Bill,2026-11-05,Dispatch,Bill ${sent.number},Medical oxygen,5,,,,`,
+        `Bill,2026-11-05,Dispatch,Challan ${sent.number},Medical oxygen,5,,,,`,
         `Bill,2026-11-10,Return,${back.number},Medical oxygen,,8,,,` +
-          `2 against Opening stock; 5 against Bill ${sent.number}; 1 unmatched`,
-        `Bill,2026-11-12,Dispatch,Cash memo ${again.number},Medical oxygen,5,,,,`,
+          `2 against Opening stock; 5 against Challan ${sent.number}; 1 unmatched`,
+        `Bill,2026-11-12,Dispatch,Challan ${again.number},Medical oxygen,5,,,,`,
         `Bill,2026-11-20,Write-off (Lost),${lost.number},Medical oxygen,,,2,,` +
-          `2 against Cash memo ${again.number}`,
+          `2 against Challan ${again.number}`,
         "Month,2026-11,,,Medical oxygen,10,8,2,2,",
         "Closing,2026-11-26,,,Medical oxygen,10,8,2,2,",
       ]
@@ -564,7 +564,7 @@ test("the CSV keeps typed text in its own cell, and never as a formula", async (
   const { body } = await csv(customer);
 
   expect(body).toContain('Stock card,"\'=SUM(A1), ""The Clinic"""\r\n');
-  expect(body).toContain(',"Bill A,""7""",');
+  expect(body).toContain(',"Challan A,""7""",');
   const named = await csv(marathi);
   expect(named.body).toContain("Stock card,रुग्णालय\r\n");
   // A name with no letters a file name can safely hold is left out of it.
