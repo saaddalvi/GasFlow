@@ -1,4 +1,4 @@
-import { checkInput, type BlockingBill, type NumberUser } from "@gasflow/shared";
+import { checkInput, type BlockingBill } from "@gasflow/shared";
 import type { z } from "zod";
 
 /**
@@ -22,19 +22,6 @@ export class BlockedRefusal extends Refusal {
     readonly blockingBills: BlockingBill[],
   ) {
     super(409, message);
-  }
-}
-
-/**
- * A challan number that other posted dispatch bills already have, in a request that
- * did not confirm the repeat. It names those bills so that staff can be shown them.
- */
-export class UnconfirmedRepeatRefusal extends Refusal {
-  constructor(
-    number: string,
-    readonly earlierBills: NumberUser[],
-  ) {
-    super(409, `Challan number ${number} is already on another bill. Confirm the repeat to save.`);
   }
 }
 

@@ -2,8 +2,6 @@ import {
   billCorrectionSchema,
   billListQuerySchema,
   billListSchema,
-  billNumberUseQuerySchema,
-  billNumberUseSchema,
   billSchema,
   newBillSchema,
   newCancellationSchema,
@@ -12,7 +10,7 @@ import {
 import type { FastifyInstance } from "fastify";
 import type { AppDependencies } from "../app";
 import { parseRequest } from "../refusal";
-import { findNumberUse, getBill, listBills, noSuchBill } from "../services/bills";
+import { getBill, listBills, noSuchBill } from "../services/bills";
 import { cancelBill, correctBill, enterBill, writeOffFromCustomer } from "../services/ledger";
 import { idParam } from "./id-param";
 
@@ -24,11 +22,6 @@ export function billRoutes(app: FastifyInstance, { db, clock }: AppDependencies)
   app.get("/api/bills", async (request) => {
     const query = parseRequest(billListQuerySchema, request.query);
     return billListSchema.parse(await listBills(db, query));
-  });
-
-  app.get("/api/bills/number-use", async (request) => {
-    const query = parseRequest(billNumberUseQuerySchema, request.query);
-    return billNumberUseSchema.parse(await findNumberUse(db, query));
   });
 
   app.post("/api/bills", async (request, reply) => {

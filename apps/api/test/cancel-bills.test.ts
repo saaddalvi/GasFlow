@@ -215,7 +215,7 @@ test("a cancelled return leaves the unmatched list, and what was matched to it i
 
 test("a cancelled dispatch bill has nothing pending and takes no part in any figure", async () => {
   const agency = await start();
-  const { customer, dispatch, cancel, pending, returnCustomers, viewBill, get } = agency;
+  const { customer, dispatch, cancel, pending, returnCustomers, viewBill } = agency;
   const sent = await dispatch(customer.id, { number: "1234" });
 
   await cancel(sent);
@@ -225,8 +225,6 @@ test("a cancelled dispatch bill has nothing pending and takes no part in any fig
   expect(await pending(customer.id)).toEqual([]);
   expect(await returnCustomers()).toMatchObject({ customers: [{ pending: 0 }] });
   expect((await viewBill(sent.id)).returns).toBeNull();
-  const use = await get("/api/bills/number-use?number=1234");
-  expect(use.json()).toEqual({ usedBy: [] });
 });
 
 test("cancelled opening stock leaves the list and every figure, and can be entered again", async () => {

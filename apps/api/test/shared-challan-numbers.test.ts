@@ -14,7 +14,6 @@ async function start() {
   const second = await agency.dispatch(ravi.id, {
     number: "1234",
     date: "2026-11-20",
-    repeatConfirmed: true,
   });
   const single = await agency.dispatch(customer.id, { number: "88", date: "2026-11-15" });
 
@@ -89,7 +88,6 @@ test("a return written on one of two same-numbered challans names that dispatch 
   const taken = await dispatch(ravi.id, {
     number: "1234",
     date: "2026-11-26",
-    repeatConfirmed: true,
     lines: [{ gasId: oxygen.id, filled: 0, empty: 9 }],
   });
 
@@ -115,7 +113,6 @@ test("the stock card names a return's challan with its date when the number is s
   const taken = await dispatch(customer.id, {
     number: "1234",
     date: "2026-11-26",
-    repeatConfirmed: true,
     lines: [{ gasId: gas("Medical oxygen").id, filled: 0, empty: 2 }],
   });
 

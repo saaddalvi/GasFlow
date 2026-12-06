@@ -2,7 +2,6 @@ import { auth } from "@clerk/nextjs/server";
 import {
   balanceRegisterSchema,
   billListSchema,
-  billNumberUseSchema,
   billSchema,
   dailySummarySchema,
   dashboardSchema,
@@ -32,8 +31,6 @@ import {
   type Bill,
   type BillList,
   type BillListQuery,
-  type BillNumberUse,
-  type BillNumberUseQuery,
   type BlockingBill,
   type DailySummary,
   type DailySummaryQuery,
@@ -41,7 +38,6 @@ import {
   type DayLedger,
   type DayLedgerQuery,
   type GasList,
-  type NumberUser,
   type OpeningStockList,
   type OpeningStockListQuery,
   type OpeningStockParties,
@@ -126,13 +122,6 @@ export async function fetchBill(billId: string): Promise<Bill | undefined> {
 
 export async function fetchBills(query: BillListQuery): Promise<BillList> {
   return billListSchema.parse(await getJson(`/api/bills?${billListSearch(query)}`));
-}
-
-/** Which posted dispatch, if any, already has this challan number. */
-export async function fetchNumberUse(query: BillNumberUseQuery): Promise<BillNumberUse> {
-  return billNumberUseSchema.parse(
-    await getJson(`/api/bills/number-use?${new URLSearchParams(query).toString()}`),
-  );
 }
 
 /** The customers the picker offers, with what each has pending. */
@@ -252,8 +241,6 @@ export interface Outcome {
   error?: string;
   /** The bills that stand in the way, when that is why it was not made. */
   blockingBills?: BlockingBill[];
-  /** The earlier posted dispatch bills with the number, when a repeat of it was not confirmed. */
-  earlierBills?: NumberUser[];
   goTo?: string;
 }
 
@@ -290,8 +277,8 @@ async function askForChange(
     }
     // A refusal says why, in words for the person. A server error does not.
     if (response.status < 500) {
-      const { message, blockingBills, earlierBills } = refusalSchema.parse(await response.json());
-      return { error: message, blockingBills, earlierBills };
+      const { message, blockingBills } = refusalSchema.parse(await response.json());
+      return { error: message, blockingBills };
     }
     console.error(`The API answered ${response.status} for ${method} ${path}.`);
   } catch (error) {

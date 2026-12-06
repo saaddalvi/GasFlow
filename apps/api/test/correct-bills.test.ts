@@ -1,4 +1,4 @@
-import { billSchema, refusalSchema, type Bill } from "@gasflow/shared";
+import { billSchema, type Bill } from "@gasflow/shared";
 import { expect, test } from "vitest";
 import { START_DATE, startAgency } from "./support/agency";
 
@@ -282,27 +282,35 @@ test("a bill cannot be corrected to a date before the start date", async () => {
   expect((await agency.correct(sent, { date: START_DATE })).date).toBe(START_DATE);
 });
 
-test("a bill cannot take the number of another dispatch without confirmation", async () => {
-  const agency = await start();
-  const { customer, dispatch, correctionFor, postCorrection, admin, viewBill } = agency;
-  const other = await dispatch(customer.id, { number: "ab-1" });
+test("a bill can take the number of another dispatch with no confirmation", async () => {
+  const { customer, dispatch, correct, viewBill } = await start();
+  await dispatch(customer.id, { number: "ab-1" });
   const sent = await dispatch(customer.id, { number: "1234" });
 
-  const refused = await postCorrection(sent, correctionFor(sent, { number: "AB-1" }), admin);
+  const corrected = await correct(sent, { number: "AB-1" });
 
-  expect(refused.statusCode).toBe(409);
-  expect(refusalSchema.parse(refused.json()).earlierBills).toMatchObject([{ id: other.id }]);
-  expect((await viewBill(sent.id)).number).toBe("1234");
-
-  const confirmed = await agency.correct(sent, { number: "AB-1", repeatConfirmed: true });
-
-  expect(confirmed.number).toBe("AB-1");
+  expect(corrected.number).toBe("AB-1");
+  expect((await viewBill(sent.id)).number).toBe("AB-1");
 });
 
-test("correcting a bill that keeps a shared number needs no confirmation", async () => {
+test("a correction that still sends the old confirmation flag succeeds", async () => {
+  const { customer, dispatch, correctionFor, postCorrection, admin } = await start();
+  await dispatch(customer.id, { number: "ab-1" });
+  const sent = await dispatch(customer.id, { number: "1234" });
+
+  const response = await postCorrection(
+    sent,
+    correctionFor(sent, { number: "AB-1", repeatConfirmed: true }),
+    admin,
+  );
+
+  expect(response.statusCode).toBe(200);
+});
+
+test("correcting a bill that keeps a shared number saves as usual", async () => {
   const { customer, dispatch, correct } = await start();
   await dispatch(customer.id, { number: "55" });
-  const repeat = await dispatch(customer.id, { number: "55", repeatConfirmed: true });
+  const repeat = await dispatch(customer.id, { number: "55" });
 
   const corrected = await correct(repeat, { notes: "Gate pass 3" });
 
@@ -312,14 +320,14 @@ test("correcting a bill that keeps a shared number needs no confirmation", async
 test("a number that only differs in capitals from the bill's own is not a change", async () => {
   const { customer, dispatch, correct } = await start();
   await dispatch(customer.id, { number: "ab-9" });
-  const repeat = await dispatch(customer.id, { number: "ab-9", repeatConfirmed: true });
+  const repeat = await dispatch(customer.id, { number: "ab-9" });
 
   const corrected = await correct(repeat, { number: "AB-9" });
 
   expect(corrected.number).toBe("AB-9");
 });
 
-test("a bill corrected to a cancelled bill's number needs no confirmation", async () => {
+test("a bill can be corrected to a cancelled bill's number", async () => {
   const { customer, dispatch, cancel, correct } = await start();
   await cancel(await dispatch(customer.id, { number: "31" }));
   const sent = await dispatch(customer.id, { number: "32" });
@@ -327,13 +335,13 @@ test("a bill corrected to a cancelled bill's number needs no confirmation", asyn
   expect((await correct(sent, { number: "31" })).number).toBe("31");
 });
 
-test("a corrected number is taken, and the one given up is free again", async () => {
+test("both the corrected number and the one given up can be used again", async () => {
   const { customer, dispatch, dispatchFor, postBill, correct } = await start();
   const sent = await dispatch(customer.id, { number: "1234" });
 
   await correct(sent, { number: "1235" });
 
-  expect((await postBill(dispatchFor(customer.id, { number: "1235" }))).statusCode).toBe(409);
+  expect((await postBill(dispatchFor(customer.id, { number: "1235" }))).statusCode).toBe(201);
   expect((await postBill(dispatchFor(customer.id, { number: "1234" }))).statusCode).toBe(201);
 });
 

@@ -23,8 +23,8 @@ import { isDeepStrictEqual } from "node:util";
 import { today, type Clock } from "../clock";
 import { type Database, type Transaction } from "../database";
 import { fromDatabaseDate, toDatabaseDate } from "../database-date";
-import { BlockedRefusal, Refusal, UnconfirmedRepeatRefusal } from "../refusal";
-import { findNumberUsers, noSuchBill, POSTED_OPENING_STOCK, readContent } from "./bills";
+import { BlockedRefusal, Refusal } from "../refusal";
+import { noSuchBill, POSTED_OPENING_STOCK, readContent } from "./bills";
 import { noSuchGas } from "./gases";
 import { lockParty } from "./parties";
 import {
@@ -124,7 +124,6 @@ export async function enterBill(
       refuseUnusableParty(await lockParty(tx, partyId), named);
     }
     await refuseUnusableGases(tx, bill.lines);
-    await refuseUnconfirmedRepeat(tx, numbering);
     const saved = await tx.bill.create({
       data: {
         type,
@@ -199,11 +198,6 @@ export function correctBill(
     const parties = await lockParties(tx, [namedBefore, concerned]);
     if (entry) {
       await refuseUnrecordedDate(tx, entry.date);
-      // Only a change of number can repeat one. The number is not case-sensitive.
-      const { numbering } = entry;
-      if ("typed" in numbering && numbering.typed.toLowerCase() !== bill.number.toLowerCase()) {
-        await refuseUnconfirmedRepeat(tx, numbering, billId);
-      }
       if (entry.partyId && entry.named && entry.partyId !== alreadyNamed) {
         refuseUnusableParty(parties.get(entry.partyId)!, entry.named);
       }
@@ -503,9 +497,9 @@ async function keepVersion(
 
 /**
  * How a bill is numbered: by the number typed from paper, which may repeat another
- * posted dispatch's if staff confirm it, or by the app, in a series with this prefix.
+ * posted dispatch's, or by the app, in a series with this prefix.
  */
-type Numbering = { typed: string; repeatConfirmed: boolean } | { prefix: string };
+type Numbering = { typed: string } | { prefix: string };
 
 /**
  * What follows from the type of a bill entered on the new bill form, on entry and
@@ -525,7 +519,7 @@ function entryDetails(bill: NewBill) {
     const columns = { ...none, writeOffReason: bill.writeOffReason };
     return { named: null, partyId: null, columns, numbering };
   }
-  const numbering: Numbering = { typed: bill.number, repeatConfirmed: bill.repeatConfirmed };
+  const numbering: Numbering = { typed: bill.number };
   return { named: NAMED_PARTY.dispatch, partyId: bill.customerId, columns: none, numbering };
 }
 
@@ -859,24 +853,6 @@ function clearingLines(
       create: [...clears].map(([clearedLineId, quantity]) => ({ clearedLineId, quantity })),
     },
   }));
-}
-
-/**
- * Refuses a challan number that other posted dispatch bills have, unless the request
- * confirmed the repeat. The bill being corrected, if any, is not one of them.
- */
-async function refuseUnconfirmedRepeat(
-  tx: Transaction,
-  numbering: Numbering,
-  exceptBillId?: string,
-): Promise<void> {
-  if (!("typed" in numbering) || numbering.repeatConfirmed) {
-    return;
-  }
-  const earlier = await findNumberUsers(tx, numbering.typed, exceptBillId);
-  if (earlier.length > 0) {
-    throw new UnconfirmedRepeatRefusal(numbering.typed, earlier);
-  }
 }
 
 /** Refuses a date that the records do not cover. */

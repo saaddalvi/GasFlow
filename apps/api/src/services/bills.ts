@@ -1,5 +1,4 @@
 import {
-  CHALLAN_TYPES,
   addDays,
   indianDayStart,
   billContentSchema,
@@ -7,8 +6,6 @@ import {
   type Bill,
   type BillContent,
   type BillListQuery,
-  type BillNumberUseQuery,
-  type NumberUser,
   type OpeningStockListQuery,
 } from "@gasflow/shared";
 import { containing, type Database, type Transaction } from "../database";
@@ -192,39 +189,6 @@ async function whereAsked(
 /** The moments of the date in India, for narrowing bills by when they were entered. */
 export function enteredDuring(date: string): Prisma.DateTimeFilter<"Bill"> {
   return { gte: indianDayStart(date), lt: indianDayStart(addDays(date, 1)) };
-}
-
-/** Every posted dispatch bill that has this challan number, oldest first. */
-export async function findNumberUsers(
-  db: Database | Transaction,
-  number: string,
-  exceptBillId?: string,
-): Promise<NumberUser[]> {
-  const bills = await db.bill.findMany({
-    where: {
-      type: { in: [...CHALLAN_TYPES] },
-      status: "posted",
-      number,
-      ...(exceptBillId ? { id: { not: exceptBillId } } : {}),
-    },
-    select: {
-      id: true,
-      date: true,
-      enteredAt: true,
-      toParty: { select: { id: true, name: true } },
-    },
-    orderBy: [{ date: "asc" }, { enteredAt: "asc" }, { id: "asc" }],
-  });
-  return bills.map(({ id, date, toParty }) => ({
-    id,
-    date: fromDatabaseDate(date),
-    customer: toParty!,
-  }));
-}
-
-/** The posted dispatch bills that have this challan number, as the form is told of them. */
-export async function findNumberUse(db: Database, { number, exceptBillId }: BillNumberUseQuery) {
-  return { usedBy: await findNumberUsers(db, number, exceptBillId) };
 }
 
 /** One page of the parties' posted opening stock, by party name. */

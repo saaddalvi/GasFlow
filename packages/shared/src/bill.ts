@@ -590,12 +590,6 @@ export const newDispatchSchema = z.object({
   type: z.literal("dispatch", CHOOSE_TYPE),
   number: billNumberSchema,
   customerId: z.uuid("Choose a customer.").toLowerCase(),
-  /**
-   * Staff have seen the earlier posted dispatch bills that have this number and say it
-   * is a genuine repeat. Without it, a number another bill has is refused. Ignored
-   * when the number is free.
-   */
-  repeatConfirmed: z.boolean().default(false),
   ...paperFields,
   /** The filled cylinders go to the customer, and the empties come back as the bill's return. */
   lines: newDispatchLinesSchema,
@@ -680,28 +674,3 @@ export const billCorrectionSchema = z.discriminatedUnion(
 );
 
 export type BillCorrection = z.infer<typeof billCorrectionSchema>;
-
-/** Asks whether a challan number is taken, while it is being typed. */
-export const billNumberUseQuerySchema = z.object({
-  number: billNumberSchema,
-  /** The bill being corrected, which is left out of the answer. */
-  exceptBillId: z.uuid().toLowerCase().optional(),
-});
-
-export type BillNumberUseQuery = z.infer<typeof billNumberUseQuerySchema>;
-
-/** A posted dispatch bill that has a challan number, as staff are shown it. */
-export const numberUserSchema = z.object({
-  id: z.uuid(),
-  date: billSchema.shape.date,
-  customer: z.object({ id: z.uuid(), name: z.string() }),
-});
-
-export type NumberUser = z.infer<typeof numberUserSchema>;
-
-export const billNumberUseSchema = z.object({
-  /** Every posted dispatch bill that has the number, oldest first. None if it is free. */
-  usedBy: z.array(numberUserSchema),
-});
-
-export type BillNumberUse = z.infer<typeof billNumberUseSchema>;
