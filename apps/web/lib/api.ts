@@ -57,7 +57,6 @@ import {
   type ReturnCustomerList,
   type ReturnCustomerListQuery,
   type Shop,
-  type RefillerSlipNumberUseQuery,
   type Staff,
   type StaffList,
   type StartDate,
@@ -128,19 +127,10 @@ export async function fetchBills(query: BillListQuery): Promise<BillList> {
   return billListSchema.parse(await getJson(`/api/bills?${billListSearch(query)}`));
 }
 
-/** Which posted dispatch or send to refiller, if any, already has this challan number. */
+/** Which posted dispatch, if any, already has this challan number. */
 export async function fetchNumberUse(query: BillNumberUseQuery): Promise<BillNumberUse> {
   return billNumberUseSchema.parse(
     await getJson(`/api/bills/number-use?${new URLSearchParams(query).toString()}`),
-  );
-}
-
-/** Which return from the refiller, if any, already has this slip number. */
-export async function fetchRefillerSlipNumberUse(
-  query: RefillerSlipNumberUseQuery,
-): Promise<BillNumberUse> {
-  return billNumberUseSchema.parse(
-    await getJson(`/api/bills/refiller-slip-number-use?${new URLSearchParams(query).toString()}`),
   );
 }
 
@@ -210,7 +200,7 @@ export async function fetchDayLedger({ date }: DayLedgerQuery): Promise<DayLedge
   return dayLedgerSchema.parse(await getJson(`/api/reports/ledger?${query}`));
 }
 
-/** What customers and refillers held on the date asked for, or today if none is given. */
+/** What customers held on the date asked for, or today if none is given. */
 export async function fetchBalanceRegister(query: BalanceRegisterQuery): Promise<BalanceRegister> {
   const path = `/api/reports/party-balance?${balanceRegisterSearch(query)}`;
   return balanceRegisterSchema.parse(await getJson(path));

@@ -15,7 +15,7 @@ const dispatchedRangeSchema = z.object({
   quantity: z.int().nonnegative(),
 });
 
-/** What all the customers hold, or all the refillers, and how many of them hold any. */
+/** What all the customers hold, and how many of them hold any. */
 const heldOutsideSchema = z.object({
   /** Of every gas together, so counts below zero take from it. */
   held: z.int(),
@@ -58,18 +58,12 @@ export const dashboardSchema = z.object({
     /** When the last of them was entered, or null if there are none. */
     lastEnteredAt: z.iso.datetime().nullable(),
   }),
-  /** Today's sends to refillers and returns from them. */
-  refillerMovements: z.object({
-    sent: z.int().nonnegative(),
-    received: z.int().nonnegative(),
-  }),
   /** Where the cylinders are as of today. */
   cylinders: z.object({
-    /** At the shop, with customers and at refillers together. */
+    /** At the shop and with customers together. */
     total: z.int(),
     shop: stockReportRowSchema.shape.shop.extend({ total: z.int() }),
     customers: heldOutsideSchema,
-    refillers: heldOutsideSchema,
     /** The same gas by gas, as the stock report for today has it. */
     gases: z.array(stockReportRowSchema),
   }),
@@ -88,7 +82,7 @@ export const dashboardSchema = z.object({
   belowZero: z.object({
     /** At the shop, one for each gas and fill state. */
     shop: z.int().nonnegative(),
-    /** With customers and refillers, one for each party and gas. */
+    /** With customers, one for each party and gas. */
     parties: z.int().nonnegative(),
   }),
 });

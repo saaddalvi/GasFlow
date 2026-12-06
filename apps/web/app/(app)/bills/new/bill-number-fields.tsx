@@ -1,17 +1,11 @@
 "use client";
 
-import {
-  billNumberUseQuerySchema,
-  billNumberUseSchema,
-  refillerRefillerSlipNumberUseQuerySchema,
-  type BillNumberUse,
-} from "@gasflow/shared";
+import { billNumberUseQuerySchema, billNumberUseSchema, type BillNumberUse } from "@gasflow/shared";
 import Link from "next/link";
 import { Field } from "@/components/fields";
 import { formatDate } from "@/lib/dates";
 import { billPath, NEW_BILL_PATH } from "@/lib/routes";
 import { useLookup } from "@/lib/use-lookup";
-import type { ChosenParty } from "./party-picker";
 
 /** The challan number, with a warning while a number already used is typed. */
 export function ChallanNumberField({
@@ -38,45 +32,11 @@ export function ChallanNumberField({
 }
 
 /**
- * The refiller's slip number, with a warning while one already used for that
- * refiller is typed.
- */
-export function RefillerSlipNumberField({
-  refiller,
-  number,
-  onNumber,
-  askAgain,
-  ownBillId,
-}: {
-  /** Whose slip it is, once chosen. Until then nothing can be looked up. */
-  refiller: ChosenParty | null;
-  number: string;
-  onNumber: (number: string) => void;
-  /** Changes when the number should be looked up again. */
-  askAgain: number;
-  /** The bill being corrected, whose own number is no cause for warning. */
-  ownBillId?: string;
-}) {
-  const query = refillerRefillerSlipNumberUseQuerySchema.safeParse({
-    refillerId: refiller?.id,
-    number,
-  });
-  const usedBy = useNumberUse("refiller-slip-number-use", query.data, askAgain, ownBillId);
-
-  return (
-    <NumberField label="Refiller's slip number" number={number} onNumber={onNumber} usedBy={usedBy}>
-      {refiller?.name}&rsquo;s slip number {query.data?.number} is already used, on a return from
-      refiller
-    </NumberField>
-  );
-}
-
-/**
  * The other posted bill that has the number asked about, if the answer is in and
  * there is one.
  */
 function useNumberUse(
-  question: "number-use" | "refiller-slip-number-use",
+  question: "number-use",
   query: Record<string, string> | undefined,
   askAgain: number,
   ownBillId: string | undefined,

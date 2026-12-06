@@ -92,10 +92,7 @@ export function enterOpeningStock(
  */
 const NAMED_PARTY = {
   dispatch: { type: "customer", rule: "A dispatch goes to a customer." },
-  send_to_refiller: { type: "refiller", rule: "A send to refiller goes to a refiller." },
-  return_from_refiller: { type: "refiller", rule: "A return from refiller comes from a refiller." },
   return_from_customer: { type: "customer", rule: "Empties are received from a customer." },
-  write_off: { type: "refiller", rule: "A write-off is from the shop or a refiller." },
 } as const;
 
 /** Who is named on a write-off against a bill. */
@@ -106,7 +103,7 @@ const WRITTEN_OFF_CUSTOMER = {
 
 /**
  * Records a bill entered on the new bill form, and gives its id. It moves cylinders
- * between the shop and a customer or refiller, or into or out of the business.
+ * between the shop and a customer, or into or out of the business.
  * Whoever the cylinders leave may be recorded as holding fewer than are moved.
  */
 export async function enterBill(
@@ -521,22 +518,17 @@ function entryDetails(bill: NewBill) {
     const numbering: Numbering = { prefix: "ADD" };
     return { named: null, partyId: null, columns: none, numbering };
   }
-  const named = NAMED_PARTY[bill.type];
   if (bill.type === "write_off") {
+    // From the shop, which no bill names.
     const numbering: Numbering = { prefix: "WOF" };
     const columns = { ...none, writeOffReason: bill.writeOffReason };
-    return { named, partyId: bill.refillerId, columns, numbering };
+    return { named: null, partyId: null, columns, numbering };
   }
-  // A return from a refiller is numbered by the refiller's slip, not the agency's paper.
   const numbering: Numbering = {
     typed: bill.number,
-    taken:
-      bill.type === "return_from_refiller"
-        ? `This refiller's slip number ${bill.number} is already in use.`
-        : `Challan number ${bill.number} is already in use.`,
+    taken: `Challan number ${bill.number} is already in use.`,
   };
-  const partyId = bill.type === "dispatch" ? bill.customerId : bill.refillerId;
-  return { named, partyId, columns: none, numbering };
+  return { named: NAMED_PARTY.dispatch, partyId: bill.customerId, columns: none, numbering };
 }
 
 /**
@@ -544,14 +536,11 @@ function entryDetails(bill: NewBill) {
  * them. Nobody is on the side outside the business.
  */
 function sides(type: NewBill["type"], partyId: string | null, shopId: string) {
-  // Written off from the party named, or from the shop when none is.
+  // Written off from the shop, whichever party is named.
   if (type === "write_off") {
     return { fromPartyId: partyId ?? shopId, toPartyId: null };
   }
-  const [fromPartyId, toPartyId] =
-    type === "return_from_refiller" || type === "add_cylinders"
-      ? [partyId, shopId]
-      : [shopId, partyId];
+  const [fromPartyId, toPartyId] = type === "add_cylinders" ? [partyId, shopId] : [shopId, partyId];
   return { fromPartyId, toPartyId };
 }
 
@@ -876,9 +865,9 @@ function clearingLines(
 }
 
 /**
- * The database keeps the challan numbers in one series, and each refiller's
- * slip numbers, even between saves at once. Saving a bill copied from paper, new
- * or corrected, can repeat nothing else. Numbers the app issues are never taken.
+ * The database keeps the challan numbers in one series, even between saves at
+ * once. Saving a bill copied from paper, new or corrected, can repeat nothing
+ * else. Numbers the app issues are never taken.
  */
 async function refusingTakenNumber<T>(save: Promise<T>, numbering: Numbering): Promise<T> {
   try {

@@ -5,9 +5,9 @@ import { partySchema } from "./party";
 import { optionalChoice, queryDate, queryPage, querySearch } from "./query";
 
 /** The parties whose holdings are registered: those cylinders go out to. */
-export const REGISTER_PARTY_TYPES = ["customer", "refiller"] as const;
+export const REGISTER_PARTY_TYPES = ["customer"] as const;
 
-const registerPartyTypeSchema = z.enum(REGISTER_PARTY_TYPES, "Choose customer or refiller.");
+const registerPartyTypeSchema = z.enum(REGISTER_PARTY_TYPES, "Choose customer.");
 
 /**
  * Whether to list only parties holding cylinders, or fewer than none; only those
@@ -29,7 +29,7 @@ export const balanceRegisterQuerySchema = z.object({
 
 export type BalanceRegisterQuery = z.infer<typeof balanceRegisterQuerySchema>;
 
-/** A customer or refiller, with what it held as a day ended. */
+/** A customer, with what it held as a day ended. */
 export const registerPartySchema = partySchema.pick({ id: true, name: true, active: true }).extend({
   type: registerPartyTypeSchema,
   /** One for each gas of which it held any, or fewer than none. */
@@ -40,7 +40,7 @@ export const registerPartySchema = partySchema.pick({ id: true, name: true, acti
 
 export type RegisterParty = z.infer<typeof registerPartySchema>;
 
-/** What customers and refillers held as one day ended. */
+/** What customers held as one day ended. */
 export const balanceRegisterSchema = z.object({
   date: dateSchema,
   startDate: dateSchema.nullable(),

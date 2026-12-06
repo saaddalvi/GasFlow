@@ -71,19 +71,16 @@ async function startAsStaff() {
   };
 }
 
-test.each(["customer", "refiller"])(
-  "staff add a %s with their contact details and view them",
-  async (type) => {
-    const { postParty, getParty } = await startAsStaff();
+test("staff add a customer with their contact details and view them", async () => {
+  const { postParty, getParty } = await startAsStaff();
 
-    const response = await postParty({ ...CUSTOMER, type });
+  const response = await postParty(CUSTOMER);
 
-    expect(response.statusCode).toBe(201);
-    const added = partySchema.parse(response.json());
-    expect(added).toEqual({ ...CUSTOMER, type, id: added.id, active: true });
-    expect((await getParty(added.id)).json()).toEqual(added);
-  },
-);
+  expect(response.statusCode).toBe(201);
+  const added = partySchema.parse(response.json());
+  expect(added).toEqual({ ...CUSTOMER, id: added.id, active: true });
+  expect((await getParty(added.id)).json()).toEqual(added);
+});
 
 test.each([
   ["Sharma Gas Agency", "SGA"],
@@ -101,11 +98,11 @@ test.each([
   expect(added.abbreviation).toBe(abbreviation);
 });
 
-test("a party needs only a type and a name, and starts active", async () => {
+test("a party needs only a name, is a customer, and starts active", async () => {
   const { addParty } = await startAsStaff();
 
   const added = await addParty({
-    type: "refiller",
+    type: undefined,
     name: "  Deccan Gases ",
     abbreviation: "  ",
     mobile: "",
@@ -114,7 +111,7 @@ test("a party needs only a type and a name, and starts active", async () => {
 
   expect(added).toEqual({
     id: added.id,
-    type: "refiller",
+    type: "customer",
     name: "Deccan Gases",
     abbreviation: "DG",
     mobile: null,
@@ -125,7 +122,7 @@ test("a party needs only a type and a name, and starts active", async () => {
   });
 });
 
-const BAD_TYPE = "Choose customer or refiller.";
+const BAD_TYPE = "Parties are customers.";
 
 test.each([
   ["no name", { name: undefined }, "Enter the party's name."],
@@ -136,10 +133,10 @@ test.each([
     { abbreviation: "ABCDEFGHIJK" },
     "Use an abbreviation of at most 10 characters.",
   ],
-  ["no type", { type: undefined }, BAD_TYPE],
   ["the type shop", { type: "shop" }, BAD_TYPE],
-  // Suppliers are no longer parties.
+  // Suppliers and refillers are no longer parties.
   ["the type supplier", { type: "supplier" }, BAD_TYPE],
+  ["the type refiller", { type: "refiller" }, BAD_TYPE],
   ["the type warehouse", { type: "warehouse" }, BAD_TYPE],
 ])("a party with %s is refused", async (_case, change, message) => {
   const { postParty } = await startAsStaff();
@@ -203,7 +200,7 @@ test("a party's type stays as it was added", async () => {
   const { addParty, changeParty, getParty } = await startAsStaff();
   const added = await addParty();
 
-  await changeParty(added.id, { type: "refiller" });
+  await changeParty(added.id, { type: "shop" });
 
   expect((await getParty(added.id)).json()).toEqual(added);
 });
@@ -264,13 +261,13 @@ test("the shop cannot be deleted", async () => {
 
 test("the party list is by name, whatever the type or capitals, without the shop", async () => {
   const { addParty, listParties } = await startAsStaff();
-  const refiller = await addParty({ type: "refiller", name: "deccan Gases" });
+  const lower = await addParty({ type: "customer", name: "deccan Gases" });
   const customer = await addParty({ type: "customer", name: "City Hospital" });
 
   const list = await listParties();
 
   expect(list).toEqual({
-    parties: [customer, refiller],
+    parties: [customer, lower],
     total: 2,
     page: 1,
     pageSize: 50,
@@ -283,7 +280,7 @@ test.each([
   ["spaces around it", "search=%20city%20hospital%20", ["City Hospital"]],
   ["a percent sign, which is only itself", "search=%25", ["100% Oxygen"]],
   ["an underscore, which is only itself", "search=_", []],
-  ["a type", "type=refiller", ["Hospira"]],
+  ["a type", "type=customer", ["100% Oxygen", "City Hospital", "Hospira", "Intercity Welders"]],
   ["a name and a type", "search=city&type=customer", ["City Hospital", "Intercity Welders"]],
   [
     "blanks, which ask for everyone",
@@ -293,7 +290,7 @@ test.each([
 ])("the party list can be narrowed by %s", async (_case, query, names) => {
   const { addParty, addCustomers, listNames } = await startAsStaff();
   await addCustomers("City Hospital", "Intercity Welders", "100% Oxygen");
-  await addParty({ type: "refiller", name: "Hospira" });
+  await addParty({ type: "customer", name: "Hospira" });
 
   expect(await listNames(query)).toEqual(names);
 });

@@ -368,41 +368,6 @@ test("cancelled bills are left off, with whatever they were matched to", async (
   expect(months[0]!.gases).toMatchObject([{ sent: 5, returned: 0, holding: 5 }]);
 });
 
-test("a refiller's card counts sends, returns and write-offs, with nothing matched", async () => {
-  const agency = await start();
-  const { addParty, enter, send, refillerReturn, asLines, postBill, writeOffFor, admin } = agency;
-  const { card, figures, held } = agency;
-  const refiller = await addParty("refiller", "Deccan Gases");
-  await enter(refiller.id, [{ gas: "Medical oxygen", quantity: 3 }]);
-  await send(refiller.id, { date: "2026-11-12" });
-  await refillerReturn(refiller.id, {
-    date: "2026-11-15",
-    lines: asLines([{ gas: "Medical oxygen", quantity: 4 }]),
-  });
-  const written = await postBill(
-    writeOffFor({
-      refillerId: refiller.id,
-      date: "2026-11-18",
-      lines: asLines([{ gas: "Medical oxygen", fillState: "defective", quantity: 1 }]),
-    }),
-    admin,
-  );
-  expect(written.statusCode).toBe(201);
-
-  const read = await card(refiller);
-
-  expect(read).toMatchObject({
-    party: { type: "refiller" },
-    opening: [held("Medical oxygen", 3)],
-    closing: [figures("Medical oxygen", { sent: 5, returned: 4, writtenOff: 1, holding: 3 })],
-  });
-  expect(read.months[0]!.bills.flatMap((bill) => bill.gases)).toMatchObject([
-    { quantity: 5, against: [], unmatched: 0 },
-    { quantity: 4, against: [], unmatched: 0 },
-    { quantity: 1, against: [], unmatched: 0 },
-  ]);
-});
-
 test("a card holds only its own party's bills", async () => {
   const { addParty, dispatch, card } = await start();
   const customer = await addParty("customer", "City Hospital");
@@ -415,16 +380,14 @@ test("a card holds only its own party's bills", async () => {
 
 test("the closing holding matches the balance register for the last date", async () => {
   const agency = await start();
-  const { addParty, enter, dispatch, send, receive, against, unmatchedRow } = agency;
+  const { addParty, enter, dispatch, receive, against, unmatchedRow } = agency;
   const { customerWriteOff, card, get } = agency;
   const hospital = await addParty("customer", "City Hospital");
-  const deccan = await addParty("refiller", "Deccan Gases");
   await enter(hospital.id, [{ gas: "Argon", quantity: 4 }]);
   const sent = await dispatch(hospital.id, { date: "2026-11-05" });
   await receive(hospital.id, [against(sent, "Medical oxygen", 2)], { date: "2026-11-08" });
   await customerWriteOff(hospital.id, sent, "Medical oxygen", 1, { date: "2026-11-09" });
   await receive(hospital.id, [], { date: "2026-11-10", unmatched: [unmatchedRow("Nitrogen", 3)] });
-  await send(deccan.id, { date: "2026-11-12" });
 
   for (const date of ["2026-11-01", "2026-11-07", "2026-11-09", "2026-11-11", "2026-11-26"]) {
     const response = await get(`/api/reports/party-balance?date=${date}&show=all`);
@@ -459,7 +422,7 @@ test("a card is asked for one party", async () => {
   const response = await get("/api/reports/holdings");
 
   expect(response.statusCode).toBe(400);
-  expect(response.json()).toMatchObject({ message: "Choose a customer or refiller." });
+  expect(response.json()).toMatchObject({ message: "Choose a customer." });
 });
 
 test("a signed-out request for a card is refused", async () => {
@@ -522,19 +485,6 @@ test("the card downloads as CSV with the figures the screen shows", async () => 
         .map((row) => `${row}\r\n`)
         .join(""),
   );
-});
-
-test("the CSV covers the dates asked for, and calls a refiller's cylinders sent", async () => {
-  const { addParty, send, csv } = await start();
-  const refiller = await addParty("refiller", "Deccan Gases");
-  await send(refiller.id, { date: "2026-11-12" });
-
-  const { body, headers } = await csv(refiller, "from=2026-11-10&to=2026-11-15");
-
-  expect(headers["content-disposition"]).toContain("deccan-gases-2026-11-10-to-2026-11-15.csv");
-  expect(body).toContain("Type,Refiller\r\nFrom,2026-11-10\r\nTo,2026-11-15\r\n");
-  expect(body).toContain("Row,Date,Bill type,Bill,Gas,Sent,Received back,");
-  expect(body).toContain(",Send to refiller,");
 });
 
 test("the CSV keeps typed text in its own cell, and never as a formula", async () => {

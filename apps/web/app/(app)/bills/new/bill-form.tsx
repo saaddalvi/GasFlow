@@ -48,7 +48,7 @@ import { useLastGiven } from "@/lib/use-last-given";
 import { CustomerPicker } from "../../returns/lookup/customer-picker";
 import { correctBill } from "../actions";
 import { saveBill, saveCustomerWriteOff } from "./actions";
-import { ChallanNumberField, RefillerSlipNumberField } from "./bill-number-fields";
+import { ChallanNumberField } from "./bill-number-fields";
 import { NewPartyDialog } from "./new-party-dialog";
 import { PartyPicker, type ChosenParty } from "./party-picker";
 import { WrittenOffCylinders } from "./written-off-cylinders";
@@ -78,17 +78,15 @@ const BILL_FORMS: Record<
   }
 > = {
   dispatch: { partyType: "customer", fillState: "filled", fromPaper: true },
-  send_to_refiller: { partyType: "refiller", fillState: "empty", fromPaper: true },
-  return_from_refiller: { partyType: "refiller", fillState: "filled", fromPaper: true },
   add_cylinders: { partyType: null, fillState: "empty", fromPaper: false },
-  write_off: { partyType: "refiller", fillState: "defective", fromPaper: false },
+  write_off: { partyType: null, fillState: "defective", fromPaper: false },
 };
 
 /**
  * Where a write-off can be from. A customer's is entered against one of their bills,
  * rather than as lines, and is never corrected.
  */
-type WrittenOffFrom = "shop" | "refiller" | "customer";
+type WrittenOffFrom = "shop" | "customer";
 
 export function BillForm({
   choices,
@@ -118,22 +116,15 @@ function Form({
 }) {
   const router = useRouter();
   const [type, setType] = useState<NewBill["type"]>(bill?.type ?? "dispatch");
-  // Kept apart, so that a challan number is not saved as a refiller's slip number.
-  const [paperNumber, setPaperNumber] = useState(
-    bill && bill.type !== "return_from_refiller" ? bill.number : "",
-  );
-  const [refillerSlipNumber, setRefillerSlipNumber] = useState(
-    bill?.type === "return_from_refiller" ? bill.number : "",
-  );
+  const [paperNumber, setPaperNumber] = useState(bill?.number ?? "");
   const [date, setDate] = useState(bill?.date ?? today);
   // One of each type is remembered, in case the type is changed and changed back.
   const [chosen, setChosen] = useState<Partial<Record<PartyType, ChosenParty | null>>>(() => {
     const partyType = bill && BILL_FORMS[bill.type].partyType;
     return bill && partyType ? { [partyType]: namedOn(bill) } : {};
   });
-  const [writtenOffFrom, setWrittenOffFrom] = useState<WrittenOffFrom>(
-    bill?.from?.type === "refiller" ? "refiller" : "shop",
-  );
+  // A saved write-off is always from the shop.
+  const [writtenOffFrom, setWrittenOffFrom] = useState<WrittenOffFrom>("shop");
   const [newName, setNewName] = useState("");
   const [lines, setLines] = useState(() => (bill ? asFormLines(bill.lines) : [blankLine(1)]));
   // A dispatch bill's lines have a filled and an empty quantity instead of a fill state.
@@ -148,8 +139,6 @@ function Form({
   const fromCustomer = type === "write_off" && writtenOffFrom === "customer";
   const partyType = fromCustomer ? "customer" : BILL_FORMS[type].partyType;
   const party = (partyType && chosen[partyType]) ?? null;
-  // A write-off from the shop names nobody else.
-  const namesParty = type !== "write_off" || writtenOffFrom !== "shop";
   const choose = (party: ChosenParty | null) => {
     if (partyType) setChosen((chosen) => ({ ...chosen, [partyType]: party }));
   };
@@ -178,9 +167,9 @@ function Form({
     // The check leaves out whatever is no part of a bill of this type.
     const { data, problem } = checkInput(newBillSchema, {
       type,
-      number: type === "return_from_refiller" ? refillerSlipNumber : paperNumber,
+      number: paperNumber,
       date,
-      ...(partyType && { [`${partyType}Id`]: namesParty ? (party?.id ?? "") : null }),
+      ...(partyType && { [`${partyType}Id`]: party?.id ?? "" }),
       writeOffReason: form.get("writeOffReason"),
       notes: form.get("notes"),
       lines:
@@ -247,23 +236,13 @@ function Form({
                   ))}
               </SelectField>
             )}
-            {type === "return_from_refiller" ? (
-              <RefillerSlipNumberField
-                refiller={party}
-                number={refillerSlipNumber}
-                onNumber={setRefillerSlipNumber}
+            {fromPaper && (
+              <ChallanNumberField
+                number={paperNumber}
+                onNumber={setPaperNumber}
                 askAgain={refusals}
                 ownBillId={bill?.id}
               />
-            ) : (
-              fromPaper && (
-                <ChallanNumberField
-                  number={paperNumber}
-                  onNumber={setPaperNumber}
-                  askAgain={refusals}
-                  ownBillId={bill?.id}
-                />
-              )
             )}
             <BillDateField startDate={startDate} value={date} onChange={setDate} />
             {type === "write_off" && (
@@ -274,7 +253,6 @@ function Form({
                 onChange={(event) => setWrittenOffFrom(event.target.value as WrittenOffFrom)}
               >
                 <option value="shop">The shop</option>
-                <option value="refiller">A refiller</option>
                 {/* No saved write-off can be corrected to be from a customer. */}
                 {!bill && <option value="customer">A customer</option>}
               </SelectField>
@@ -284,8 +262,7 @@ function Form({
               // new one is offered.
               <CustomerPicker chosen={party} onChoose={choose} />
             ) : (
-              partyType &&
-              namesParty && (
+              partyType && (
                 <PartyPicker
                   key={partyType}
                   type={partyType}
@@ -390,10 +367,9 @@ function Note({ children }: { children: React.ReactNode }) {
 }
 
 /** The party a bill names beside the shop, if any. */
-function namedOn({ type, from, to }: FormBill): ChosenParty | null {
-  const named = type === "dispatch" || type === "send_to_refiller" ? to : from;
-  // A write-off may be from the shop.
-  return named && named.type !== "shop" ? named : null;
+function namedOn({ type, to }: FormBill): ChosenParty | null {
+  // Only a dispatch bill names a customer, whom it goes to.
+  return type === "dispatch" && to && to.type !== "shop" ? to : null;
 }
 
 /** What a dispatch bill's lines send and take back so far, to check against the paper. */

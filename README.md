@@ -1,7 +1,7 @@
 # GasFlow
 
 A staff-only web app that tracks where a gas agency's cylinders are: at the shop,
-with customers, or at refillers.
+or with customers.
 
 - What it does and why: [the spec](.scratch/gasflow/spec.md)
 - The words used for things: [GLOSSARY.md](GLOSSARY.md)
@@ -142,9 +142,8 @@ In the API:
   matched, so that two saves cannot use the same pending cylinders, or return or
   write off against a bill as it changes. Correcting and cancelling lock the bill first,
   because a correction can change whom it names; a change of party locks both,
-  in the order of their ids. The database keeps bill numbers unique on each paper
-  kind, and a refiller's slip numbers unique for that refiller, ignoring
-  cancelled bills.
+  in the order of their ids. The database keeps challan numbers unique among
+  posted dispatch bills, ignoring cancelled ones.
 - Bills are never deleted, and a cancelled one is never posted again. Everything
   that counts cylinders reads posted bills only. A correction changes the bill in
   place and keeps what it said before in `bill_revisions`, which nothing counts.
@@ -153,9 +152,10 @@ In the API:
   `whyNotCorrect`, and whether anyone can correct it by `whyUncorrectable`. The
   screens ask these too, so that they offer nothing the API would refuse.
 - Cylinders added to the business come from nobody, and those written off go
-  to nobody. Reports count only what the shop, customers
-  and refillers gain and lose, so neither side outside the business ever shows.
-- A write-off from the shop or a refiller is a bill like the others. One from a
+  to nobody. Reports count only what the shop and customers
+  gain and lose, so neither side outside the business ever shows. Cylinders away at
+  the refiller count as at the shop, since the refiller trade stays on paper.
+- A write-off from the shop is a bill like the others. One from a
   customer clears pending on a bill, so it is entered at
   `/api/customer-write-offs`, is matched as a return is, and is never corrected.
 - The offline backup, `GET /api/backup`, is one HTML page that needs nothing

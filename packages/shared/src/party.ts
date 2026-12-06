@@ -3,16 +3,15 @@ import { optionalChoice, queryFlag, queryPage } from "./query";
 import { optionalText, requiredText, text } from "./text";
 
 /** The parties staff maintain. The shop is a party too, but only setup creates it. */
-export const PARTY_TYPES = ["customer", "refiller"] as const;
+export const PARTY_TYPES = ["customer"] as const;
 
-export const partyTypeSchema = z.enum(PARTY_TYPES, "Choose customer or refiller.");
+export const partyTypeSchema = z.enum(PARTY_TYPES, "Parties are customers.");
 
 export type PartyType = z.infer<typeof partyTypeSchema>;
 
 /** The types of party as people read them, on the screens and in files. */
 export const PARTY_TYPE_NAMES: Record<PartyType, string> = {
   customer: "Customer",
-  refiller: "Refiller",
 };
 
 export const partySchema = z.object({
@@ -52,7 +51,8 @@ const partyFields = {
 };
 
 export const newPartySchema = z.object({
-  type: partyTypeSchema,
+  /** A new party is a customer, and a request for any other type is refused. */
+  type: partyTypeSchema.default("customer"),
   name: partyFields.name,
   abbreviation: partyFields.abbreviation.default(null),
   mobile: partyFields.mobile.default(null),

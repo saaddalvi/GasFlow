@@ -2,7 +2,6 @@ import { auth } from "@clerk/nextjs/server";
 import {
   balanceRegisterQuerySchema,
   isBelowZero,
-  REGISTER_PARTY_TYPES,
   PARTY_TYPE_NAMES,
   type BalanceRegister,
   type BalanceRegisterQuery,
@@ -49,8 +48,8 @@ export default async function BalanceRegisterPage({
         title="Balance register"
         subtitle={
           register
-            ? `What customers and refillers held at the end of ${formatDate(register.date)}.`
-            : "What customers and refillers held."
+            ? `What customers held at the end of ${formatDate(register.date)}.`
+            : "What customers held."
         }
       />
       {/* Starts afresh when the address changes, so that the boxes match it. */}
@@ -64,7 +63,7 @@ export default async function BalanceRegisterPage({
           pageHref={(page) =>
             `${BALANCE_REGISTER_PATH}?${balanceRegisterSearch({ ...query, page })}`
           }
-          narrowed={Boolean(query.search || query.type)}
+          narrowed={Boolean(query.search)}
           show={query.show}
         />
       ) : (
@@ -84,16 +83,8 @@ function Filters({ query }: { query: BalanceRegisterQuery }) {
       action={BALANCE_REGISTER_PATH}
       className="rounded-xl border border-slate-200 bg-white p-5"
     >
-      <div className="grid items-end gap-4 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_2fr_auto]">
+      <div className="grid items-end gap-4 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_2fr_auto]">
         <Field label="Date" name="date" type="date" defaultValue={query.date} required />
-        <SelectField label="Type" name="type" defaultValue={query.type ?? ""}>
-          <option value="">Customers and refillers</option>
-          {REGISTER_PARTY_TYPES.map((type) => (
-            <option key={type} value={type}>
-              {PARTY_TYPE_NAMES[type]}
-            </option>
-          ))}
-        </SelectField>
         <SelectField label="Show" name="show" defaultValue={query.show}>
           <option value="non_zero">Non-zero holdings</option>
           <option value="below_zero">Below zero</option>
@@ -182,17 +173,13 @@ function Results({
 /** Why no party is listed. */
 function nothingListed(narrowed: boolean, show: BalanceRegisterQuery["show"]): string {
   if (show === "all") {
-    return narrowed ? "No parties match." : "There are no customers or refillers yet.";
+    return narrowed ? "No parties match." : "There are no customers yet.";
   }
   if (show === "below_zero") {
-    return narrowed
-      ? "No party that matches was below zero."
-      : "No customer or refiller was below zero.";
+    return narrowed ? "No party that matches was below zero." : "No customer was below zero.";
   }
   // A party that matches may be left out for holding nothing.
-  return narrowed
-    ? "No party that matches held any cylinders."
-    : "No customer or refiller held any cylinders.";
+  return narrowed ? "No party that matches held any cylinders." : "No customer held any cylinders.";
 }
 
 /** The figures for every party listed, on every page together. */

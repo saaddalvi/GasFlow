@@ -26,7 +26,7 @@ export function OpeningStockForm({ parties, gases }: { parties: BillParty[]; gas
   if (openedWithNone && parties.length === 0) {
     return (
       <p className="text-sm text-slate-500">
-        The shop and every active customer and refiller have opening stock.
+        The shop and every active customer have opening stock.
       </p>
     );
   }

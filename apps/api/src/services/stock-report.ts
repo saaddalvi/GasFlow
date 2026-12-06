@@ -51,7 +51,7 @@ export async function findStockRows(
       row.shop[fillState] += quantity;
     } else {
       // Fill state counts only for the shop.
-      row[holder === "customer" ? "customers" : "refillers"] += quantity;
+      row.customers += quantity;
     }
     row.total += quantity;
   }
@@ -67,7 +67,7 @@ interface Count {
 }
 
 /**
- * What the shop, customers and refillers had at the end of the day, or counting
+ * What the shop and customers had at the end of the day, or counting
  * every posted bill if none is given: each gains what posted bills bring to it
  * and loses what they take away. The world outside the business holds nothing
  * that is counted.
@@ -85,7 +85,7 @@ function countCylinders(db: Database | Transaction, date?: string): Promise<Coun
 }
 
 function emptyRow(gas: StockReportRow["gas"]): StockReportRow {
-  return { gas, shop: { filled: 0, empty: 0, defective: 0 }, customers: 0, refillers: 0, total: 0 };
+  return { gas, shop: { filled: 0, empty: 0, defective: 0 }, customers: 0, total: 0 };
 }
 
 /** Whether the shop has any of the gas, or fewer than none, in any fill state. */
@@ -94,5 +94,5 @@ export function hasAtShop({ shop }: StockReportRow): boolean {
 }
 
 function hasCylinders(row: StockReportRow): boolean {
-  return hasAtShop(row) || row.customers !== 0 || row.refillers !== 0;
+  return hasAtShop(row) || row.customers !== 0;
 }

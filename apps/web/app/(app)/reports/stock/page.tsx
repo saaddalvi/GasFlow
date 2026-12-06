@@ -117,7 +117,7 @@ function Figures({ report: { startDate, rows } }: { report: StockReport }) {
             >
               Shop
             </th>
-            {["With customers", "At refiller", "Total"].map((heading) => (
+            {["With customers", "Total"].map((heading) => (
               <th
                 key={heading}
                 scope="col"
@@ -150,7 +150,7 @@ function Figures({ report: { startDate, rows } }: { report: StockReport }) {
   );
 }
 
-function Row({ row: { gas, shop, customers, refillers, total } }: { row: StockReportRow }) {
+function Row({ row: { gas, shop, customers, total } }: { row: StockReportRow }) {
   return (
     <tr>
       <th scope="row" className={`${ROW_HEADING_CELL} font-medium`}>
@@ -160,7 +160,6 @@ function Row({ row: { gas, shop, customers, refillers, total } }: { row: StockRe
       <CountCell count={shop.empty} />
       <CountCell count={shop.defective} />
       <CountCell count={customers} startsGroup />
-      <CountCell count={refillers} startsGroup />
       <CountCell count={total} startsGroup bold />
     </tr>
   );

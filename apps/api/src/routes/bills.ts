@@ -8,18 +8,11 @@ import {
   newBillSchema,
   newCancellationSchema,
   newCustomerWriteOffSchema,
-  refillerRefillerSlipNumberUseQuerySchema,
 } from "@gasflow/shared";
 import type { FastifyInstance } from "fastify";
 import type { AppDependencies } from "../app";
 import { parseRequest } from "../refusal";
-import {
-  findNumberUse,
-  findRefillerSlipNumberUse,
-  getBill,
-  listBills,
-  noSuchBill,
-} from "../services/bills";
+import { findNumberUse, getBill, listBills, noSuchBill } from "../services/bills";
 import { cancelBill, correctBill, enterBill, writeOffFromCustomer } from "../services/ledger";
 import { idParam } from "./id-param";
 
@@ -36,11 +29,6 @@ export function billRoutes(app: FastifyInstance, { db, clock }: AppDependencies)
   app.get("/api/bills/number-use", async (request) => {
     const query = parseRequest(billNumberUseQuerySchema, request.query);
     return billNumberUseSchema.parse(await findNumberUse(db, query));
-  });
-
-  app.get("/api/bills/refiller-slip-number-use", async (request) => {
-    const query = parseRequest(refillerRefillerSlipNumberUseQuerySchema, request.query);
-    return billNumberUseSchema.parse(await findRefillerSlipNumberUse(db, query));
   });
 
   app.post("/api/bills", async (request, reply) => {

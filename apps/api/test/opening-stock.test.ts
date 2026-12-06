@@ -56,17 +56,14 @@ test("an admin enters the shop's opening stock as lines of gas, fill state and q
   expect(viewed.json()).toEqual(bill);
 });
 
-test.each(["customer", "refiller"] as const)(
-  "an admin enters a %s's opening stock",
-  async (type) => {
-    const { addParty, enter } = await start();
-    const party = await addParty(type, "City Hospital");
+test("an admin enters a customer's opening stock", async () => {
+  const { addParty, enter } = await start();
+  const party = await addParty("customer", "City Hospital");
 
-    const bill = await enter(party.id);
+  const bill = await enter(party.id);
 
-    expect(bill.to).toEqual({ id: party.id, name: "City Hospital", type });
-  },
-);
+  expect(bill.to).toEqual({ id: party.id, name: "City Hospital", type: "customer" });
+});
 
 test("opening stock is dated the start date, whatever the request says", async () => {
   const { shop, asLines, postOpeningStock } = await start();
@@ -312,9 +309,7 @@ test.each(["0b8f2c6e-1f4a-4d0b-9c55-999999999999", "not-an-id"])(
 
 test("staff see the existing entries by party name, with who entered each and when", async () => {
   const { clock, shop, addParty, enter, list, me, admin } = await start();
-  const refiller = await addParty("refiller", "Zenith Gases");
   const customer = await addParty("customer", "City Hospital");
-  const ofRefiller = await enter(refiller.id);
   const ofShop = await enter(shop.id, [
     { gas: "Medical oxygen", fillState: "filled", quantity: 40 },
     { gas: "Medical oxygen", fillState: "empty", quantity: 12 },
@@ -337,9 +332,8 @@ test("staff see the existing entries by party name, with who entered each and wh
         enteredAt: "2026-11-27T09:00:00.000Z",
       },
       { ...entry, id: ofShop.id, number: ofShop.number, party: ofShop.to, quantity: 52 },
-      { ...entry, id: ofRefiller.id, number: ofRefiller.number, party: ofRefiller.to, quantity: 5 },
     ],
-    total: 3,
+    total: 2,
     page: 1,
     pageSize: 50,
   });
@@ -359,13 +353,12 @@ test("the list of entries comes a page at a time", async () => {
   expect((await list()).entries).toHaveLength(50);
 });
 
-test("the form offers the shop first, then customers and refillers by name", async () => {
+test("the form offers the shop first, then customers by name", async () => {
   const { shop, addParty, offered } = await start();
-  await addParty("refiller", "Zenith Gases");
   await addParty("customer", "apollo Clinic");
   await addParty("customer", "City Hospital");
 
-  expect(await offered()).toEqual([shop.name, "apollo Clinic", "City Hospital", "Zenith Gases"]);
+  expect(await offered()).toEqual([shop.name, "apollo Clinic", "City Hospital"]);
 });
 
 test("the form no longer offers a party once it has opening stock, or while inactive", async () => {

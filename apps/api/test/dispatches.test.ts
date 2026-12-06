@@ -166,17 +166,19 @@ async function expectRefused(
   expect(await bills()).toMatchObject({ total: 0 });
 }
 
-test("a dispatch cannot go to a refiller", async () => {
-  const agency = await start();
-  const other = await agency.addParty("refiller", "Zenith Gases");
+test.each(["send_to_refiller", "return_from_refiller"])(
+  "a %s bill is refused, as refillers are no longer in the app",
+  async (type) => {
+    const agency = await start();
+    const { customer, dispatchFor, postBill, bills } = agency;
 
-  await expectRefused(
-    agency,
-    { customerId: other.id },
-    409,
-    "Zenith Gases is not a customer. A dispatch goes to a customer.",
-  );
-});
+    const response = await postBill({ ...dispatchFor(customer.id), type, refillerId: customer.id });
+
+    expect(response.statusCode).toBe(400);
+    expect(response.json()).toMatchObject({ message: "Choose the type of bill." });
+    expect(await bills()).toMatchObject({ total: 0 });
+  },
+);
 
 test("a dispatch cannot go to the shop", async () => {
   const agency = await start();

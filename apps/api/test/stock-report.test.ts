@@ -4,16 +4,13 @@ import { START_DATE, startAgency, type Line } from "./support/agency";
 const NONE = {
   shop: { filled: 0, empty: 0, defective: 0 },
   customers: 0,
-  refillers: 0,
   total: 0,
 };
 
-test("the report shows each gas at the shop by fill state, with customers, at refillers and in total", async () => {
+test("the report shows each gas at the shop by fill state, with customers and in total", async () => {
   const { shop, addParty, enter, figures } = await startAgency();
   const hospital = await addParty("customer", "City Hospital");
   const clinic = await addParty("customer", "Apollo Clinic");
-  const plant = await addParty("refiller", "Zenith Gases");
-  const otherPlant = await addParty("refiller", "Coastal Air");
   await enter(shop.id, [
     { gas: "Medical oxygen", fillState: "filled", quantity: 40 },
     { gas: "Medical oxygen", fillState: "empty", quantity: 12 },
@@ -27,37 +24,31 @@ test("the report shows each gas at the shop by fill state, with customers, at re
     { gas: "Medical oxygen", quantity: 4 },
     { gas: "Argon", quantity: 1 },
   ]);
-  await enter(plant.id, [{ gas: "Medical oxygen", fillState: "empty", quantity: 7 }]);
-  await enter(otherPlant.id, [{ gas: "Medical oxygen", fillState: "empty", quantity: 5 }]);
 
   expect(await figures("Medical oxygen")).toEqual({
     shop: { filled: 42, empty: 12, defective: 3 },
     customers: 14,
-    refillers: 12,
-    total: 83,
+    total: 71,
   });
   expect(await figures("Argon")).toEqual({
     shop: { filled: 0, empty: 6, defective: 0 },
     customers: 1,
-    refillers: 0,
     total: 7,
   });
   expect(await figures("Nitrogen")).toEqual(NONE);
 });
 
-test("what a customer or refiller holds adds up across fill states", async () => {
+test("what a customer holds adds up across fill states", async () => {
   const { addParty, enter, figures } = await startAgency();
   const customer = await addParty("customer", "City Hospital");
-  const refiller = await addParty("refiller", "Zenith Gases");
   const mixed: Line[] = [
     { gas: "Nitrogen", fillState: "filled", quantity: 5 },
     { gas: "Nitrogen", fillState: "empty", quantity: 2 },
     { gas: "Nitrogen", fillState: "defective", quantity: 1 },
   ];
   await enter(customer.id, mixed);
-  await enter(refiller.id, [...mixed, { gas: "Nitrogen", fillState: "empty", quantity: 3 }]);
 
-  expect(await figures("Nitrogen")).toEqual({ ...NONE, customers: 8, refillers: 11, total: 19 });
+  expect(await figures("Nitrogen")).toEqual({ ...NONE, customers: 8, total: 8 });
 });
 
 test("the report lists the gases in their usual order", async () => {

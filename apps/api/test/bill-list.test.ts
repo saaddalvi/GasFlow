@@ -147,36 +147,31 @@ test("staff find returns by part of the slip number, in any capitals", async () 
 });
 
 test("staff narrow the list to one type of bill", async () => {
-  const { addParty, dispatch, send, bills } = await startAgency();
+  const { admin, addParty, dispatch, addCylindersFor, postBill, bills } = await startAgency();
   const customer = await addParty("customer", "City Hospital");
-  const refiller = await addParty("refiller", "Sharp Gases");
   await dispatch(customer.id, { number: "1" });
-  await send(refiller.id, { number: "2" });
+  await postBill(addCylindersFor(), admin);
 
-  const found = await bills("type=send_to_refiller");
+  const found = await bills("type=add_cylinders");
 
-  expect(found.bills.map((bill) => bill.number)).toEqual(["2"]);
+  expect(found.bills.map((bill) => bill.type)).toEqual(["add_cylinders"]);
   expect(found.total).toBe(1);
 });
 
 test("staff find a party's bills by part of its name, whichever side it is on", async () => {
-  const { addParty, dispatch, send, refillerReturn, bills } = await startAgency();
+  const { addParty, dispatch, receiveBeforeChallans, against, bills } = await startAgency();
   const hospital = await addParty("customer", "City Hospital");
   const clinic = await addParty("customer", "Lake Clinic");
-  const refiller = await addParty("refiller", "Intercity Gases");
-  await dispatch(hospital.id, { number: "to the hospital", date: "2026-11-20" });
+  const sent = await dispatch(hospital.id, { number: "to the hospital", date: "2026-11-20" });
   await dispatch(clinic.id, { number: "to the clinic", date: "2026-11-21" });
-  await send(refiller.id, { number: "to the refiller", date: "2026-11-22" });
-  await refillerReturn(refiller.id, { number: "from the refiller", date: "2026-11-23" });
+  await receiveBeforeChallans(hospital.id, [against(sent, "Medical oxygen", 1)], {
+    date: "2026-11-23",
+  });
 
   const found = await bills("party=cITY");
 
-  expect(found.bills.map((bill) => bill.number)).toEqual([
-    "from the refiller",
-    "to the refiller",
-    "to the hospital",
-  ]);
-  expect(found.total).toBe(3);
+  expect(found.bills.map((bill) => bill.type)).toEqual(["return_from_customer", "dispatch"]);
+  expect(found.total).toBe(2);
 });
 
 test("the shop's name finds no bills, though the shop is on nearly all of them", async () => {
@@ -251,9 +246,8 @@ test("the entry date filter lists what was entered that day in India, whatever i
 });
 
 test("filters apply together, and the total counts the matches on every page", async () => {
-  const { addParty, dispatch, send, cancel, bills } = await startAgency();
+  const { addParty, dispatch, cancel, bills } = await startAgency();
   const hospital = await addParty("customer", "City Hospital");
-  const refiller = await addParty("refiller", "Sharp Gases");
   const clinic = await addParty("customer", "Lake Clinic");
   for (let count = 1; count <= 51; count += 1) {
     await dispatch(hospital.id, { number: `HA-${count}`, date: "2026-11-20" });
@@ -262,7 +256,6 @@ test("filters apply together, and the total counts the matches on every page", a
   await dispatch(clinic.id, { number: "HA-other party", date: "2026-11-20" });
   await dispatch(hospital.id, { number: "HA-other date", date: "2026-11-21" });
   await dispatch(hospital.id, { number: "HB-other number", date: "2026-11-20" });
-  await send(refiller.id, { number: "HA-other type", date: "2026-11-20" });
   await cancel(await dispatch(hospital.id, { number: "HA-cancelled", date: "2026-11-20" }));
   const asked = "number=ha-&party=city&from=2026-11-20&to=2026-11-20&type=dispatch&status=posted";
 
@@ -283,25 +276,6 @@ test("filters left blank narrow nothing", async () => {
   const blank = "number=&slipNumber=+&type=&party=&from=&to=&status=&pending=";
 
   expect((await bills(blank)).total).toBe(1);
-});
-
-test("bills sharing a number are told apart by type and party", async () => {
-  const { addParty, dispatch, refillerReturn, bills } = await startAgency();
-  const customer = await addParty("customer", "City Hospital");
-  const sharp = await addParty("refiller", "Sharp Gases");
-  const lake = await addParty("refiller", "Lake Gases");
-  await dispatch(customer.id, { number: "88", date: "2026-11-20" });
-  await refillerReturn(sharp.id, { number: "88", date: "2026-11-22" });
-  await refillerReturn(lake.id, { number: "88", date: "2026-11-23" });
-
-  expect(await bills("number=88")).toMatchObject({
-    bills: [
-      { type: "return_from_refiller", date: "2026-11-23", from: { name: "Lake Gases" } },
-      { type: "return_from_refiller", date: "2026-11-22", from: { name: "Sharp Gases" } },
-      { type: "dispatch", date: "2026-11-20", to: { id: customer.id } },
-    ],
-    total: 3,
-  });
 });
 
 test("each dispatch bill shows how much has been returned and written off", async () => {
@@ -354,14 +328,11 @@ test("only posted dispatch bills show how much has been returned", async () => {
  */
 async function startWithReturns() {
   const agency = await startAgency();
-  const { addParty, enter, dispatch, send, receiveBeforeChallans, against, customerWriteOff } =
-    agency;
+  const { addParty, enter, dispatch, receiveBeforeChallans, against, customerWriteOff } = agency;
   const { cancel } = agency;
   const { id } = await addParty("customer", "City Hospital");
-  const refiller = await addParty("refiller", "Sharp Gases");
-  // Neither of these is a dispatch, though cylinders are out on them too.
+  // This is not a dispatch, though cylinders are out on it too.
   await enter(id, [{ gas: "Medical oxygen", quantity: 4 }]);
-  await send(refiller.id);
   const dispatchOn = async (number: string, day: string) => {
     const customer = await addParty("customer", `City Hospital ${number}`);
     const bill = await dispatch(customer.id, { number, date: `2026-11-${day}` });

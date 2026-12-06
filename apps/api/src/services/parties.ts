@@ -13,7 +13,7 @@ import { countUnmatchedOf } from "./unmatched";
 
 const PAGE_SIZE = 50;
 
-/** One page of customers and refillers, by name. */
+/** One page of customers, by name. */
 export async function listParties(db: Database, query: PartyListQuery) {
   const { search, type, inactive, page } = query;
   const where = {
@@ -40,7 +40,7 @@ export async function createParty(db: Database, party: NewParty) {
   return db.party.create({ data: { ...party, abbreviation }, select: PARTY });
 }
 
-/** A customer or refiller. The shop is not one of these. */
+/** A customer. The shop is not one of these. */
 export async function getParty(db: Database, partyId: string) {
   const party = await findParty(db, partyId);
   if (party.type === "shop") {

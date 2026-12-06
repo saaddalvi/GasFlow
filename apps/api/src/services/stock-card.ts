@@ -71,7 +71,7 @@ export async function reportStockCard(
   });
 
   return {
-    // Only customers and refillers have a card.
+    // Only customers have a card.
     party: { id, name, active, type: type as StockCard["party"]["type"] },
     startDate,
     from,

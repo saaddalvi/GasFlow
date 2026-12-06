@@ -73,7 +73,7 @@ function Filters({ query }: { query: BillListQuery }) {
           name="number"
           type="search"
           defaultValue={query.number}
-          hint="A refiller's slip number or an automatic number counts as one."
+          hint="An automatic number counts as one."
         />
         <Field
           label="Slip number"

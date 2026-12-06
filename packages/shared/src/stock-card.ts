@@ -8,7 +8,7 @@ import { partySchema } from "./party";
 import { queryDate, queryFlag } from "./query";
 
 export const stockCardQuerySchema = z.object({
-  partyId: z.uuid("Choose a customer or refiller.").toLowerCase(),
+  partyId: z.uuid("Choose a customer.").toLowerCase(),
   /**
    * The first and last dates wanted. Left out, the last is today and the first is
    * 1 April of the last one's financial year.
@@ -26,9 +26,9 @@ const cardGasSchema = gasSchema.pick({ id: true, name: true });
 /** What happened to one gas over a stretch of a card, and what was held at its end. */
 export const stockCardFiguresSchema = z.object({
   gas: cardGasSchema,
-  /** By dispatch to a customer, or send to a refiller. */
+  /** By dispatch to a customer. */
   sent: z.int().nonnegative(),
-  /** By return from a customer, matched or not, or from a refiller. */
+  /** By return from a customer, matched or not. */
   returned: z.int().nonnegative(),
   writtenOff: z.int().nonnegative(),
   /** Below zero when bills take away more than were there. */
@@ -73,7 +73,6 @@ const FIGURE_NAMES = {
  */
 export const CARD_FIGURE_NAMES = {
   customer: { sent: "Dispatched", ...FIGURE_NAMES },
-  refiller: { sent: "Sent", ...FIGURE_NAMES },
 } satisfies Record<
   (typeof REGISTER_PARTY_TYPES)[number],
   Record<"sent" | "returned" | "writtenOff" | "holding", string>
@@ -87,8 +86,6 @@ export const CARD_FIGURE_NAMES = {
 export const CARD_FIGURES: Record<BillType, "sent" | "returned" | "writtenOff" | null> = {
   opening_stock: null,
   dispatch: "sent",
-  send_to_refiller: "sent",
-  return_from_refiller: "returned",
   return_from_customer: "returned",
   write_off: "writtenOff",
   add_cylinders: null,
@@ -116,7 +113,7 @@ export const stockCardMonthSchema = z.object({
 
 export type StockCardMonth = z.infer<typeof stockCardMonthSchema>;
 
-/** A statement of one customer's or refiller's cylinders over a range of dates. */
+/** A statement of one customer's cylinders over a range of dates. */
 export const stockCardSchema = z.object({
   party: partySchema.pick({ id: true, name: true, active: true }).extend({
     type: z.enum(REGISTER_PARTY_TYPES),

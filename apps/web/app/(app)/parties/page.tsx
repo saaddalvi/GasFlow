@@ -1,10 +1,9 @@
 import { auth } from "@clerk/nextjs/server";
 import {
   billName,
-  PARTY_TYPES,
   partyListQuerySchema,
-  BILL_TYPE_NAMES,
   PARTY_TYPE_NAMES,
+  BILL_TYPE_NAMES,
   type PartyListQuery,
   type PartyReport,
   type ReportedParty,
@@ -15,7 +14,7 @@ import Link from "next/link";
 import { buttonStyles } from "@/components/button-styles";
 import { CylinderCount } from "@/components/cylinder-count";
 import { EmptyState } from "@/components/empty-state";
-import { CheckboxField, Field, SelectField } from "@/components/fields";
+import { CheckboxField, Field } from "@/components/fields";
 import { LoadError } from "@/components/load-error";
 import { PageHeading } from "@/components/page-heading";
 import { EmptyPage, Pagination } from "@/components/pagination";
@@ -41,11 +40,11 @@ export default async function PartiesPage({
   const query = asked.data ?? partyListQuerySchema.parse({});
   const list = await orNull(fetchPartyReport(query));
   const queryString = partyListSearch(query);
-  const narrowed = Boolean(query.search || query.type);
+  const narrowed = Boolean(query.search);
 
   return (
     <div className="space-y-6">
-      <PageHeading title="Parties" subtitle="Customers and refillers.">
+      <PageHeading title="Parties" subtitle="Customers.">
         <Link href={`${PARTIES_PATH}/new`} className={buttonStyles.primary}>
           + Add party
         </Link>
@@ -78,16 +77,8 @@ export default async function PartiesPage({
 function Filters({ query }: { query: PartyListQuery }) {
   return (
     <Form action={PARTIES_PATH} className="rounded-xl border border-slate-200 bg-white p-5">
-      <div className="grid items-end gap-4 md:grid-cols-[2fr_1fr_auto_auto]">
+      <div className="grid items-end gap-4 md:grid-cols-[2fr_auto_auto]">
         <Field label="Name" name="search" type="search" defaultValue={query.search} />
-        <SelectField label="Type" name="type" defaultValue={query.type ?? ""}>
-          <option value="">All types</option>
-          {PARTY_TYPES.map((type) => (
-            <option key={type} value={type}>
-              {PARTY_TYPE_NAMES[type]}
-            </option>
-          ))}
-        </SelectField>
         <div className="md:pb-1">
           <CheckboxField
             label="Show inactive"

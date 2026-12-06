@@ -75,8 +75,7 @@ const STYLES = html`<style>
   }
   .count,
   #shop thead th + th,
-  #customers thead th:last-child,
-  #refillers thead th:last-child {
+  #customers thead th:last-child {
     text-align: right;
     font-variant-numeric: tabular-nums;
   }
@@ -139,7 +138,6 @@ const STYLES = html`<style>
 const PARTS = {
   shop: "Shop stock",
   customers: "Customers",
-  refillers: "Refillers",
   bills: "Bills",
 } as const;
 
@@ -207,7 +205,7 @@ function shopStock(rows: StockReportRow[]): Html {
   );
 }
 
-/** The customers, or the refillers, with what each holds. */
+/** The customers, with what each holds. */
 function holders(type: BackupParty["type"], parties: BackupParty[]): Html {
   const id = `${type}s` as const;
   if (parties.length === 0) {

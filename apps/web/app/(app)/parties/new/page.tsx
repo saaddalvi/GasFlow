@@ -12,7 +12,7 @@ export default async function NewPartyPage() {
 
   return (
     <div className="space-y-8">
-      <PageHeading title="Add party" subtitle="A customer or refiller." />
+      <PageHeading title="Add party" subtitle="A customer." />
       <PartyForm />
     </div>
   );

@@ -157,7 +157,6 @@ export async function startAgency({ startDate = START_DATE }: { startDate?: stri
    */
   const writeOffFor = (change: object = {}) => ({
     type: "write_off",
-    refillerId: null,
     writeOffReason: "scrapped",
     date: "2026-11-26",
     lines: asLines([{ gas: "Medical oxygen", fillState: "defective", quantity: 2 }]),
@@ -198,45 +197,6 @@ export async function startAgency({ startDate = START_DATE }: { startDate?: stri
 
   /** Saves a dispatch bill, expecting it to be saved. */
   const dispatch = (customerId: string, change?: object) => save(dispatchFor(customerId, change));
-
-  /**
-   * What the new bill form sends for a send to refiller, with a fresh bill number.
-   * A test changes whatever matters to it.
-   */
-  function sendFor(refillerId: string, change: object = {}) {
-    billsNumbered += 1;
-    return {
-      type: "send_to_refiller",
-      number: String(1000 + billsNumbered),
-      date: "2026-11-26",
-      refillerId,
-      lines: asLines([{ gas: "Medical oxygen", fillState: "empty", quantity: 5 }]),
-      ...change,
-    };
-  }
-
-  /** Saves a send to refiller, expecting it to be saved. */
-  const send = (refillerId: string, change?: object) => save(sendFor(refillerId, change));
-
-  /**
-   * What the new bill form sends for a return from refiller, with a fresh slip
-   * number. A test changes whatever matters to it.
-   */
-  function refillerReturnFor(refillerId: string, change: object = {}) {
-    billsNumbered += 1;
-    return {
-      type: "return_from_refiller",
-      number: String(1000 + billsNumbered),
-      date: "2026-11-26",
-      refillerId,
-      lines: asLines([{ gas: "Medical oxygen", fillState: "filled", quantity: 5 }]),
-      ...change,
-    };
-  }
-
-  /** Saves a return from refiller, expecting it to be saved. */
-  const refillerReturn = (refillerId: string, change?: object) =>
-    save(refillerReturnFor(refillerId, change));
 
   /**
    * Empties of a gas, against a bill. `receive` takes them back on a challan, which
@@ -381,17 +341,8 @@ export async function startAgency({ startDate = START_DATE }: { startDate?: stri
   }
 
   /** Whom a bill names beside the shop, as the form for its type sends it. */
-  function namedOn({ type, from, to }: Bill) {
-    switch (type) {
-      case "dispatch":
-        return { customerId: to?.id };
-      case "add_cylinders":
-        return {};
-      case "write_off":
-        return { refillerId: from?.type === "refiller" ? from.id : null };
-      default:
-        return { refillerId: (type === "send_to_refiller" ? to : from)?.id };
-    }
+  function namedOn({ type, to }: Bill) {
+    return type === "dispatch" ? { customerId: to?.id } : {};
   }
 
   /** Corrects a bill as the admin, who may correct any, expecting that to be saved. */
@@ -500,10 +451,6 @@ export async function startAgency({ startDate = START_DATE }: { startDate?: stri
     customerWriteOff,
     dispatchFor,
     dispatch,
-    sendFor,
-    send,
-    refillerReturnFor,
-    refillerReturn,
     against,
     unmatchedRow,
     receive,

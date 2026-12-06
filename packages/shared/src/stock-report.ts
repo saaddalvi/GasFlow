@@ -18,9 +18,7 @@ export const stockReportRowSchema = z.object({
   shop: z.object({ filled: count, empty: count, defective: count }),
   /** Held by all customers together, whatever the fill state. */
   customers: count,
-  /** Held by all refillers together, whatever the fill state. */
-  refillers: count,
-  /** The shop, customers and refillers together. */
+  /** The shop and customers together. */
   total: count,
 });
 

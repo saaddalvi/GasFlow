@@ -199,11 +199,10 @@ test("a cancelled bill cannot be corrected", async () => {
 });
 
 test("a correction cannot change the type of a bill", async () => {
-  const { customer, addParty, dispatch, sendFor, postCorrection, viewBill } = await start();
-  const refiller = await addParty("refiller", "Zenith Gases");
+  const { customer, dispatch, addCylindersFor, postCorrection, viewBill } = await start();
   const sent = await dispatch(customer.id);
 
-  const response = await postCorrection(sent, sendFor(refiller.id));
+  const response = await postCorrection(sent, addCylindersFor());
 
   expect(response.statusCode).toBe(409);
   expect(response.json()).toMatchObject({
@@ -283,14 +282,10 @@ test("a bill cannot be corrected to a date before the start date", async () => {
   expect((await agency.correct(sent, { date: START_DATE })).date).toBe(START_DATE);
 });
 
-test.each([
-  ["dispatch", "dispatch"],
-  ["send to refiller", "send"],
-] as const)("a bill cannot take the number of a %s on the same paper", async (_name, other) => {
+test("a bill cannot take the number of another dispatch", async () => {
   const agency = await start();
-  const { customer, addParty, dispatch } = agency;
-  const party = other === "dispatch" ? customer : await addParty("refiller", "Zenith Gases");
-  await agency[other](party.id, { number: "ab-1" });
+  const { customer, dispatch } = agency;
+  await dispatch(customer.id, { number: "ab-1" });
   const sent = await dispatch(customer.id, { number: "1234" });
 
   await expectRefused(
@@ -302,16 +297,6 @@ test.each([
   );
 });
 
-test("a dispatch cannot take a challan number a send to refiller has", async () => {
-  const agency = await start();
-  const { customer, addParty, dispatch, send } = agency;
-  const refiller = await addParty("refiller", "Zenith Gases");
-  await send(refiller.id, { number: "88" });
-  const sent = await dispatch(customer.id, { number: "99" });
-
-  await expectRefused(agency, sent, { number: "88" }, 409, "Challan number 88 is already in use.");
-});
-
 test("a corrected number is taken, and the one given up is free again", async () => {
   const { customer, dispatch, dispatchFor, postBill, correct } = await start();
   const sent = await dispatch(customer.id, { number: "1234" });
@@ -320,21 +305,6 @@ test("a corrected number is taken, and the one given up is free again", async ()
 
   expect((await postBill(dispatchFor(customer.id, { number: "1235" }))).statusCode).toBe(409);
   expect((await postBill(dispatchFor(customer.id, { number: "1234" }))).statusCode).toBe(201);
-});
-
-test("a return from refiller cannot take a slip number in use for its refiller", async () => {
-  const agency = await start();
-  const zenith = await agency.addParty("refiller", "Zenith Gases");
-  const apex = await agency.addParty("refiller", "Apex Gases");
-  await agency.refillerReturn(zenith.id, { number: "ZG-1" });
-  const wrong = await agency.refillerReturn(zenith.id, { number: "ZG-2" });
-  const taken = "This refiller's slip number ZG-1 is already in use.";
-
-  await expectRefused(agency, wrong, { number: "ZG-1" }, 409, taken);
-  // Another refiller's slips are numbered apart.
-  const moved = await agency.correct(wrong, { number: "ZG-1", refillerId: apex.id });
-  expect(moved).toMatchObject({ number: "ZG-1", from: { id: apex.id } });
-  await expectRefused(agency, moved, { refillerId: zenith.id }, 409, taken);
 });
 
 test("of corrections to one number sent at once, one is kept", async () => {
@@ -353,37 +323,7 @@ test("of corrections to one number sent at once, one is kept", async () => {
   expect(responses.map((response) => response.statusCode).sort()).toEqual([200, 409, 409, 409]);
 });
 
-test.each([
-  ["send to refiller", "send"],
-  ["return from refiller", "refillerReturn"],
-] as const)("a %s is corrected, and every figure follows", async (_name, kind) => {
-  const agency = await start();
-  const zenith = await agency.addParty("refiller", "Zenith Gases");
-  const apex = await agency.addParty("refiller", "Apex Gases");
-  const bill = await agency[kind](zenith.id);
-
-  const corrected = await agency.correct(bill, {
-    refillerId: apex.id,
-    date: "2026-11-20",
-    lines: agency.asLines([{ gas: "Argon", fillState: "empty", quantity: 7 }]),
-  });
-
-  const toRefiller = kind === "send";
-  expect(corrected).toMatchObject({
-    type: bill.type,
-    date: "2026-11-20",
-    [toRefiller ? "to" : "from"]: { id: apex.id },
-    [toRefiller ? "from" : "to"]: { id: agency.shop.id },
-    lines: [{ gas: { name: "Argon" }, quantity: 7 }],
-  });
-  expect(await agency.figures("Medical oxygen")).toMatchObject({ refillers: 0, total: 0 });
-  expect(await agency.figures("Argon", "date=2026-11-20")).toMatchObject({
-    shop: { empty: toRefiller ? -7 : 7 },
-    refillers: toRefiller ? 7 : -7,
-  });
-});
-
-test.each(["shop", "customer", "refiller"] as const)(
+test.each(["shop", "customer"] as const)(
   "an admin corrects a %s's opening stock, which keeps its party, date and number",
   async (type) => {
     const agency = await start();
@@ -409,36 +349,19 @@ test.each(["shop", "customer", "refiller"] as const)(
   },
 );
 
-test.each([
-  [
-    "dispatch",
-    "customerId",
-    "refiller",
-    "Zenith is not a customer. A dispatch goes to a customer.",
-  ],
-  [
-    "send",
-    "refillerId",
-    "customer",
-    "Zenith is not a refiller. A send to refiller goes to a refiller.",
-  ],
-  [
-    "refillerReturn",
-    "refillerId",
-    "customer",
-    "Zenith is not a refiller. A return from refiller comes from a refiller.",
-  ],
-] as const)(
-  "a %s cannot be corrected to name a party of the wrong type",
-  async (kind, field, type, message) => {
-    const agency = await start();
-    const right = kind === "dispatch" ? "customer" : "refiller";
-    const bill = await agency[kind]((await agency.addParty(right, "Apex")).id);
-    const wrong = await agency.addParty(type, "Zenith");
+test("a dispatch cannot be corrected to go to the shop", async () => {
+  const agency = await start();
+  const bill = await agency.dispatch(agency.customer.id);
+  const { id, name } = agency.shop;
 
-    await expectRefused(agency, bill, { [field]: wrong.id }, 409, message);
-  },
-);
+  await expectRefused(
+    agency,
+    bill,
+    { customerId: id },
+    409,
+    `${name} is not a customer. A dispatch goes to a customer.`,
+  );
+});
 
 /** Makes a party or gas inactive, as an admin does. */
 async function retire(

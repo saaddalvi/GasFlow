@@ -22,40 +22,37 @@ export function Today({ dashboard, startDate }: { dashboard: Dashboard; startDat
 
   return (
     <Section label="Today">
-      <div className="space-y-4">
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <DispatchedCard
-            date={date}
-            startDate={startDate}
-            dispatched={dispatched}
-            className="sm:col-span-2 lg:row-span-2"
-          />
-          <Card>
-            <Link href={billsOfDayHref("return_from_customer", date)} className="group block">
-              <CardLabel>Received from customers</CardLabel>
-              <span className="group-hover:underline">
-                <BigCount count={received.quantity} />
-              </span>
-              <GasChips gases={received.gases} />
-            </Link>
-            <p className="mt-3 text-sm text-slate-500">
-              <span className="font-medium text-slate-700">Net out today: {netOut}.</span>{" "}
-              {netOutInWords(netOut, dispatched.quantity)}
-            </p>
-          </Card>
-          <LinkCard href={postedBillsHref({ enteredOn: date })}>
-            <CardLabel>Bills entered</CardLabel>
-            <BigCount count={billsEntered.count} />
-            <span className="block text-sm text-slate-500">
-              {billsEntered.lastEnteredAt
-                ? `Last at ${formatTime(billsEntered.lastEnteredAt)}`
-                : "None yet today"}
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <DispatchedCard
+          date={date}
+          startDate={startDate}
+          dispatched={dispatched}
+          className="sm:col-span-2 lg:row-span-2"
+        />
+        <Card>
+          <Link href={billsOfDayHref("return_from_customer", date)} className="group block">
+            <CardLabel>Received from customers</CardLabel>
+            <span className="group-hover:underline">
+              <BigCount count={received.quantity} />
             </span>
-          </LinkCard>
-          <PendingReturns {...dashboard.pendingReturns} />
-          <BelowZero {...dashboard.belowZero} />
-        </div>
-        <Refillers date={date} movements={dashboard.refillerMovements} />
+            <GasChips gases={received.gases} />
+          </Link>
+          <p className="mt-3 text-sm text-slate-500">
+            <span className="font-medium text-slate-700">Net out today: {netOut}.</span>{" "}
+            {netOutInWords(netOut, dispatched.quantity)}
+          </p>
+        </Card>
+        <LinkCard href={postedBillsHref({ enteredOn: date })}>
+          <CardLabel>Bills entered</CardLabel>
+          <BigCount count={billsEntered.count} />
+          <span className="block text-sm text-slate-500">
+            {billsEntered.lastEnteredAt
+              ? `Last at ${formatTime(billsEntered.lastEnteredAt)}`
+              : "None yet today"}
+          </span>
+        </LinkCard>
+        <PendingReturns {...dashboard.pendingReturns} />
+        <BelowZero {...dashboard.belowZero} />
       </div>
     </Section>
   );
@@ -70,28 +67,4 @@ function netOutInWords(netOut: number, dispatched: number): string {
     return `${counted(-netOut, "more cylinder")} came back than went out.`;
   }
   return dispatched === 0 ? "Nothing has gone out or come back." : "As many came back as went out.";
-}
-
-/** Cylinders that went to refillers today and came back from them, on one line. */
-function Refillers({
-  date,
-  movements: { sent, received },
-}: {
-  date: string;
-  movements: Dashboard["refillerMovements"];
-}) {
-  const link = "rounded-md py-1 hover:underline";
-  const figure = "text-lg font-semibold tabular-nums";
-
-  return (
-    <p className="flex flex-wrap items-baseline gap-x-4 rounded-xl border border-slate-200 bg-white px-5 py-3 text-sm">
-      <span className="font-medium text-slate-600">Refillers</span>
-      <Link href={billsOfDayHref("send_to_refiller", date)} className={link}>
-        <span className={figure}>{sent}</span> sent for refill
-      </Link>
-      <Link href={billsOfDayHref("return_from_refiller", date)} className={link}>
-        <span className={figure}>{received}</span> received back
-      </Link>
-    </p>
-  );
 }

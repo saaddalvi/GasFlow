@@ -13,15 +13,7 @@ export const fillStateSchema = z.enum(FILL_STATES, "Choose filled, empty or defe
 export type FillState = z.infer<typeof fillStateSchema>;
 
 export const billTypeSchema = z.enum(
-  [
-    "opening_stock",
-    "dispatch",
-    "send_to_refiller",
-    "return_from_refiller",
-    "return_from_customer",
-    "add_cylinders",
-    "write_off",
-  ],
+  ["opening_stock", "dispatch", "return_from_customer", "add_cylinders", "write_off"],
   "Choose the type of bill.",
 );
 
@@ -31,8 +23,6 @@ export type BillType = z.infer<typeof billTypeSchema>;
 export const BILL_TYPE_NAMES: Record<BillType, string> = {
   opening_stock: "Opening stock",
   dispatch: "Dispatch",
-  send_to_refiller: "Send to refiller",
-  return_from_refiller: "Return from refiller",
   return_from_customer: "Return",
   add_cylinders: "Add cylinders",
   write_off: "Write-off",
@@ -45,7 +35,7 @@ export const FILL_STATE_NAMES: Record<FillState, string> = {
 };
 
 /** The types of bill written on the agency's own paper, a challan, and numbered from it. */
-export const CHALLAN_TYPES = ["dispatch", "send_to_refiller"] as const satisfies BillType[];
+export const CHALLAN_TYPES = ["dispatch"] as const satisfies BillType[];
 
 /** Whether a bill of this type is written on the agency's own paper. */
 export function isChallan(type: BillType): boolean {
@@ -339,7 +329,7 @@ export const billListQuerySchema = z.object({
   /** Narrows the list to the returns whose paper slip number contains this. */
   slipNumber: querySearch,
   type: optionalChoice(billTypeSchema),
-  /** Narrows the list to the bills naming a customer or refiller like this. */
+  /** Narrows the list to the bills naming a customer like this. */
   party: querySearch,
   /** Narrows the list to the bills naming this one party. */
   partyId: optionalChoice(z.uuid("Choose a party.").toLowerCase()),
@@ -556,8 +546,6 @@ export const billNumberSchema = requiredText({
 
 const CHOOSE_TYPE = "Choose the type of bill.";
 
-const refillerIdSchema = z.uuid("Choose a refiller.").toLowerCase();
-
 /** What every bill entered on the new bill form says, whatever its type. */
 const formFields = {
   date: z.iso.date("Choose the bill date."),
@@ -587,36 +575,6 @@ export const newDispatchSchema = z.object({
 
 export type NewDispatch = z.infer<typeof newDispatchSchema>;
 
-/** A send to a refiller as it is entered, also numbered from the agency's paper. */
-export const newSendToRefillerSchema = z.object({
-  type: z.literal("send_to_refiller", CHOOSE_TYPE),
-  number: billNumberSchema,
-  refillerId: refillerIdSchema,
-  ...paperFields,
-});
-
-export type NewSendToRefiller = z.infer<typeof newSendToRefillerSchema>;
-
-/**
- * A refiller's slip number, which is the bill number of a return from that
- * refiller. Not the optional slip number noted on a customer's return.
- */
-export const refillerSlipNumberSchema = requiredText({
-  missing: "Enter the refiller's slip number.",
-  max: 30,
-  tooLong: "Use a slip number of at most 30 characters.",
-});
-
-/** A return from a refiller as it is entered, under the refiller's slip number. */
-export const newReturnFromRefillerSchema = z.object({
-  type: z.literal("return_from_refiller", CHOOSE_TYPE),
-  number: refillerSlipNumberSchema,
-  refillerId: refillerIdSchema,
-  ...paperFields,
-});
-
-export type NewReturnFromRefiller = z.infer<typeof newReturnFromRefillerSchema>;
-
 /**
  * Cylinders joining the business at the shop, as they are entered. They come from
  * no party: the notes may say where. The app gives the bill its number.
@@ -633,14 +591,16 @@ export const newAddCylindersSchema = z.object({
 export type NewAddCylinders = z.infer<typeof newAddCylindersSchema>;
 
 /**
- * Cylinders scrapped or lost at the shop or a refiller, as they are entered. A
- * customer's are written off against a bill, and are entered as
- * newCustomerWriteOffSchema says. The app gives the bill its number.
+ * Cylinders scrapped or lost at the shop, as they are entered. A customer's are
+ * written off against a bill, and are entered as newCustomerWriteOffSchema says.
+ * The app gives the bill its number.
  */
 export const newWriteOffSchema = z.object({
   type: z.literal("write_off", CHOOSE_TYPE),
-  /** The refiller who had them, or null for the shop. */
-  refillerId: refillerIdSchema.nullable(),
+  // Refillers are no longer parties, so a request naming one is refused.
+  refillerId: z
+    .never("Cylinders are written off from the shop. Write where they were lost in the notes.")
+    .optional(),
   writeOffReason: writeOffReasonSchema,
   ...formFields,
 });
@@ -668,13 +628,7 @@ export type NewCustomerWriteOff = z.infer<typeof newCustomerWriteOffSchema>;
 /** A bill of any type the new bill form saves as a bill's lines. */
 export const newBillSchema = z.discriminatedUnion(
   "type",
-  [
-    newDispatchSchema,
-    newSendToRefillerSchema,
-    newReturnFromRefillerSchema,
-    newAddCylindersSchema,
-    newWriteOffSchema,
-  ],
+  [newDispatchSchema, newAddCylindersSchema, newWriteOffSchema],
   CHOOSE_TYPE,
 );
 
@@ -705,14 +659,6 @@ export const billNumberUseQuerySchema = z.object({
 });
 
 export type BillNumberUseQuery = z.infer<typeof billNumberUseQuerySchema>;
-
-/** Asks whether a refiller's slip number is taken, while it is being typed. */
-export const refillerRefillerSlipNumberUseQuerySchema = z.object({
-  refillerId: refillerIdSchema,
-  number: refillerSlipNumberSchema,
-});
-
-export type RefillerSlipNumberUseQuery = z.infer<typeof refillerRefillerSlipNumberUseQuerySchema>;
 
 export const billNumberUseSchema = z.object({
   /** The posted bill that has the number, or null if it is free. */

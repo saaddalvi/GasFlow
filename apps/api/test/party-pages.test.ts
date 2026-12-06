@@ -66,17 +66,14 @@ test("a party's holding is listed by gas, whatever the fill state", async () => 
 });
 
 test("a gas of which nothing is held is left out, and one below zero is not", async () => {
-  const { addParty, send, refillerReturn, asLines, holding, held } = await start();
-  const refiller = await addParty("refiller", "Zenith Gases");
-  await send(refiller.id);
-  await refillerReturn(refiller.id, {
-    lines: asLines([
-      { gas: "Medical oxygen", quantity: 5 },
-      { gas: "Argon", quantity: 3 },
-    ]),
+  const agency = await start();
+  const { customer, dispatch, receive, against, unmatchedRow, holding, held } = agency;
+  const sent = await dispatch(customer.id);
+  await receive(customer.id, [against(sent, "Medical oxygen", 5)], {
+    unmatched: [unmatchedRow("Argon", 3)],
   });
 
-  expect(await holding(refiller)).toMatchObject({ gases: [held("Argon", -3)], total: -3 });
+  expect(await holding(customer)).toMatchObject({ gases: [held("Argon", -3)], total: -3 });
 });
 
 test("a customer's holding is what is pending less what is unmatched", async () => {
@@ -146,17 +143,6 @@ test("what is written off is neither sent nor returned", async () => {
     total: 3,
     thisMonth: { sent: 5, returned: 0, netOut: 5 },
   });
-});
-
-test("a refiller is sent what is sent to it, and returns what comes back from it", async () => {
-  const { addParty, send, refillerReturn, asLines, holding } = await start();
-  const refiller = await addParty("refiller", "Zenith Gases");
-  await send(refiller.id);
-  await refillerReturn(refiller.id, {
-    lines: asLines([{ gas: "Medical oxygen", quantity: 7 }]),
-  });
-
-  expect((await holding(refiller)).thisMonth).toMatchObject({ sent: 5, returned: 7, netOut: -2 });
 });
 
 test("the month is the one it is in India", async () => {
@@ -297,18 +283,6 @@ test("a long daily summary comes a page at a time", async () => {
   expect([first.total, second.total]).toEqual([51, 51]);
 });
 
-test("a refiller's daily summary has what was sent to it and returned by it", async () => {
-  const { addParty, send, refillerReturn, dailySummary } = await start();
-  const refiller = await addParty("refiller", "Zenith Gases");
-  await send(refiller.id, { date: "2026-11-12" });
-  await refillerReturn(refiller.id, { date: "2026-11-20" });
-
-  expect((await dailySummary(refiller)).days).toMatchObject([
-    { date: "2026-11-20", sent: 0, returned: 5, netOut: -5 },
-    { date: "2026-11-12", sent: 5, returned: 0, netOut: 5 },
-  ]);
-});
-
 test.each([
   ["from=yesterday", "Choose a date."],
   ["to=2026-13-01", "Choose a date."],
@@ -352,15 +326,6 @@ test("a party's bills are those that name it, active, cancelled or all", async (
   expect(await billsOf(customer, "from=2026-11-12&to=2026-11-20")).toEqual([returned.id, sent.id]);
   // Together with a name, a bill has to meet both.
   expect(await billsOf(customer, "party=annexe")).toEqual([]);
-});
-
-test("the bills of a refiller are those that name it", async () => {
-  const { addParty, send, billsOf, dispatch, customer } = await start();
-  const party = await addParty("refiller", "Zenith Gases");
-  await dispatch(customer.id);
-  const bill = await send(party.id);
-
-  expect(await billsOf(party)).toEqual([bill.id]);
 });
 
 test("a bill list asked for something that is no party is refused", async () => {

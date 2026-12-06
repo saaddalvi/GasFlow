@@ -188,11 +188,8 @@ test("a row shows only the quantity still pending, and goes once nothing is", as
 });
 
 test("only cylinders that customers hold are pending returns", async () => {
-  const { shop, addParty, enter, send, pendingReturns } = await start();
-  const refiller = await addParty("refiller", "Deccan Gases");
+  const { shop, enter, pendingReturns } = await start();
   await enter(shop.id, [{ gas: "Argon", quantity: 3 }]);
-  await enter(refiller.id, [{ gas: "Argon", quantity: 2 }]);
-  await send(refiller.id);
 
   expect(await pendingReturns()).toEqual({ rows: [], total: 0, page: 1, pageSize: 50 });
 });

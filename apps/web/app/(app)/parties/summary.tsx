@@ -2,7 +2,7 @@ import { PARTY_TYPES, type PartySummary } from "@gasflow/shared";
 
 /** The figures for every party, whatever the list below is narrowed to. */
 export function Summary({
-  summary: { active, withCustomers, atRefillers, belowZero },
+  summary: { active, withCustomers, belowZero },
 }: {
   summary: PartySummary;
 }) {
@@ -12,14 +12,13 @@ export function Summary({
   }).join(" · ");
 
   return (
-    <dl className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+    <dl className="grid grid-cols-2 gap-4 lg:grid-cols-3">
       <Figure
         label="Active parties"
         count={PARTY_TYPES.reduce((sum, type) => sum + active[type], 0)}
         note={breakdown}
       />
       <Figure label="With customers" count={withCustomers} note={cylinders(withCustomers)} />
-      <Figure label="At refillers" count={atRefillers} note={cylinders(atRefillers)} />
       <Figure
         label="Below zero"
         count={belowZero}

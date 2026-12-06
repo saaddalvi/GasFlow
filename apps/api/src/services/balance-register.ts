@@ -21,7 +21,7 @@ const SHOWN: Record<BalanceRegisterQuery["show"], (party: RegisterParty) => bool
 };
 
 /**
- * What each customer and refiller held at the end of a day, worked out from the
+ * What each customer held at the end of a day, worked out from the
  * posted bills. No count is stored anywhere.
  */
 export async function reportBalanceRegister(
@@ -51,7 +51,7 @@ export async function reportBalanceRegister(
 }
 
 /**
- * Every customer and refiller of the type and name asked for, by name, with what
+ * Every customer of the name asked for, by name, with what
  * it held. All of them are read, because the header adds up every page.
  */
 async function findRegisterParties(

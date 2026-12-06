@@ -59,40 +59,14 @@ test("a customer holding cylinders cannot be deactivated", async () => {
   );
 });
 
-test("a refiller holding cylinders cannot be deactivated", async () => {
-  const { addParty, send, expectRefused } = await start();
-  const refiller = await addParty("refiller", "Zenith Gases");
-  await send(refiller.id);
-
-  await expectRefused(refiller, "Zenith Gases cannot be deactivated. It holds 5 Medical oxygen.");
-});
-
-test("a party holding fewer than none of a gas cannot be deactivated", async () => {
-  const { addParty, refillerReturn, expectRefused, asLines } = await start();
-  const refiller = await addParty("refiller", "Zenith Gases");
-  await refillerReturn(refiller.id, {
-    lines: asLines([
-      { gas: "Medical oxygen", quantity: 3 },
-      { gas: "Nitrogen", quantity: 1 },
-      { gas: "Argon", quantity: 2 },
-    ]),
-  });
-
-  await expectRefused(
-    refiller,
-    "Zenith Gases cannot be deactivated. It holds -3 Medical oxygen, -1 Nitrogen and -2 Argon.",
-  );
-});
-
 test("gases that cancel each other out in the total still keep a party active", async () => {
-  const { addParty, send, refillerReturn, expectRefused, asLines } = await start();
-  const refiller = await addParty("refiller", "Zenith Gases");
-  await send(refiller.id);
-  await refillerReturn(refiller.id, { lines: asLines([{ gas: "Argon", quantity: 5 }]) });
+  const { customer, dispatch, receive, unmatchedRow, expectRefused } = await start();
+  await dispatch(customer.id);
+  await receive(customer.id, [], { unmatched: [unmatchedRow("Argon", 5)] });
 
   await expectRefused(
-    refiller,
-    "Zenith Gases cannot be deactivated. It holds 5 Medical oxygen and -5 Argon.",
+    customer,
+    "City Hospital cannot be deactivated. It holds 5 Medical oxygen and -5 Argon. It has 5 Argon unmatched.",
   );
 });
 

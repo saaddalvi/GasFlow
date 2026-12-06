@@ -62,10 +62,6 @@ export async function reportDashboard(db: Database, clock: Clock): Promise<Dashb
     received,
     netOut: dispatched.quantity - received.quantity,
     billsEntered,
-    refillerMovements: {
-      sent: sum(moved("send_to_refiller", date)),
-      received: sum(moved("return_from_refiller", date)),
-    },
     cylinders: totalCylinders(stock.rows, outside),
     pendingReturns,
     belowZero: {
@@ -78,15 +74,10 @@ export async function reportDashboard(db: Database, clock: Clock): Promise<Dashb
 
 /**
  * The types of bill whose cylinders count as today's activity: those sent to
- * customers and refillers, and those that come back from them. Opening stock is
- * where the counts start rather than activity.
+ * customers, and those that come back from them. Opening stock is where the
+ * counts start rather than activity.
  */
-const ACTIVITY_TYPES = [
-  "dispatch",
-  "return_from_customer",
-  "send_to_refiller",
-  "return_from_refiller",
-] as const satisfies BillType[];
+const ACTIVITY_TYPES = ["dispatch", "return_from_customer"] as const satisfies BillType[];
 
 type ActivityType = (typeof ACTIVITY_TYPES)[number];
 
@@ -138,8 +129,7 @@ function totalCylinders(
   return {
     total: add((row) => row.total),
     shop: { filled, empty, defective, total: countAtShop({ filled, empty, defective }) },
-    customers: { held: add((row) => row.customers), ...outside.customer },
-    refillers: { held: add((row) => row.refillers), ...outside.refiller },
+    customers: { held: add((row) => row.customers), ...outside },
     gases: rows,
   };
 }

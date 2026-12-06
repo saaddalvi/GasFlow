@@ -24,9 +24,9 @@ export function isBelowZero({ gases }: { gases: GasHeld[] }): boolean {
 
 /** What went out to a party and what came back, of every gas together. */
 const movementSchema = z.object({
-  /** By dispatch to a customer, or send to a refiller. */
+  /** By dispatch to a customer. */
   sent: z.int().nonnegative(),
-  /** By return from a customer, matched or not, or from a refiller. */
+  /** By return from a customer, matched or not. */
   returned: z.int().nonnegative(),
   /** What was sent less what was returned, so below zero when more came back. */
   netOut: z.int(),
@@ -91,13 +91,10 @@ export const partySummarySchema = z.object({
   /** How many parties of each type are active. */
   active: z.object({
     customer: z.int().nonnegative(),
-    refiller: z.int().nonnegative(),
   }),
   /** Cylinders held by all customers together, of every gas. */
   withCustomers: z.int(),
-  /** Cylinders held by all refillers together, of every gas. */
-  atRefillers: z.int(),
-  /** How many customers and refillers hold fewer than none of some gas. */
+  /** How many customers hold fewer than none of some gas. */
   belowZero: z.int().nonnegative(),
 });
 

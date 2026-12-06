@@ -23,7 +23,7 @@ export function correctBillPath(billId: string): string {
   return `${billPath(billId)}/correct`;
 }
 
-/** Customers and refillers. */
+/** Customers. */
 export const PARTIES_PATH = "/parties";
 
 /** The page of one party. */
@@ -49,10 +49,10 @@ export const STOCK_REPORT_PATH = "/reports/stock";
 /** What came into the shop and went out of it on a day. */
 export const DAY_LEDGER_PATH = "/reports/ledger";
 
-/** What every customer and refiller held on a day. */
+/** What every customer held on a day. */
 export const BALANCE_REGISTER_PATH = "/reports/party-balance";
 
-/** A statement of one customer's or refiller's cylinders over a range of dates. */
+/** A statement of one customer's cylinders over a range of dates. */
 export const STOCK_CARD_PATH = "/reports/holdings";
 
 /** Where the offline backup is downloaded from. It gives a file, not a page. */

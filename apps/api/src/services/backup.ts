@@ -25,7 +25,7 @@ export interface Backup {
   generatedAt: Date;
   /** A row for each gas in use, and for each retired one the shop has any of. */
   stock: StockReportRow[];
-  /** Every customer and refiller, inactive ones too, by name. */
+  /** Every customer, inactive ones too, by name. */
   parties: BackupParty[];
   /** The earliest date a bill in the file may have. */
   billsFrom: string;
@@ -33,7 +33,7 @@ export interface Backup {
   bills: BackupBill[];
 }
 
-/** A customer or refiller, with what it holds. */
+/** A customer, with what it holds. */
 export type BackupParty = RegisterParty & { notes: string | null };
 
 /** A bill as the file shows it. */

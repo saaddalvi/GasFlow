@@ -13,7 +13,7 @@ const inter = Inter({
 
 export const metadata: Metadata = {
   title: "GasFlow",
-  description: "Where every cylinder is: at the shop, with a customer, or at a refiller.",
+  description: "Where every cylinder is: at the shop or with a customer.",
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

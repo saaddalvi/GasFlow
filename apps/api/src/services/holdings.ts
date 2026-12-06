@@ -5,7 +5,6 @@ import {
   type DailySummaryQuery,
   type PartyHolding,
   type PartySummary,
-  type RegisterParty,
 } from "@gasflow/shared";
 import { today, type Clock } from "../clock";
 import type { Database, Transaction } from "../database";
@@ -42,7 +41,7 @@ export interface Holding {
 }
 
 /**
- * What each of these customers and refillers holds of each gas it has any of, in
+ * What each of these customers holds of each gas it has any of, in
  * the order of the gases, counting every posted bill dated no later than the date,
  * or whatever its date if none is given. Fill state counts only for the shop, so it
  * is added across. Anyone else holds nothing here.
@@ -56,7 +55,7 @@ export function findHoldings(
     SELECT m.party_id AS "partyId", g.id AS "gasId", g.name::text AS "gasName",
            SUM(m.quantity)::int AS quantity
       FROM (${MOVEMENTS}) m
-      JOIN parties p ON p.id = m.party_id AND p.type IN ('customer', 'refiller')
+      JOIN parties p ON p.id = m.party_id AND p.type = 'customer'
       JOIN gases g ON g.id = m.gas_id
      WHERE m.party_id = ANY(${partyIds}::uuid[])
        AND m.date <= COALESCE(${date ?? null}::date, m.date)
@@ -67,7 +66,7 @@ export function findHoldings(
 }
 
 /**
- * These customers and refillers, each with what it held, gas by gas and all
+ * These customers, each with what it held, gas by gas and all
  * together, as findHoldings counts it.
  */
 export async function withHoldings<Party extends { id: string }>(
@@ -88,38 +87,27 @@ export async function withHoldings<Party extends { id: string }>(
 }
 
 /**
- * How many customers, and how many refillers, held some of any gas, or fewer than
- * none, at the end of the day, and how many counts of theirs, one for each party
- * and gas, were below zero.
+ * How many customers held some of any gas, or fewer than none, at the end of the
+ * day, and how many counts of theirs, one for each party and gas, were below zero.
  */
 export async function countOutsideShop(
   db: Database,
   date: string,
-): Promise<Record<RegisterParty["type"], { parties: number }> & { belowZero: number }> {
-  const rows = await db.$queryRaw<
-    { type: RegisterParty["type"]; parties: number; belowZero: number }[]
-  >`
+): Promise<{ parties: number; belowZero: number }> {
+  const [counts] = await db.$queryRaw<[{ parties: number; belowZero: number }]>`
     WITH held AS (
-      SELECT p.id AS party_id, p.type, SUM(m.quantity) AS quantity
+      SELECT p.id AS party_id, SUM(m.quantity) AS quantity
         FROM (${MOVEMENTS}) m
-        JOIN parties p ON p.id = m.party_id AND p.type IN ('customer', 'refiller')
+        JOIN parties p ON p.id = m.party_id AND p.type = 'customer'
        WHERE m.date <= ${date}::date
        GROUP BY p.id, m.gas_id
       HAVING SUM(m.quantity) <> 0
     )
-    SELECT type::text AS type, COUNT(DISTINCT party_id)::int AS parties,
+    SELECT COUNT(DISTINCT party_id)::int AS parties,
            COUNT(*) FILTER (WHERE quantity < 0)::int AS "belowZero"
       FROM held
-     GROUP BY type
   `;
-  const of = (type: RegisterParty["type"]) => ({
-    parties: rows.find((row) => row.type === type)?.parties ?? 0,
-  });
-  return {
-    customer: of("customer"),
-    refiller: of("refiller"),
-    belowZero: rows.reduce((total, row) => total + row.belowZero, 0),
-  };
+  return counts;
 }
 
 /** What the party holds now, and what has been sent to it and returned this month. */
@@ -153,8 +141,8 @@ function monthOf(date: string): { from: string; to: string } {
 }
 
 // The types of bill that send cylinders to a party, and that bring them back.
-const SENDS = Prisma.sql`('dispatch', 'send_to_refiller')`;
-const RETURNS = Prisma.sql`('return_from_customer', 'return_from_refiller')`;
+const SENDS = Prisma.sql`('dispatch')`;
+const RETURNS = Prisma.sql`('return_from_customer')`;
 
 /**
  * Each line of a posted bill that sends cylinders to a party or brings them back
@@ -238,21 +226,18 @@ interface DayOfGas {
   returned: number;
 }
 
-/** The cylinders held by customers and by refillers, and how many of them are below zero. */
+/** The cylinders held by customers, and how many of them are below zero. */
 export async function sumHoldings(
   db: Database,
-): Promise<Pick<PartySummary, "withCustomers" | "atRefillers" | "belowZero">> {
-  const [sums] = await db.$queryRaw<
-    [Pick<PartySummary, "withCustomers" | "atRefillers" | "belowZero">]
-  >`
+): Promise<Pick<PartySummary, "withCustomers" | "belowZero">> {
+  const [sums] = await db.$queryRaw<[Pick<PartySummary, "withCustomers" | "belowZero">]>`
     WITH held AS (
-      SELECT p.id AS party_id, p.type, SUM(m.quantity) AS quantity
+      SELECT p.id AS party_id, SUM(m.quantity) AS quantity
         FROM (${MOVEMENTS}) m
-        JOIN parties p ON p.id = m.party_id AND p.type IN ('customer', 'refiller')
+        JOIN parties p ON p.id = m.party_id AND p.type = 'customer'
        GROUP BY p.id, m.gas_id
     )
-    SELECT COALESCE(SUM(quantity) FILTER (WHERE type = 'customer'), 0)::int AS "withCustomers",
-           COALESCE(SUM(quantity) FILTER (WHERE type = 'refiller'), 0)::int AS "atRefillers",
+    SELECT COALESCE(SUM(quantity), 0)::int AS "withCustomers",
            COUNT(DISTINCT party_id) FILTER (WHERE quantity < 0)::int AS "belowZero"
       FROM held
   `;

@@ -9,7 +9,6 @@ import {
   type BillListQuery,
   type BillNumberUseQuery,
   type OpeningStockListQuery,
-  type RefillerSlipNumberUseQuery,
 } from "@gasflow/shared";
 import { containing, type Database, type Transaction } from "../database";
 import { fromDatabaseDate, toDatabaseDate } from "../database-date";
@@ -179,17 +178,9 @@ export function enteredDuring(date: string): Prisma.DateTimeFilter<"Bill"> {
   return { gte: indianDayStart(date), lt: indianDayStart(addDays(date, 1)) };
 }
 
-/** The posted dispatch or send to refiller that has this challan number, if there is one. */
+/** The posted dispatch that has this challan number, if there is one. */
 export function findNumberUse(db: Database, { number }: BillNumberUseQuery) {
   return findUse(db, { type: { in: [...CHALLAN_TYPES] }, number });
-}
-
-/** The posted return from this refiller that has this number of theirs, if there is one. */
-export function findRefillerSlipNumberUse(
-  db: Database,
-  { refillerId, number }: RefillerSlipNumberUseQuery,
-) {
-  return findUse(db, { type: "return_from_refiller", fromPartyId: refillerId, number });
 }
 
 /** The posted bill that matches, as the form is told of one that has a number. */
@@ -237,7 +228,7 @@ export async function listOpeningStock(db: Database, { page }: OpeningStockListQ
 
 /**
  * The parties whose opening stock can still be entered: the shop first, then the
- * active customers and refillers by name.
+ * active customers by name.
  */
 export async function listOpeningStockParties(db: Database) {
   const parties = await db.party.findMany({

@@ -1,17 +1,10 @@
 "use client";
 
-import {
-  checkInput,
-  newPartySchema,
-  PARTY_TYPES,
-  partyChangesSchema,
-  PARTY_TYPE_NAMES,
-  type Party,
-} from "@gasflow/shared";
+import { checkInput, newPartySchema, partyChangesSchema, type Party } from "@gasflow/shared";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ActionForm } from "@/components/action-form";
-import { CheckboxField, Field, SelectField, TextAreaField } from "@/components/fields";
+import { CheckboxField, Field, TextAreaField } from "@/components/fields";
 import type { Outcome } from "@/lib/api";
 import { changedOnly } from "@/lib/changed-only";
 import { addParty, saveParty } from "./actions";
@@ -37,7 +30,7 @@ export function PartyForm({ party }: { party?: Party }) {
       const { data, problem } = checkInput(partyChangesSchema, typed);
       return data ? saveParty(opened.id, changedOnly(data, opened)) : { error: problem };
     }
-    const { data, problem } = checkInput(newPartySchema, { ...typed, type: form.get("type") });
+    const { data, problem } = checkInput(newPartySchema, typed);
     return data ? addParty(data) : { error: problem };
   }
 
@@ -49,27 +42,6 @@ export function PartyForm({ party }: { party?: Party }) {
         onCancel={() => router.push(opened ? partyPath(opened.id) : PARTIES_PATH)}
       >
         <div className="grid gap-4 sm:grid-cols-2">
-          {/* A party keeps its type, so only a new one chooses. */}
-          {!opened && (
-            <div className="sm:col-span-2">
-              <SelectField
-                label="Type"
-                name="type"
-                required
-                defaultValue=""
-                hint="It cannot be changed later."
-              >
-                <option value="" disabled>
-                  Choose a type
-                </option>
-                {PARTY_TYPES.map((type) => (
-                  <option key={type} value={type}>
-                    {PARTY_TYPE_NAMES[type]}
-                  </option>
-                ))}
-              </SelectField>
-            </div>
-          )}
           <Field label="Name" name="name" required defaultValue={opened?.name} autoComplete="off" />
           <Field
             label="Abbreviation"

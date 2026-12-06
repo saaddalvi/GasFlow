@@ -62,5 +62,5 @@ async function countActive(db: Database): Promise<PartySummary["active"]> {
     _count: true,
   });
   const of = (type: PartyType) => counts.find((count) => count.type === type)?._count ?? 0;
-  return { customer: of("customer"), refiller: of("refiller") };
+  return { customer: of("customer") };
 }

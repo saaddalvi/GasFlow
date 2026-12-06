@@ -126,18 +126,16 @@ test("a retired gas is listed only while the shop has cylinders of it", async ()
   expect(rowsOf(file, "customers")).toEqual([["City Hospital", "Air 1", "1"]]);
 });
 
-test("the file lists every customer and refiller with what each holds now", async () => {
+test("the file lists every customer with what each holds now", async () => {
   const agency = await start();
-  const { addParty, enter, dispatch, send, receive, against, asLines, backup } = agency;
+  const { addParty, enter, dispatch, receive, against, asLines, backup } = agency;
   const hospital = await addParty("customer", "City Hospital");
   const works = await addParty("customer", "Apex Works");
   await addParty("customer", "Zenith Clinic");
-  const refiller = await addParty("refiller", "Bharat Gases");
   await enter(hospital.id, [{ gas: "Argon", quantity: 4 }]);
   const sent = await dispatch(hospital.id, { date: "2026-11-05" });
   await receive(hospital.id, [against(sent, "Medical oxygen", 2)]);
   await dispatch(works.id, { lines: asLines([{ gas: "Nitrogen", quantity: 1 }]) });
-  await send(refiller.id);
 
   const file = await backup();
 
@@ -147,7 +145,6 @@ test("the file lists every customer and refiller with what each holds now", asyn
     ["City Hospital", "Medical oxygen 3 Argon 4", "7"],
     ["Zenith Clinic", "Nothing", "0"],
   ]);
-  expect(rowsOf(file, "refillers")).toEqual([["Bharat Gases", "Medical oxygen 5", "5"]]);
 });
 
 test("holdings and shop stock count every posted bill, even one dated after today", async () => {
@@ -186,7 +183,6 @@ test("a section with no parties says so", async () => {
   const file = await backup();
 
   expect(textOf(partOf(file, "customers"))).toContain("There are no customers.");
-  expect(textOf(partOf(file, "refillers"))).toContain("There are no refillers.");
 });
 
 test("the file shows each bill with its parties, lines and notes", async () => {
@@ -323,7 +319,7 @@ test("the file needs nothing but itself, and carries its own styles", async () =
   expect(file).not.toMatch(/@import|url\(|https?:|\/\//i);
   // Every link goes to a part of the file itself.
   const links = [...file.matchAll(/href="([^"]*)"/g)].map(([, to]) => to!);
-  expect(links).toEqual(["#shop", "#customers", "#refillers", "#bills"]);
+  expect(links).toEqual(["#shop", "#customers", "#bills"]);
   for (const link of links) expect(file).toContain(`id="${link.slice(1)}"`);
   // A browser that opens it is told to fetch and run nothing.
   expect(file).toMatch(
@@ -347,7 +343,6 @@ test("nothing typed into the records is read as markup", async () => {
     return response.json<{ id: string }>();
   };
   const customer = await addParty("customer", hostile("name"), hostile("note"));
-  const refiller = await addParty("refiller", `"><img src=x onerror=alert(1)>`, "-->");
   const renamed = await app.inject({
     method: "PATCH",
     url: `/api/gases/${agency.gas("Argon").id}`,
@@ -364,17 +359,15 @@ test("nothing typed into the records is read as markup", async () => {
     slipNumber: "<s>",
   });
   await cancel(returned, { reason: "other", notes: hostile("cancelled") });
-  await agency.send(refiller.id);
 
   const file = await backup();
 
   expect(file).not.toMatch(/<(script|img|b|u|s)[\s>]/i);
-  // Four parts, none ended early.
-  expect(file.match(/<\/section>/g)).toHaveLength(4);
+  // Three parts, none ended early.
+  expect(file.match(/<\/section>/g)).toHaveLength(3);
   // Each is shown as it was typed.
   const customers = rowsOf(file, "customers");
   expect(customers).toEqual([[`${hostile("name")} ${hostile("note")}`, "<b>Argon</b> 2", "2"]]);
-  expect(rowsOf(file, "refillers")[0]![0]).toBe(`"><img src=x onerror=alert(1)> -->`);
   expect(rowsOf(file, "shop").map(([name]) => name)).toContain("<b>Argon</b>");
   const bills = textOf(partOf(file, "bills"));
   for (const typedText of ["<u>1</u>", "Slip number: <s>", hostile("bill"), hostile("cancelled")]) {

@@ -25,18 +25,18 @@ function registerHref(type: RegisterParty["type"]): string {
 
 /** Where every cylinder is as of today. */
 export function Cylinders({ dashboard: { cylinders } }: { dashboard: Dashboard }) {
-  const { total, shop, customers, refillers, gases } = cylinders;
+  const { total, shop, customers, gases } = cylinders;
   /** One figure of the stock report's, gas by gas. */
   const byGas = (count: (row: StockReportRow) => number) =>
     gases.map((row) => ({ gas: row.gas, quantity: count(row) }));
 
   return (
     <Section label="Your cylinders">
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <LinkCard href={STOCK_REPORT_PATH}>
           <CardLabel>Total cylinders</CardLabel>
           <BigCount count={total} />
-          <span className="block text-sm text-slate-500">Shop, customers and refillers</span>
+          <span className="block text-sm text-slate-500">The shop and customers</span>
           <GasChips gases={byGas((row) => row.total)} />
         </LinkCard>
         <LinkCard href={STOCK_REPORT_PATH}>
@@ -71,14 +71,6 @@ export function Cylinders({ dashboard: { cylinders } }: { dashboard: Dashboard }
             {counted(customers.parties, "customer")}
           </span>
           <GasChips gases={byGas((row) => row.customers)} />
-        </LinkCard>
-        <LinkCard href={registerHref("refiller")}>
-          <CardLabel>At refillers</CardLabel>
-          <BigCount count={refillers.held} />
-          <span className="block text-sm text-slate-500">
-            {counted(refillers.parties, "refiller")}
-          </span>
-          <GasChips gases={byGas((row) => row.refillers)} />
         </LinkCard>
       </div>
     </Section>

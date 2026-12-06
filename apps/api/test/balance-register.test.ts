@@ -20,11 +20,9 @@ async function start(options?: Parameters<typeof startAgency>[0]) {
   return { ...agency, register };
 }
 
-test("each customer and refiller is listed by name with type, gases held and total", async () => {
+test("each customer is listed by name with type, gases held and total", async () => {
   const { addParty, enter, register, held } = await start();
-  const refiller = await addParty("refiller", "Zenith Gases");
   const customer = await addParty("customer", "City Hospital");
-  await enter(refiller.id, [{ gas: "Nitrogen", fillState: "empty", quantity: 7 }]);
   await enter(customer.id, [
     { gas: "Argon", quantity: 2 },
     { gas: "Medical oxygen", fillState: "filled", quantity: 6 },
@@ -44,17 +42,9 @@ test("each customer and refiller is listed by name with type, gases held and tot
         gases: [held("Medical oxygen", 10), held("Argon", 2)],
         total: 12,
       },
-      {
-        id: refiller.id,
-        type: "refiller",
-        name: "Zenith Gases",
-        active: true,
-        gases: [held("Nitrogen", 7)],
-        total: 7,
-      },
     ],
-    summary: { held: 19, belowZero: 0 },
-    total: 2,
+    summary: { held: 12, belowZero: 0 },
+    total: 1,
     page: 1,
     pageSize: 50,
   });
@@ -96,51 +86,29 @@ test("the shop is not listed as a holder", async () => {
 
 test("the figures match the stock report for the same date", async () => {
   const agency = await start();
-  const { shop, addParty, enter, dispatch, send, refillerReturn, receive, against } = agency;
-  const { unmatchedRow, asLines, customerWriteOff, postBill, writeOffFor, admin } = agency;
+  const { shop, addParty, enter, dispatch, receive, against } = agency;
+  const { unmatchedRow, customerWriteOff } = agency;
   const { register, report } = agency;
   await enter(shop.id, [{ gas: "Argon", quantity: 50 }]);
   const hospital = await addParty("customer", "City Hospital");
   const clinic = await addParty("customer", "Lotus Clinic");
-  const deccan = await addParty("refiller", "Deccan Gases");
   await enter(hospital.id, [{ gas: "Argon", quantity: 4 }]);
   const sent = await dispatch(hospital.id, { date: "2026-11-05" });
   await receive(hospital.id, [against(sent, "Medical oxygen", 2)], { date: "2026-11-08" });
   await customerWriteOff(hospital.id, sent, "Medical oxygen", 1, { date: "2026-11-09" });
   await receive(clinic.id, [], { date: "2026-11-10", unmatched: [unmatchedRow("Nitrogen", 3)] });
-  await send(deccan.id, { date: "2026-11-12" });
-  await refillerReturn(deccan.id, {
-    date: "2026-11-15",
-    lines: asLines([{ gas: "Medical oxygen", quantity: 2 }]),
-  });
-  const written = await postBill(
-    writeOffFor({
-      refillerId: deccan.id,
-      date: "2026-11-18",
-      lines: asLines([{ gas: "Medical oxygen", fillState: "defective", quantity: 1 }]),
-    }),
-    admin,
-  );
-  expect(written.statusCode).toBe(201);
 
   for (const date of ["2026-11-01", "2026-11-07", "2026-11-11", "2026-11-14", "2026-11-26"]) {
     const { rows } = await report(`date=${date}`);
     const { parties, summary } = await register(`date=${date}`);
-    for (const type of ["customer", "refiller"] as const) {
-      for (const { gas, customers, refillers } of rows) {
-        const registered = parties
-          .filter((party) => party.type === type)
-          .flatMap((party) => party.gases)
-          .filter((held) => held.gas.id === gas.id)
-          .reduce((sum, { quantity }) => sum + quantity, 0);
-        expect(registered, `${gas.name} with ${type}s on ${date}`).toBe(
-          type === "customer" ? customers : refillers,
-        );
-      }
+    for (const { gas, customers } of rows) {
+      const registered = parties
+        .flatMap((party) => party.gases)
+        .filter((held) => held.gas.id === gas.id)
+        .reduce((sum, { quantity }) => sum + quantity, 0);
+      expect(registered, `${gas.name} with customers on ${date}`).toBe(customers);
     }
-    expect(summary.held, `held on ${date}`).toBe(
-      rows.reduce((sum, row) => sum + row.customers + row.refillers, 0),
-    );
+    expect(summary.held, `held on ${date}`).toBe(rows.reduce((sum, row) => sum + row.customers, 0));
   }
 });
 
@@ -179,24 +147,19 @@ test.each(["", "date="])("asked for '%s', the register is of today in India", as
 /**
  * Parties that stand differently: City Hospital holds some, Lotus Clinic fewer
  * than none, Metro Care nothing after returning all, and New Ward has no bill.
- * Deccan Gases holds some of one gas and as many fewer than none of another.
  */
 async function startWithParties() {
   const agency = await start();
-  const { addParty, dispatch, receive, against, unmatchedRow, send, refillerReturn } = agency;
-  const { asLines } = agency;
+  const { addParty, dispatch, receive, against, unmatchedRow } = agency;
   const hospital = await addParty("customer", "City Hospital");
   const clinic = await addParty("customer", "Lotus Clinic");
   const metro = await addParty("customer", "Metro Care");
   const ward = await addParty("customer", "New Ward");
-  const deccan = await addParty("refiller", "Deccan Gases");
   await dispatch(hospital.id);
   await receive(clinic.id, [], { unmatched: [unmatchedRow("Argon", 2)] });
   const sent = await dispatch(metro.id);
   await receive(metro.id, [against(sent, "Medical oxygen", 5)]);
-  await send(deccan.id);
-  await refillerReturn(deccan.id, { lines: asLines([{ gas: "Argon", quantity: 5 }]) });
-  return { ...agency, hospital, clinic, metro, ward, deccan };
+  return { ...agency, hospital, clinic, metro, ward };
 }
 
 const names = ({ parties }: { parties: { name: string }[] }) => parties.map(({ name }) => name);
@@ -208,25 +171,18 @@ test.each(["", "show=", "show=non_zero"])(
 
     const listed = await register(query);
 
-    // Deccan Gases holds nothing all together, but not nothing of each gas.
-    expect(names(listed)).toEqual(["City Hospital", "Deccan Gases", "Lotus Clinic"]);
-    expect(listed.total).toBe(3);
+    expect(names(listed)).toEqual(["City Hospital", "Lotus Clinic"]);
+    expect(listed.total).toBe(2);
   },
 );
 
-test("asked for all, every customer and refiller is listed", async () => {
+test("asked for all, every customer is listed", async () => {
   const { register } = await startWithParties();
 
   const listed = await register("show=all");
 
-  expect(names(listed)).toEqual([
-    "City Hospital",
-    "Deccan Gases",
-    "Lotus Clinic",
-    "Metro Care",
-    "New Ward",
-  ]);
-  expect(listed.parties[3]).toMatchObject({ gases: [], total: 0 });
+  expect(names(listed)).toEqual(["City Hospital", "Lotus Clinic", "Metro Care", "New Ward"]);
+  expect(listed.parties[2]).toMatchObject({ gases: [], total: 0 });
 });
 
 test("asked for those below zero, only parties with a gas below zero are listed", async () => {
@@ -234,8 +190,8 @@ test("asked for those below zero, only parties with a gas below zero are listed"
 
   const listed = await register("show=below_zero");
 
-  expect(names(listed)).toEqual(["Deccan Gases", "Lotus Clinic"]);
-  expect(listed).toMatchObject({ summary: { held: -2, belowZero: 2 }, total: 2 });
+  expect(names(listed)).toEqual(["Lotus Clinic"]);
+  expect(listed).toMatchObject({ summary: { held: -2, belowZero: 1 }, total: 1 });
 });
 
 test("the header counts the parties listed, the cylinders they hold and who is below zero", async () => {
@@ -243,28 +199,26 @@ test("the header counts the parties listed, the cylinders they hold and who is b
 
   const listed = await register();
 
-  expect(listed).toMatchObject({ summary: { held: 3, belowZero: 2 }, total: 3 });
+  expect(listed).toMatchObject({ summary: { held: 3, belowZero: 1 }, total: 2 });
   expect(listed.parties).toMatchObject([
     { gases: [held("Medical oxygen", 5)], total: 5 },
-    { gases: [held("Medical oxygen", 5), held("Argon", -5)], total: 0 },
     { gases: [held("Argon", -2)], total: -2 },
   ]);
   expect(await register("show=all")).toMatchObject({
-    summary: { held: 3, belowZero: 2 },
-    total: 5,
+    summary: { held: 3, belowZero: 1 },
+    total: 4,
   });
 });
 
 test.each([
   ["type=customer", ["City Hospital", "Lotus Clinic"], { held: 3, belowZero: 1 }],
-  ["type=refiller", ["Deccan Gases"], { held: 0, belowZero: 1 }],
   ["search=cLiN", ["Lotus Clinic"], { held: -2, belowZero: 1 }],
   [
     "search=c&type=customer&show=all",
     ["City Hospital", "Lotus Clinic", "Metro Care"],
     { held: 3, belowZero: 1 },
   ],
-  ["type=&search=", ["City Hospital", "Deccan Gases", "Lotus Clinic"], { held: 3, belowZero: 2 }],
+  ["type=&search=", ["City Hospital", "Lotus Clinic"], { held: 3, belowZero: 1 }],
 ])(
   "narrowed by '%s', the list and its header are of those parties",
   async (query, listed, summary) => {
@@ -285,6 +239,7 @@ test("a search takes its characters as they are", async () => {
 
 test.each([
   "type=supplier",
+  "type=refiller",
   "type=shop",
   "show=some",
   "date=yesterday",

@@ -4,7 +4,7 @@ import { fetchParties } from "@/lib/api";
 import { answerLookup } from "@/lib/lookup-route";
 
 /**
- * The customers and refillers whose names match, inactive ones too, for the
+ * The customers whose names match, inactive ones too, for the
  * picker on the stock card.
  */
 export async function GET(request: Request) {

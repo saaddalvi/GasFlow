@@ -57,7 +57,6 @@ test("pending, the customer's holding and the total fall, and the shop is unchan
   expect(await figures("Medical oxygen")).toEqual({
     shop: { filled: 15, empty: 0, defective: 0 },
     customers: 3,
-    refillers: 0,
     total: 18,
   });
 });
@@ -182,19 +181,16 @@ test("a write-off is only against the customer's own bills, for gases on them", 
 });
 
 test("only a customer's cylinders are written off against a bill", async () => {
-  const { shop, sent, addParty, customerWriteOffFor, postCustomerWriteOff } = await start();
-  const refiller = await addParty("refiller", "Zenith Gases");
+  const { shop, sent, customerWriteOffFor, postCustomerWriteOff } = await start();
 
-  for (const party of [refiller, shop]) {
-    const response = await postCustomerWriteOff(
-      customerWriteOffFor(party.id, sent, "Medical oxygen", 1),
-    );
+  const response = await postCustomerWriteOff(
+    customerWriteOffFor(shop.id, sent, "Medical oxygen", 1),
+  );
 
-    expect(response.statusCode).toBe(409);
-    expect(response.json()).toMatchObject({
-      message: `${party.name} is not a customer. Only a customer's cylinders are written off against a bill.`,
-    });
-  }
+  expect(response.statusCode).toBe(409);
+  expect(response.json()).toMatchObject({
+    message: `${shop.name} is not a customer. Only a customer's cylinders are written off against a bill.`,
+  });
 });
 
 test("no customer write-off is dated before the start date", async () => {
@@ -315,7 +311,7 @@ test("a customer write-off cannot be corrected, even by an admin", async () => {
   const asStaff = await postCorrection(writtenOff, agency.correctionFor(writtenOff), agency.staff);
   expect(asStaff.statusCode).toBe(403);
   expect(asStaff.json()).toMatchObject({ message: "Only an admin can correct a write-off." });
-  // Nor can it be made some other type of bill, or one from a refiller.
+  // Nor can it be made some other type of bill.
   const response = await postCorrection(writtenOff, agency.addCylindersFor(), admin);
   expect(response.json()).toMatchObject({ message });
   expect(await viewBill(writtenOff.id)).toEqual(writtenOff);
@@ -332,10 +328,10 @@ test("a write-off from the shop cannot be corrected into one from a customer", a
     admin,
   );
 
-  expect(response.statusCode).toBe(409);
-  expect(response.json()).toMatchObject({
-    message: "City Hospital is not a refiller. A write-off is from the shop or a refiller.",
-  });
+  expect(response.statusCode).toBe(400);
+  expect(response.json<{ message: string }>().message).toContain(
+    "Cylinders are written off from the shop.",
+  );
 });
 
 test("cancelling a customer write-off restores what was pending", async () => {

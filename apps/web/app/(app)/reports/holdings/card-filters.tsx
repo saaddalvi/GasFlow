@@ -30,10 +30,10 @@ export function CardFilters({
     >
       <div className="grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_auto]">
         <SearchPicker
-          label="Customer or refiller"
+          label="Customer"
           noun="party"
           plural="parties"
-          noMatch="No customer or refiller matches."
+          noMatch="No customer matches."
           chosen={chosen}
           onChoose={(found: Party | null) => setChosen(found && { id: found.id, name: found.name })}
           address={(search) =>

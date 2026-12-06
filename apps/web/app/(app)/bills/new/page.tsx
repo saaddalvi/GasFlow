@@ -36,7 +36,7 @@ export default async function NewBillPage() {
         subtitle={
           me?.isAdmin
             ? "Cylinders moving to or from the shop, or joining or leaving the business."
-            : "Cylinders going out from the shop or coming back from a refiller, copied from the paper."
+            : "Cylinders going out from the shop or copied from the paper."
         }
       />
       {setup && !setup.startDate ? (

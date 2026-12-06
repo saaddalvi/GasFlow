@@ -146,67 +146,43 @@ test("received from customers counts today's returns, matched or not, and net ou
   expect(netOut).toBe(-1);
 });
 
-test("what went to refillers today and what came back are counted apart", async () => {
-  const { addParty, send, refillerReturn, dashboard } = await startDashboard();
-  const { id } = await addParty("refiller", "Zenith Gases");
-  await send(id);
-  await send(id);
-  await refillerReturn(id);
-  await send(id, { date: "2026-11-25" });
-  await refillerReturn(id, { date: "2026-11-25" });
-
-  const { refillerMovements, dispatched, received } = await dashboard();
-
-  expect(refillerMovements).toEqual({ sent: 10, received: 5 });
-  // A refiller is no customer, so nothing was dispatched or received from one.
-  expect(dispatched.quantity).toBe(0);
-  expect(received.quantity).toBe(0);
-});
-
 test("opening stock is never today's movement, even on the start date", async () => {
   const { shop, addParty, enter, dashboard } = await startDashboard({ startDate: TODAY });
   const customer = await addParty("customer", "City Hospital");
-  const refiller = await addParty("refiller", "Zenith Gases");
   await enter(shop.id, [{ gas: "Medical oxygen", quantity: 40 }]);
   await enter(customer.id, [{ gas: "Medical oxygen", quantity: 8 }]);
-  await enter(refiller.id, [{ gas: "Medical oxygen", quantity: 6 }]);
 
-  const { dispatched, received, netOut, refillerMovements } = await dashboard();
+  const { dispatched, received, netOut } = await dashboard();
 
   expect(dispatched).toMatchObject({ quantity: 0, customers: 0, gases: [] });
   expect(dispatched.days.map((day) => day.quantity)).toEqual([0, 0, 0, 0, 0, 0, 0]);
   expect(dispatched.thisMonth.quantity).toBe(0);
   expect(received).toEqual({ quantity: 0, gases: [] });
   expect(netOut).toBe(0);
-  expect(refillerMovements).toEqual({ sent: 0, received: 0 });
 });
 
 test("cancelled bills and other types of bill are left out of today's movement", async () => {
   const agency = await startDashboard();
-  const { addParty, dispatch, send, cancel, receive, against, dashboard } = agency;
+  const { addParty, dispatch, cancel, receive, against, dashboard } = agency;
   const customer = await addParty("customer", "City Hospital");
-  const refiller = await addParty("refiller", "Zenith Gases");
   const kept = await dispatch(customer.id, { date: "2026-11-20" });
   await cancel(await receive(customer.id, [against(kept, "Medical oxygen", 2)]));
   await cancel(await dispatch(customer.id));
-  await cancel(await send(refiller.id));
   await agency.customerWriteOff(customer.id, kept, "Medical oxygen", 1);
   const added = await agency.postBill(agency.addCylindersFor(), agency.admin);
   expect(added.statusCode).toBe(201);
 
-  const { dispatched, received, refillerMovements } = await dashboard();
+  const { dispatched, received } = await dashboard();
 
   expect(dispatched).toMatchObject({ quantity: 0, customers: 0, gases: [] });
   expect(dispatched.thisMonth.quantity).toBe(5);
   expect(received.quantity).toBe(0);
-  expect(refillerMovements).toEqual({ sent: 0, received: 0 });
 });
 
 test("bills entered counts what was entered today in India, with when the last one was", async () => {
-  const { clock, shop, addParty, enter, dispatch, send, cancel, bills, dashboard } =
-    await startDashboard();
+  const agency = await startDashboard();
+  const { clock, shop, addParty, enter, dispatch, cancel, bills, dashboard } = agency;
   const customer = await addParty("customer", "City Hospital");
-  const refiller = await addParty("refiller", "Zenith Gases");
   // The last moment of the 25th in India.
   clock.set("2026-11-25T18:29:59.999Z");
   await dispatch(customer.id);
@@ -216,7 +192,7 @@ test("bills entered counts what was entered today in India, with when the last o
   clock.set("2026-11-26T04:00:00.000Z");
   await enter(shop.id, [{ gas: "Medical oxygen", quantity: 40 }]);
   clock.set("2026-11-26T05:15:00.000Z");
-  await send(refiller.id);
+  await agency.postBill(agency.addCylindersFor(), agency.admin);
   // A bill cancelled counts for nothing, however lately it was entered.
   clock.set("2026-11-26T06:00:00.000Z");
   await cancel(await dispatch(customer.id));
@@ -234,12 +210,11 @@ test("before any bill is entered today there is no last entry time", async () =>
   expect((await dashboard()).billsEntered).toEqual({ count: 0, lastEnteredAt: null });
 });
 
-test("cylinders are counted at the shop by fill state, with customers and at refillers", async () => {
+test("cylinders are counted at the shop by fill state, and with customers", async () => {
   const agency = await startDashboard();
-  const { shop, addParty, asLines, enter, dispatch, send, report, dashboard } = agency;
+  const { shop, addParty, asLines, enter, dispatch, report, dashboard } = agency;
   const hospital = await addParty("customer", "City Hospital");
   const works = await addParty("customer", "Steel Works");
-  const refiller = await addParty("refiller", "Zenith Gases");
   // Holds nothing, so is not counted among those who hold cylinders.
   await addParty("customer", "Lake Clinic");
   await enter(shop.id, [
@@ -249,9 +224,6 @@ test("cylinders are counted at the shop by fill state, with customers and at ref
   ]);
   await enter(hospital.id, [{ gas: "Argon", quantity: 3 }]);
   await dispatch(works.id, { lines: asLines([{ gas: "Medical oxygen", quantity: 5 }]) });
-  await send(refiller.id, {
-    lines: asLines([{ gas: "Medical oxygen", fillState: "empty", quantity: 4 }]),
-  });
   // Not yet where it will be.
   await dispatch(works.id, { date: "2026-11-27" });
 
@@ -259,9 +231,8 @@ test("cylinders are counted at the shop by fill state, with customers and at ref
 
   expect(cylinders).toMatchObject({
     total: 55,
-    shop: { filled: 35, empty: 6, defective: 2, total: 43 },
+    shop: { filled: 35, empty: 10, defective: 2, total: 47 },
     customers: { held: 8, parties: 2 },
-    refillers: { held: 4, parties: 1 },
   });
   // Gas by gas, it is the stock report for today.
   expect(cylinders.gases).toEqual((await report()).rows);
@@ -277,7 +248,6 @@ test("until the start date is set there are no cylinders to count", async () => 
     total: 0,
     shop: { filled: 0, empty: 0, defective: 0, total: 0 },
     customers: { held: 0, parties: 0 },
-    refillers: { held: 0, parties: 0 },
     gases: [],
   });
 });
@@ -345,31 +315,14 @@ test("with nothing pending, the pending returns figures are all none", async () 
 
 test("counts below zero are counted at the shop and with parties", async () => {
   const agency = await startDashboard();
-  const {
-    addParty,
-    asLines,
-    dispatch,
-    send,
-    receive,
-    unmatchedRow,
-    refillerReturn,
-    dashboard,
-    get,
-  } = agency;
+  const { addParty, asLines, dispatch, receive, unmatchedRow, dashboard, get } = agency;
   const hospital = await addParty("customer", "City Hospital");
   const clinic = await addParty("customer", "Lake Clinic");
-  const refiller = await addParty("refiller", "Zenith Gases");
   // The shop has none to send, so its filled oxygen is below zero.
   await dispatch(clinic.id);
   // Two gases come back from a customer who had neither. The shop gains them.
   await receive(hospital.id, [], {
     unmatched: [unmatchedRow("Argon", 2), unmatchedRow("Nitrogen", 1)],
-  });
-  // Filled nitrogen comes from a refiller who was sent none.
-  await refillerReturn(refiller.id, { lines: asLines([{ gas: "Nitrogen", quantity: 3 }]) });
-  // A second fill state of a gas at the shop, below zero by itself.
-  await send(refiller.id, {
-    lines: asLines([{ gas: "Medical oxygen", fillState: "empty", quantity: 1 }]),
   });
   // A bill dated after today has taken nothing yet.
   await dispatch(clinic.id, {
@@ -379,13 +332,13 @@ test("counts below zero are counted at the shop and with parties", async () => {
 
   const { belowZero } = await dashboard();
 
-  // The hospital's argon and nitrogen, and the refiller's nitrogen.
-  expect(belowZero).toEqual({ shop: 2, parties: 3 });
+  // The hospital's argon and nitrogen.
+  expect(belowZero).toEqual({ shop: 1, parties: 2 });
   // The list it links to has those parties.
   const listed = balanceRegisterSchema.parse(
     (await get("/api/reports/party-balance?show=below_zero")).json(),
   );
-  expect(listed.parties.map((party) => party.name)).toEqual(["City Hospital", "Zenith Gases"]);
+  expect(listed.parties.map((party) => party.name)).toEqual(["City Hospital"]);
 });
 
 test("with no count below zero, there are none at the shop or with parties", async () => {

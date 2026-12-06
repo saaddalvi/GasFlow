@@ -113,7 +113,6 @@ test("the picker lists active customers with what each has pending", async () =>
   const { app, staff, shop, customer, addParty, enter, dispatch, receive, against } = agency;
   const clinic = await addParty("customer", "Apollo Clinic");
   const gone = await addParty("customer", "Zed Labs");
-  await addParty("refiller", "Zenith Gases");
   await app.inject({
     method: "PATCH",
     url: `/api/parties/${gone.id}`,
@@ -272,18 +271,11 @@ test("a customer's opening stock shows its returns like a dispatch bill", async 
 
 test("only bills that cylinders are pending on show returns", async () => {
   const agency = await start();
-  const { shop, customer, addParty, enter, send, refillerReturn, dispatch, receive } = agency;
-  const refiller = await addParty("refiller", "Zenith Gases");
+  const { shop, customer, enter, dispatch, receive } = agency;
   const oxygen = [{ gas: "Medical oxygen", quantity: 5 }];
   const sent = await dispatch(customer.id);
   const received = await receive(customer.id, [agency.against(sent, "Medical oxygen", 1)]);
-  const others = [
-    await enter(shop.id, oxygen),
-    await enter(refiller.id, oxygen),
-    await send(refiller.id),
-    await refillerReturn(refiller.id),
-    await agency.viewBill(received.id),
-  ];
+  const others = [await enter(shop.id, oxygen), await agency.viewBill(received.id)];
 
   expect(others.map((bill) => bill.returns)).toEqual(others.map(() => null));
 });

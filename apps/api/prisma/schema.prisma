@@ -11,7 +11,6 @@ datasource db {
 enum PartyType {
   shop
   customer
-  refiller
 
   @@map("party_type")
 }
@@ -86,8 +85,6 @@ model Staff {
 enum BillType {
   opening_stock
   dispatch
-  send_to_refiller
-  return_from_refiller
   return_from_customer
   add_cylinders
   write_off
@@ -172,12 +169,9 @@ model Bill {
 
   // A party has one opening stock. A cancelled one makes way for another.
   @@unique([toPartyId], map: "bills_one_opening_stock_per_party", where: raw("type = 'opening_stock' AND status = 'posted'"))
-  // No two bills of the agency's own paper, its challans, share a number, in any
-  // year. A cancelled one frees its number.
-  @@unique([number], map: "bills_one_challan_number", where: raw("type IN ('dispatch', 'send_to_refiller') AND status = 'posted'"))
-  // A return from a refiller is numbered by the refiller's slip, whose number no
-  // other posted return from that refiller may have.
-  @@unique([fromPartyId, number], map: "bills_one_slip_number_per_refiller", where: raw("type = 'return_from_refiller' AND status = 'posted'"))
+  // No two dispatch bills, the agency's own paper, its challans, share a number,
+  // in any year. A cancelled one frees its number.
+  @@unique([number], map: "bills_one_challan_number", where: raw("type = 'dispatch' AND status = 'posted'"))
   @@index([date, enteredAt])
   @@index([fromPartyId])
   @@index([toPartyId])

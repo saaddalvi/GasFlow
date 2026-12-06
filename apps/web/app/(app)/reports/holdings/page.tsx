@@ -95,7 +95,7 @@ export default async function StockCardPage({
         to={card?.to ?? query?.to}
       />
       {params.partyId === undefined ? (
-        <EmptyState>Choose a customer or refiller to see their stock card.</EmptyState>
+        <EmptyState>Choose a customer to see their stock card.</EmptyState>
       ) : asked.problem !== undefined ? (
         <EmptyState>{asked.problem}</EmptyState>
       ) : !answer ? (

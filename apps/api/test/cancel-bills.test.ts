@@ -229,24 +229,6 @@ test("a cancelled dispatch bill has nothing pending and takes no part in any fig
   expect(use.json()).toEqual({ usedBy: null });
 });
 
-test.each([
-  ["send to refiller", "send"],
-  ["return from refiller", "refillerReturn"],
-] as const)("a cancelled %s moves no cylinders", async (_name, kind) => {
-  const agency = await start();
-  const refiller = await agency.addParty("refiller", "Zenith Gases");
-  const bill = await agency[kind](refiller.id);
-
-  await agency.cancel(bill);
-
-  expect(await agency.figures("Medical oxygen")).toEqual({
-    shop: { filled: 0, empty: 0, defective: 0 },
-    customers: 0,
-    refillers: 0,
-    total: 0,
-  });
-});
-
 test("cancelled opening stock leaves the list and every figure, and can be entered again", async () => {
   const { shop, customer, enter, cancel, figures, get, admin, viewBill } = await start();
   for (const party of [shop, customer]) {
@@ -271,20 +253,14 @@ test("cancelled opening stock leaves the list and every figure, and can be enter
   }
 });
 
-test.each([
-  ["dispatch", "dispatch", "1234"],
-  ["send to refiller", "send", "1234"],
-  ["return from refiller", "refillerReturn", "ZG-551"],
-] as const)("a cancelled %s's number can be used again", async (_name, kind, number) => {
-  const agency = await start();
-  const party =
-    kind === "dispatch" ? agency.customer : await agency.addParty("refiller", "Zenith Gases");
-  const wrong = await agency[kind](party.id, { number });
-  await agency.cancel(wrong);
+test("a cancelled dispatch's number can be used again", async () => {
+  const { customer, dispatch, cancel } = await start();
+  const wrong = await dispatch(customer.id, { number: "1234" });
+  await cancel(wrong);
 
-  const again = await agency[kind](party.id, { number });
+  const again = await dispatch(customer.id, { number: "1234" });
 
-  expect(again).toMatchObject({ number, status: "posted" });
+  expect(again).toMatchObject({ number: "1234", status: "posted" });
 });
 
 test("the bill list can show only posted bills, or only cancelled ones", async () => {

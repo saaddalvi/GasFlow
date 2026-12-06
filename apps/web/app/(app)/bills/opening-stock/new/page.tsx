@@ -95,8 +95,8 @@ async function EntryForm() {
     <section className="rounded-xl border border-slate-200 bg-white p-5">
       <h2 className="font-semibold">Enter opening stock</h2>
       <p className="mb-4 mt-1 text-sm text-slate-500">
-        Do one for the shop, then one for each customer and refiller already holding cylinders. A
-        party has only one.
+        Do one for the shop, then one for each customer already holding cylinders. A party has only
+        one.
       </p>
       <OpeningStockForm parties={offered.parties} gases={gases.gases} />
     </section>

@@ -2,19 +2,21 @@ import { billSchema } from "@gasflow/shared";
 import { expect, test } from "vitest";
 import { startAgency } from "./support/agency";
 
-/** The agency, with cylinders at the shop and with a refiller. */
+const NO_REFILLER =
+  "Cylinders are written off from the shop. Write where they were lost in the notes.";
+
+/** The agency, with cylinders at the shop. */
 async function start() {
   const agency = await startAgency();
-  const { shop, asLines, enter, addParty } = agency;
+  const { shop, asLines, enter } = agency;
   await enter(shop.id, [
     { gas: "Medical oxygen", fillState: "filled", quantity: 10 },
+    { gas: "Medical oxygen", fillState: "empty", quantity: 6 },
     { gas: "Medical oxygen", fillState: "defective", quantity: 4 },
   ]);
-  const refiller = await addParty("refiller", "Zenith Gases");
-  await enter(refiller.id, [{ gas: "Medical oxygen", fillState: "empty", quantity: 6 }]);
   const oxygen = (quantity: number) =>
     asLines([{ gas: "Medical oxygen", fillState: "defective", quantity }]);
-  return { ...agency, refiller, oxygen };
+  return { ...agency, oxygen };
 }
 
 test("an admin writes off cylinders from the shop, and the totals fall", async () => {
@@ -42,32 +44,34 @@ test("an admin writes off cylinders from the shop, and the totals fall", async (
   });
   expect(await viewBill(writtenOff.id)).toEqual(writtenOff);
   expect(await figures("Medical oxygen")).toEqual({
-    shop: { filled: 10, empty: 0, defective: 1 },
+    shop: { filled: 10, empty: 6, defective: 1 },
     customers: 0,
-    refillers: 6,
     total: 17,
   });
 });
 
-test("an admin writes off cylinders lost by a refiller", async () => {
-  const { admin, refiller, oxygen, writeOffFor, postBill, figures } = await start();
+test("an admin writes off cylinders lost at the refiller as a write-off from the shop", async () => {
+  const { admin, shop, oxygen, writeOffFor, postBill, figures } = await start();
 
   const response = await postBill(
-    writeOffFor({ refillerId: refiller.id, writeOffReason: "lost", lines: oxygen(2) }),
+    writeOffFor({
+      writeOffReason: "lost",
+      notes: "Lost at the refiller.",
+      lines: oxygen(2),
+    }),
     admin,
   );
 
   expect(response.statusCode).toBe(201);
   expect(billSchema.parse(response.json())).toMatchObject({
-    from: { id: refiller.id, type: "refiller" },
+    from: { id: shop.id, type: "shop" },
     to: null,
     writeOffReason: "lost",
-    notes: null,
+    notes: "Lost at the refiller.",
   });
   expect(await figures("Medical oxygen")).toEqual({
-    shop: { filled: 10, empty: 0, defective: 4 },
+    shop: { filled: 10, empty: 6, defective: 2 },
     customers: 0,
-    refillers: 4,
     total: 18,
   });
 });
@@ -84,8 +88,8 @@ test("writing off more than is recorded leaves a count below zero", async () => 
 test.each([
   ["no reason", { writeOffReason: undefined }, "Choose scrapped or lost."],
   ["some other reason", { writeOffReason: "sold" }, "Choose scrapped or lost."],
-  // The shop is asked for outright, so that leaving the refiller out is no slip.
-  ["no word on where from", { refillerId: undefined }, "Choose a refiller."],
+  ["a refiller's id", { refillerId: "1b9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed" }, NO_REFILLER],
+  ["none, spelled out", { refillerId: null }, NO_REFILLER],
 ])("a write-off with %s is refused", async (_case, change, message) => {
   const { admin, writeOffFor, postBill, figures } = await start();
 
@@ -103,10 +107,8 @@ test("a write-off from a customer is not taken here", async () => {
 
   const response = await postBill(writeOffFor({ refillerId: party.id }), admin);
 
-  expect(response.statusCode).toBe(409);
-  expect(response.json()).toMatchObject({
-    message: "City Hospital is not a refiller. A write-off is from the shop or a refiller.",
-  });
+  expect(response.statusCode).toBe(400);
+  expect(response.json()).toMatchObject({ message: NO_REFILLER });
   expect(await figures("Medical oxygen")).toMatchObject({ total: 20 });
 });
 
@@ -162,19 +164,15 @@ test.each(["write_off", "add_cylinders"] as const)(
 
 test("an admin corrects a write-off, and the earlier version is kept", async () => {
   const agency = await start();
-  const { admin, shop, refiller, oxygen, writeOffFor, postBill, correct, figures } = agency;
+  const { admin, shop, oxygen, writeOffFor, postBill, correct, figures } = agency;
   const writtenOff = billSchema.parse((await postBill(writeOffFor(), admin)).json());
 
-  const atRefiller = await correct(writtenOff, {
-    refillerId: refiller.id,
-    writeOffReason: "lost",
-    lines: oxygen(5),
-  });
+  const corrected = await correct(writtenOff, { writeOffReason: "lost", lines: oxygen(5) });
 
-  expect(atRefiller).toMatchObject({
+  expect(corrected).toMatchObject({
     id: writtenOff.id,
     number: "WOF-20261126-001",
-    from: { id: refiller.id },
+    from: { id: shop.id },
     to: null,
     writeOffReason: "lost",
     lines: [{ quantity: 5 }],
@@ -184,17 +182,7 @@ test("an admin corrects a write-off, and the earlier version is kept", async () 
     ],
   });
   expect(await figures("Medical oxygen")).toMatchObject({
-    shop: { defective: 4 },
-    refillers: 1,
-    total: 15,
-  });
-
-  const atShop = await correct(atRefiller, { refillerId: null });
-
-  expect(atShop.from).toMatchObject({ id: shop.id });
-  expect(await figures("Medical oxygen")).toMatchObject({
     shop: { defective: -1 },
-    refillers: 6,
     total: 15,
   });
 });
@@ -224,7 +212,7 @@ test("a write-off cannot be corrected into another type of bill", async () => {
 
 test.each([
   ["write_off", "a write-off", { shop: { defective: 2 }, total: 18 }],
-  ["add_cylinders", "an add cylinders bill", { shop: { empty: 5 }, total: 25 }],
+  ["add_cylinders", "an add cylinders bill", { shop: { empty: 11 }, total: 25 }],
 ] as const)(
   "staff cannot correct or cancel a %s bill, even one they entered today",
   async (type, name, standing) => {
@@ -250,19 +238,17 @@ test.each([
 );
 
 test("an admin cancels a write-off, and the totals rise back", async () => {
-  const { admin, refiller, oxygen, writeOffFor, postBill, cancel, figures } = await start();
-  const payload = writeOffFor({ refillerId: refiller.id, lines: oxygen(6) });
+  const { admin, oxygen, writeOffFor, postBill, cancel, figures } = await start();
+  const payload = writeOffFor({ lines: oxygen(3) });
   const writtenOff = billSchema.parse((await postBill(payload, admin)).json());
 
   const cancelled = await cancel(writtenOff);
 
   expect(cancelled).toMatchObject({ status: "cancelled", writeOffReason: "scrapped" });
-  expect(await figures("Medical oxygen")).toMatchObject({ refillers: 6, total: 20 });
+  expect(await figures("Medical oxygen")).toMatchObject({ shop: { defective: 4 }, total: 20 });
 });
 
-// A shop write-off names nobody beside the shop, which a correction must not
-// mistake for the shop having been named already.
-test("correcting a shop write-off cannot name the shop as its refiller", async () => {
+test("a correction cannot name a refiller", async () => {
   const agency = await startAgency();
   const { admin, shop, writeOffFor, postBill, correctionFor } = agency;
   const saved = billSchema.parse((await postBill(writeOffFor(), admin)).json());
@@ -273,9 +259,7 @@ test("correcting a shop write-off cannot name the shop as its refiller", async (
     admin,
   );
 
-  expect(response.statusCode).toBe(409);
-  expect(response.json()).toMatchObject({
-    message: `${shop.name} is not a refiller. A write-off is from the shop or a refiller.`,
-  });
+  expect(response.statusCode).toBe(400);
+  expect(response.json()).toMatchObject({ message: NO_REFILLER });
   expect(await agency.viewBill(saved.id)).toEqual(saved);
 });
