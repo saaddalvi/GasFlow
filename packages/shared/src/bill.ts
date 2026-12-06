@@ -339,7 +339,7 @@ export const billListQuerySchema = z.object({
   /** Narrows the list to the returns whose paper slip number contains this. */
   slipNumber: querySearch,
   type: optionalChoice(billTypeSchema),
-  /** Narrows the list to the bills naming a customer, refiller or supplier like this. */
+  /** Narrows the list to the bills naming a customer or refiller like this. */
   party: querySearch,
   /** Narrows the list to the bills naming this one party. */
   partyId: optionalChoice(z.uuid("Choose a party.").toLowerCase()),
@@ -618,13 +618,15 @@ export const newReturnFromRefillerSchema = z.object({
 export type NewReturnFromRefiller = z.infer<typeof newReturnFromRefillerSchema>;
 
 /**
- * Cylinders joining the business at the shop, as they are entered. The app gives
- * the bill its number.
+ * Cylinders joining the business at the shop, as they are entered. They come from
+ * no party: the notes may say where. The app gives the bill its number.
  */
 export const newAddCylindersSchema = z.object({
   type: z.literal("add_cylinders", CHOOSE_TYPE),
-  /** Left out when the bill names no supplier. */
-  supplierId: z.uuid("Choose a supplier from the list.").toLowerCase().nullable().default(null),
+  // Suppliers are no longer parties, so a request naming one is refused.
+  supplierId: z
+    .never("Cylinders are added from no one. Write where they came from in the notes.")
+    .optional(),
   ...formFields,
 });
 

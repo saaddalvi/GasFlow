@@ -443,18 +443,6 @@ test("the closing holding matches the balance register for the last date", async
   }
 });
 
-test("a supplier, which holds no cylinders, has no card", async () => {
-  const { addParty, get } = await start();
-  const supplier = await addParty("supplier", "Sharp Cylinders");
-
-  const response = await get(`/api/reports/holdings?partyId=${supplier.id}`);
-
-  expect(response.statusCode).toBe(409);
-  expect(response.json()).toMatchObject({
-    message: "A supplier holds no cylinders, so it has no stock card.",
-  });
-});
-
 test("the shop has no card, and nor does a party there is none of", async () => {
   const { shop, get } = await start();
 
@@ -577,13 +565,10 @@ test("a CSV of a holding below zero keeps it a number", async () => {
 });
 
 test("the CSV is refused as the card is", async () => {
-  const { addParty, csv } = await start();
-  const supplier = await addParty("supplier", "Sharp Cylinders");
+  const { shop, csv } = await start();
 
-  const response = await csv(supplier);
+  const response = await csv(shop);
 
-  expect(response.statusCode).toBe(409);
-  expect(response.json()).toMatchObject({
-    message: "A supplier holds no cylinders, so it has no stock card.",
-  });
+  expect(response.statusCode).toBe(404);
+  expect(response.json()).toMatchObject({ message: "There is no such party." });
 });

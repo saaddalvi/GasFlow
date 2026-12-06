@@ -1,7 +1,6 @@
 import { auth } from "@clerk/nextjs/server";
 import {
   billListQuerySchema,
-  holdsCylinders,
   PARTY_TYPE_NAMES,
   type BillStatus,
   type Party,
@@ -59,10 +58,7 @@ export default async function PartyPage({
     return loaded.failure;
   }
   const { party } = loaded;
-  const asked = readPartyPageQuery(await searchParams);
-  // A supplier is sent nothing, so it holds nothing and has no days to sum up.
-  const holds = holdsCylinders(party.type);
-  const query: PartyPageQuery = holds ? asked : { ...asked, view: "bills" };
+  const query = readPartyPageQuery(await searchParams);
 
   return (
     <div className="space-y-8">
@@ -76,20 +72,18 @@ export default async function PartyPage({
         }
       >
         <div className="flex flex-wrap gap-2">
-          {holds && (
-            <Link href={stockCardPath(party.id)} className={buttonStyles.secondary}>
-              Stock card
-            </Link>
-          )}
+          <Link href={stockCardPath(party.id)} className={buttonStyles.secondary}>
+            Stock card
+          </Link>
           <Link href={`${partyPath(party.id)}/edit`} className={buttonStyles.secondary}>
             Edit
           </Link>
           <ActiveDialog party={party} />
         </div>
       </PageHeading>
-      {holds && <Holdings partyId={party.id} />}
+      <Holdings partyId={party.id} />
       {party.type === "customer" && <Returns customerId={party.id} query={query} />}
-      <History partyId={party.id} query={query} views={holds ? ["bills", "daily"] : ["bills"]} />
+      <History partyId={party.id} query={query} />
       <Details party={party} />
     </div>
   );
@@ -155,15 +149,7 @@ async function Returns({ customerId, query }: { customerId: string; query: Party
   );
 }
 
-async function History({
-  partyId,
-  query,
-  views,
-}: {
-  partyId: string;
-  query: PartyPageQuery;
-  views: PartyPageQuery["view"][];
-}) {
+async function History({ partyId, query }: { partyId: string; query: PartyPageQuery }) {
   const { view, bills, from, to, page } = query;
   const shown: Shown =
     view === "daily"
@@ -176,11 +162,11 @@ async function History({
           ),
         };
 
-  return <Activity partyId={partyId} query={query} shown={shown} views={views} />;
+  return <Activity partyId={partyId} query={query} shown={shown} />;
 }
 
 /** Deactivates the party, or makes it active again. */
-function ActiveDialog({ party: { id, name, type, active } }: { party: Party }) {
+function ActiveDialog({ party: { id, name, active } }: { party: Party }) {
   const kept = "Its details and bills are kept, and you can make it active again.";
   return (
     <ActionDialog
@@ -191,9 +177,7 @@ function ActiveDialog({ party: { id, name, type, active } }: { party: Party }) {
       description={
         !active
           ? "It will be offered on new entries again."
-          : !holdsCylinders(type)
-            ? `It will not be offered on anything new. ${kept}`
-            : `It will not be offered on anything new. ${kept} A party that holds cylinders or has unmatched returns cannot be deactivated.`
+          : `It will not be offered on anything new. ${kept} A party that holds cylinders or has unmatched returns cannot be deactivated.`
       }
       submitLabel={active ? "Deactivate" : "Make active"}
       danger={active}

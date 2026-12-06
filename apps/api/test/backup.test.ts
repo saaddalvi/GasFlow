@@ -133,7 +133,6 @@ test("the file lists every customer and refiller with what each holds now", asyn
   const works = await addParty("customer", "Apex Works");
   await addParty("customer", "Zenith Clinic");
   const refiller = await addParty("refiller", "Bharat Gases");
-  await addParty("supplier", "Cylinder Mart");
   await enter(hospital.id, [{ gas: "Argon", quantity: 4 }]);
   const sent = await dispatch(hospital.id, { date: "2026-11-05" });
   await receive(hospital.id, [against(sent, "Medical oxygen", 2)]);
@@ -149,8 +148,6 @@ test("the file lists every customer and refiller with what each holds now", asyn
     ["Zenith Clinic", "Nothing", "0"],
   ]);
   expect(rowsOf(file, "refillers")).toEqual([["Bharat Gases", "Medical oxygen 5", "5"]]);
-  // A supplier's cylinders are not counted.
-  expect(partOf(file, "customers") + partOf(file, "refillers")).not.toContain("Cylinder Mart");
 });
 
 test("holdings and shop stock count every posted bill, even one dated after today", async () => {

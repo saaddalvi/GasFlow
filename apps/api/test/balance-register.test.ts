@@ -81,11 +81,10 @@ test("each date counts the bills dated up to its end, and no cancelled bill", as
   });
 });
 
-test("the shop and suppliers are not listed as holders", async () => {
-  const { shop, addParty, enter, postBill, addCylindersFor, admin, register } = await start();
+test("the shop is not listed as a holder", async () => {
+  const { shop, enter, postBill, addCylindersFor, admin, register } = await start();
   await enter(shop.id, [{ gas: "Argon", quantity: 50 }]);
-  const supplier = await addParty("supplier", "Sharp Cylinders");
-  const added = await postBill(addCylindersFor({ supplierId: supplier.id }), admin);
+  const added = await postBill(addCylindersFor(), admin);
   expect(added.statusCode).toBe(201);
 
   expect(await register("show=all")).toMatchObject({

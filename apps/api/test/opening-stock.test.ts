@@ -181,20 +181,6 @@ test("of two opening stocks for a party saved at the same moment, one is kept", 
   expect(await enter(customer.id)).toMatchObject({ number: "OPN-20261101-002" });
 });
 
-test("a supplier cannot have opening stock", async () => {
-  const agency = await start();
-  const { addParty, asLines, postOpeningStock } = agency;
-  const supplier = await addParty("supplier", "Everest Cylinders");
-
-  const response = await postOpeningStock({ partyId: supplier.id, lines: asLines(SOME_STOCK) });
-
-  expect(response.statusCode).toBe(409);
-  expect(response.json()).toMatchObject({
-    message: "A supplier holds no cylinders, so it has no opening stock.",
-  });
-  await expectNothingEntered(agency);
-});
-
 test("an inactive party cannot be given opening stock", async () => {
   const agency = await start();
   const { app, staff, addParty, asLines, postOpeningStock } = agency;
@@ -377,7 +363,6 @@ test("the form offers the shop first, then customers and refillers by name", asy
   const { shop, addParty, offered } = await start();
   await addParty("refiller", "Zenith Gases");
   await addParty("customer", "apollo Clinic");
-  await addParty("supplier", "Everest Cylinders");
   await addParty("customer", "City Hospital");
 
   expect(await offered()).toEqual([shop.name, "apollo Clinic", "City Hospital", "Zenith Gases"]);

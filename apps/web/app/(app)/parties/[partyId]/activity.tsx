@@ -30,18 +30,17 @@ const VIEW_NAMES: Record<PartyPageQuery["view"], string> = {
   daily: "Daily summary",
 };
 
-/** The party's bills and, if cylinders are sent to it, what moved day by day. */
+const VIEWS = ["bills", "daily"] as const;
+
+/** The party's bills and what moved day by day. */
 export function Activity({
   partyId,
   query,
   shown,
-  views,
 }: {
   partyId: string;
   query: PartyPageQuery;
   shown: Shown;
-  /** Which of the two this party has. */
-  views: PartyPageQuery["view"][];
 }) {
   const at = (changes: Partial<PartyPageQuery>) =>
     partyPageHref(partyId, { ...query, page: 1, ...changes }, "activity");
@@ -49,30 +48,24 @@ export function Activity({
   return (
     <section id="activity" aria-labelledby="activity-heading" className="scroll-mt-20 space-y-3">
       <h2 id="activity-heading" className="sr-only">
-        {views.map((view) => VIEW_NAMES[view]).join(" and ")}
+        {VIEWS.map((view) => VIEW_NAMES[view]).join(" and ")}
       </h2>
-      {views.length > 1 ? (
-        <nav aria-label="History" className="flex gap-1 border-b border-slate-200">
-          {views.map((view) => (
-            <Link
-              key={view}
-              href={at({ view })}
-              aria-current={view === query.view ? "page" : undefined}
-              className={`-mb-px border-b-2 px-3 py-2 text-sm ${
-                view === query.view
-                  ? "border-brand-500 font-medium text-brand-700"
-                  : "border-transparent text-slate-600 hover:text-slate-900"
-              }`}
-            >
-              {VIEW_NAMES[view]}
-            </Link>
-          ))}
-        </nav>
-      ) : (
-        <p aria-hidden="true" className="text-lg font-semibold">
-          {VIEW_NAMES[query.view]}
-        </p>
-      )}
+      <nav aria-label="History" className="flex gap-1 border-b border-slate-200">
+        {VIEWS.map((view) => (
+          <Link
+            key={view}
+            href={at({ view })}
+            aria-current={view === query.view ? "page" : undefined}
+            className={`-mb-px border-b-2 px-3 py-2 text-sm ${
+              view === query.view
+                ? "border-brand-500 font-medium text-brand-700"
+                : "border-transparent text-slate-600 hover:text-slate-900"
+            }`}
+          >
+            {VIEW_NAMES[view]}
+          </Link>
+        ))}
+      </nav>
       {/* Starts afresh when the address changes, so that the boxes match it. */}
       <Filters
         key={at({})}

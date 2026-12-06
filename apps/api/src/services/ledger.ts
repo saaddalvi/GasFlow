@@ -56,9 +56,6 @@ export function enterOpeningStock(
       throw new Refusal(409, "Set the start date before entering opening stock.");
     }
     const party = await lockParty(tx, partyId);
-    if (party.type === "supplier") {
-      throw new Refusal(409, "A supplier holds no cylinders, so it has no opening stock.");
-    }
     if (!party.active) {
       throw inactiveRefusal(party.name);
     }
@@ -89,13 +86,15 @@ export function enterOpeningStock(
   });
 }
 
-/** Who is named on each type of bill that moves cylinders, beside the shop. */
+/**
+ * Who is named on each type of bill that moves cylinders, beside the shop. Added
+ * cylinders come from no one.
+ */
 const NAMED_PARTY = {
   dispatch: { type: "customer", rule: "A dispatch goes to a customer." },
   send_to_refiller: { type: "refiller", rule: "A send to refiller goes to a refiller." },
   return_from_refiller: { type: "refiller", rule: "A return from refiller comes from a refiller." },
   return_from_customer: { type: "customer", rule: "Empties are received from a customer." },
-  add_cylinders: { type: "supplier", rule: "Cylinders are added from a supplier." },
   write_off: { type: "refiller", rule: "A write-off is from the shop or a refiller." },
 } as const;
 
@@ -125,7 +124,7 @@ export async function enterBill(
   const { partyId, named, columns, numbering } = entryDetails(bill);
   const save = db.$transaction(async (tx) => {
     await refuseUnrecordedDate(tx, date);
-    if (partyId) {
+    if (partyId && named) {
       refuseUnusableParty(await lockParty(tx, partyId), named);
     }
     await refuseUnusableGases(tx, bill.lines);
@@ -204,7 +203,7 @@ export function correctBill(
     const parties = await lockParties(tx, [namedBefore, concerned]);
     if (entry) {
       await refuseUnrecordedDate(tx, entry.date);
-      if (entry.partyId && entry.partyId !== alreadyNamed) {
+      if (entry.partyId && entry.named && entry.partyId !== alreadyNamed) {
         refuseUnusableParty(parties.get(entry.partyId)!, entry.named);
       }
     }
@@ -516,13 +515,13 @@ type Numbering = { typed: string; taken: string } | { prefix: string };
  * columns are those that only some types fill.
  */
 function entryDetails(bill: NewBill) {
-  const named = NAMED_PARTY[bill.type];
   // What a bill has none of unless it is copied from paper, or writes cylinders off.
   const none = { writeOffReason: null };
   if (bill.type === "add_cylinders") {
     const numbering: Numbering = { prefix: "ADD" };
-    return { named, partyId: bill.supplierId, columns: none, numbering };
+    return { named: null, partyId: null, columns: none, numbering };
   }
+  const named = NAMED_PARTY[bill.type];
   if (bill.type === "write_off") {
     const numbering: Numbering = { prefix: "WOF" };
     const columns = { ...none, writeOffReason: bill.writeOffReason };
@@ -542,7 +541,7 @@ function entryDetails(bill: NewBill) {
 
 /**
  * Which of the shop and the other party the cylinders leave, and which receives
- * them. Nobody is on the side outside the business, unless a supplier is named.
+ * them. Nobody is on the side outside the business.
  */
 function sides(type: NewBill["type"], partyId: string | null, shopId: string) {
   // Written off from the party named, or from the shop when none is.

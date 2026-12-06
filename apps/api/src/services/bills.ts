@@ -3,7 +3,6 @@ import {
   addDays,
   indianDayStart,
   billContentSchema,
-  HOLDER_TYPES,
   PARTY_TYPES,
   type Bill,
   type BillContent,
@@ -243,7 +242,6 @@ export async function listOpeningStock(db: Database, { page }: OpeningStockListQ
 export async function listOpeningStockParties(db: Database) {
   const parties = await db.party.findMany({
     where: {
-      type: { in: [...HOLDER_TYPES] },
       active: true,
       billsTo: { none: POSTED_OPENING_STOCK },
     },

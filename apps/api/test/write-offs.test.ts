@@ -97,21 +97,18 @@ test.each([
 });
 
 // A customer's cylinders are written off against a bill, which is done elsewhere.
-test.each(["customer", "supplier"] as const)(
-  "a write-off from a %s is not taken here",
-  async (type) => {
-    const { admin, addParty, writeOffFor, postBill, figures } = await start();
-    const party = await addParty(type, "City Hospital");
+test("a write-off from a customer is not taken here", async () => {
+  const { admin, addParty, writeOffFor, postBill, figures } = await start();
+  const party = await addParty("customer", "City Hospital");
 
-    const response = await postBill(writeOffFor({ refillerId: party.id }), admin);
+  const response = await postBill(writeOffFor({ refillerId: party.id }), admin);
 
-    expect(response.statusCode).toBe(409);
-    expect(response.json()).toMatchObject({
-      message: "City Hospital is not a refiller. A write-off is from the shop or a refiller.",
-    });
-    expect(await figures("Medical oxygen")).toMatchObject({ total: 20 });
-  },
-);
+  expect(response.statusCode).toBe(409);
+  expect(response.json()).toMatchObject({
+    message: "City Hospital is not a refiller. A write-off is from the shop or a refiller.",
+  });
+  expect(await figures("Medical oxygen")).toMatchObject({ total: 20 });
+});
 
 test("staff who are not admins cannot write off cylinders", async () => {
   const { staff, writeOffFor, postBill, figures } = await start();
@@ -261,4 +258,24 @@ test("an admin cancels a write-off, and the totals rise back", async () => {
 
   expect(cancelled).toMatchObject({ status: "cancelled", writeOffReason: "scrapped" });
   expect(await figures("Medical oxygen")).toMatchObject({ refillers: 6, total: 20 });
+});
+
+// A shop write-off names nobody beside the shop, which a correction must not
+// mistake for the shop having been named already.
+test("correcting a shop write-off cannot name the shop as its refiller", async () => {
+  const agency = await startAgency();
+  const { admin, shop, writeOffFor, postBill, correctionFor } = agency;
+  const saved = billSchema.parse((await postBill(writeOffFor(), admin)).json());
+
+  const response = await agency.postCorrection(
+    saved,
+    correctionFor(saved, { refillerId: shop.id }),
+    admin,
+  );
+
+  expect(response.statusCode).toBe(409);
+  expect(response.json()).toMatchObject({
+    message: `${shop.name} is not a refiller. A write-off is from the shop or a refiller.`,
+  });
+  expect(await agency.viewBill(saved.id)).toEqual(saved);
 });

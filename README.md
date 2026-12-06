@@ -152,8 +152,8 @@ In the API:
   in `packages/shared`, who may cancel or correct a bill by `whyNotCancel` and
   `whyNotCorrect`, and whether anyone can correct it by `whyUncorrectable`. The
   screens ask these too, so that they offer nothing the API would refuse.
-- Cylinders added to the business come from a supplier or from nobody, and
-  those written off go to nobody. Reports count only what the shop, customers
+- Cylinders added to the business come from nobody, and those written off go
+  to nobody. Reports count only what the shop, customers
   and refillers gain and lose, so neither side outside the business ever shows.
 - A write-off from the shop or a refiller is a bill like the others. One from a
   customer clears pending on a bill, so it is entered at

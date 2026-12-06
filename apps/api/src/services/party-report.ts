@@ -1,5 +1,4 @@
 import {
-  holdsCylinders,
   type PartyListQuery,
   type PartySummary,
   type PartyType,
@@ -24,11 +23,7 @@ export async function reportParties(db: Database, query: PartyListQuery) {
     ...page,
     parties: parties.map((party) => ({
       ...party,
-      holding:
-        // The query gives no shop.
-        holdsCylinders(party.type as PartyType)
-          ? heldBy(holdings.filter((holding) => holding.partyId === party.id))
-          : null,
+      holding: heldBy(holdings.filter((holding) => holding.partyId === party.id)),
       lastBill: lastBills.get(party.id) ?? null,
     })),
     summary: { active, ...sums },
@@ -67,5 +62,5 @@ async function countActive(db: Database): Promise<PartySummary["active"]> {
     _count: true,
   });
   const of = (type: PartyType) => counts.find((count) => count.type === type)?._count ?? 0;
-  return { customer: of("customer"), refiller: of("refiller"), supplier: of("supplier") };
+  return { customer: of("customer"), refiller: of("refiller") };
 }

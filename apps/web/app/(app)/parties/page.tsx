@@ -45,7 +45,7 @@ export default async function PartiesPage({
 
   return (
     <div className="space-y-6">
-      <PageHeading title="Parties" subtitle="Customers, refillers and suppliers.">
+      <PageHeading title="Parties" subtitle="Customers and refillers.">
         <Link href={`${PARTIES_PATH}/new`} className={buttonStyles.primary}>
           + Add party
         </Link>
@@ -209,11 +209,7 @@ function Row({ party }: { party: ReportedParty }) {
 }
 
 /** What the party holds: all together, and then gas by gas. */
-function Holding({ holding }: { holding: ReportedParty["holding"] }) {
-  if (!holding) {
-    return <span className="text-slate-400">Not counted</span>;
-  }
-  const { gases, total } = holding;
+function Holding({ holding: { gases, total } }: { holding: ReportedParty["holding"] }) {
   return (
     <>
       <span className="font-semibold">

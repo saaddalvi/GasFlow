@@ -143,18 +143,8 @@ test.each([
     "City Hospital is not a refiller. A send to refiller goes to a refiller.",
   ],
   [
-    "sendFor",
-    "supplier",
-    "City Hospital is not a refiller. A send to refiller goes to a refiller.",
-  ],
-  [
     "refillerReturnFor",
     "customer",
-    "City Hospital is not a refiller. A return from refiller comes from a refiller.",
-  ],
-  [
-    "refillerReturnFor",
-    "supplier",
     "City Hospital is not a refiller. A return from refiller comes from a refiller.",
   ],
 ] as const)("%s naming a %s is refused", async (entry, type, message) => {

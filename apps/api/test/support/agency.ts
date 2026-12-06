@@ -141,8 +141,8 @@ export async function startAgency({ startDate = START_DATE }: { startDate?: stri
     app.inject({ method: "POST", url: "/api/bills", headers, payload });
 
   /**
-   * What the new bill form sends for cylinders added with no supplier named. A
-   * test changes whatever matters to it.
+   * What the new bill form sends for cylinders added to the shop. A test changes
+   * whatever matters to it.
    */
   const addCylindersFor = (change: object = {}) => ({
     type: "add_cylinders",
@@ -386,7 +386,7 @@ export async function startAgency({ startDate = START_DATE }: { startDate?: stri
       case "dispatch":
         return { customerId: to?.id };
       case "add_cylinders":
-        return { supplierId: from?.id ?? null };
+        return {};
       case "write_off":
         return { refillerId: from?.type === "refiller" ? from.id : null };
       default:

@@ -17,15 +17,12 @@ export function PartyPicker({
   chosen,
   onChoose,
   onNew,
-  optional,
 }: {
   type: PartyType;
   chosen: ChosenParty | null;
   onChoose: (party: ChosenParty | null) => void;
   /** Called with what has been typed, to begin the new party's name. */
   onNew: (typed: string) => void;
-  /** Whether the bill may name none. */
-  optional?: boolean;
 }) {
   return (
     <SearchPicker
@@ -39,7 +36,6 @@ export function PartyPicker({
       schema={partyListSchema}
       read={({ parties, total }) => ({ options: parties, total })}
       detail={(party) => party.mobile}
-      optional={optional}
     >
       {(typed, close) => (
         <button

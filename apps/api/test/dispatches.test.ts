@@ -166,12 +166,9 @@ async function expectRefused(
   expect(await bills()).toMatchObject({ total: 0 });
 }
 
-test.each([
-  ["a refiller", "refiller"],
-  ["a supplier", "supplier"],
-] as const)("a dispatch cannot go to %s", async (_case, type) => {
+test("a dispatch cannot go to a refiller", async () => {
   const agency = await start();
-  const other = await agency.addParty(type, "Zenith Gases");
+  const other = await agency.addParty("refiller", "Zenith Gases");
 
   await expectRefused(
     agency,

@@ -317,7 +317,6 @@ export async function listReturnCustomers(
     ...query,
     type: "customer",
     inactive: false,
-    holders: false,
   });
   const ids = parties.map((party) => party.id);
   const counts = await db.$queryRaw<{ customerId: string; pending: number }[]>`

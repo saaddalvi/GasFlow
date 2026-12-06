@@ -69,10 +69,8 @@ export type FormBill = Bill & { type: NewBill["type"] };
 const BILL_FORMS: Record<
   NewBill["type"],
   {
-    /** The type of party it names beside the shop. */
-    partyType: PartyType;
-    /** Whether it may leave that party out. */
-    partyOptional?: boolean;
+    /** The type of party it names beside the shop, or null when it names nobody. */
+    partyType: PartyType | null;
     /** What each line shows until a fill state is chosen for it. */
     fillState: FillState;
     /** Whether it is copied from paper, which gives its number. */
@@ -82,12 +80,7 @@ const BILL_FORMS: Record<
   dispatch: { partyType: "customer", fillState: "filled", fromPaper: true },
   send_to_refiller: { partyType: "refiller", fillState: "empty", fromPaper: true },
   return_from_refiller: { partyType: "refiller", fillState: "filled", fromPaper: true },
-  add_cylinders: {
-    partyType: "supplier",
-    partyOptional: true,
-    fillState: "empty",
-    fromPaper: false,
-  },
+  add_cylinders: { partyType: null, fillState: "empty", fromPaper: false },
   write_off: { partyType: "refiller", fillState: "defective", fromPaper: false },
 };
 
@@ -134,9 +127,10 @@ function Form({
   );
   const [date, setDate] = useState(bill?.date ?? today);
   // One of each type is remembered, in case the type is changed and changed back.
-  const [chosen, setChosen] = useState<Partial<Record<PartyType, ChosenParty | null>>>(() =>
-    bill ? { [BILL_FORMS[bill.type].partyType]: namedOn(bill) } : {},
-  );
+  const [chosen, setChosen] = useState<Partial<Record<PartyType, ChosenParty | null>>>(() => {
+    const partyType = bill && BILL_FORMS[bill.type].partyType;
+    return bill && partyType ? { [partyType]: namedOn(bill) } : {};
+  });
   const [writtenOffFrom, setWrittenOffFrom] = useState<WrittenOffFrom>(
     bill?.from?.type === "refiller" ? "refiller" : "shop",
   );
@@ -150,14 +144,15 @@ function Form({
   // taken, or that less is pending than was listed.
   const [refusals, setRefusals] = useState(0);
   const newParty = useRef<ActionDialogHandle>(null);
-  const { partyOptional, fillState: defaultFillState, fromPaper } = BILL_FORMS[type];
+  const { fillState: defaultFillState, fromPaper } = BILL_FORMS[type];
   const fromCustomer = type === "write_off" && writtenOffFrom === "customer";
   const partyType = fromCustomer ? "customer" : BILL_FORMS[type].partyType;
-  const party = chosen[partyType] ?? null;
+  const party = (partyType && chosen[partyType]) ?? null;
   // A write-off from the shop names nobody else.
   const namesParty = type !== "write_off" || writtenOffFrom !== "shop";
-  const choose = (party: ChosenParty | null) =>
-    setChosen((chosen) => ({ ...chosen, [partyType]: party }));
+  const choose = (party: ChosenParty | null) => {
+    if (partyType) setChosen((chosen) => ({ ...chosen, [partyType]: party }));
+  };
 
   async function submit(form: FormData): Promise<Outcome> {
     const outcome = fromCustomer ? await submitWriteOff(form) : await submitLines(form);
@@ -185,7 +180,7 @@ function Form({
       type,
       number: type === "return_from_refiller" ? refillerSlipNumber : paperNumber,
       date,
-      [`${partyType}Id`]: namesParty ? (party?.id ?? (partyOptional ? null : "")) : null,
+      ...(partyType && { [`${partyType}Id`]: namesParty ? (party?.id ?? "") : null }),
       writeOffReason: form.get("writeOffReason"),
       notes: form.get("notes"),
       lines:
@@ -289,6 +284,7 @@ function Form({
               // new one is offered.
               <CustomerPicker chosen={party} onChoose={choose} />
             ) : (
+              partyType &&
               namesParty && (
                 <PartyPicker
                   key={partyType}
@@ -299,7 +295,6 @@ function Form({
                     setNewName(typed);
                     newParty.current?.open();
                   }}
-                  optional={partyOptional}
                 />
               )
             )}
@@ -383,7 +378,9 @@ function Form({
         </ActionForm>
       </section>
       {/* Outside the bill's form, since one form cannot sit inside another. */}
-      <NewPartyDialog ref={newParty} type={partyType} name={newName} onAdded={choose} />
+      {partyType && (
+        <NewPartyDialog ref={newParty} type={partyType} name={newName} onAdded={choose} />
+      )}
     </div>
   );
 }

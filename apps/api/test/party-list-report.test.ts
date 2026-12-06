@@ -21,7 +21,7 @@ async function start() {
 }
 
 const NONE = {
-  active: { customer: 0, refiller: 0, supplier: 0 },
+  active: { customer: 0, refiller: 0 },
   withCustomers: 0,
   atRefillers: 0,
   belowZero: 0,
@@ -29,19 +29,13 @@ const NONE = {
 
 test("each party is listed by name with what it holds now and its last bill", async () => {
   const agency = await start();
-  const { addParty, enter, dispatch, admin, addCylindersFor, postBill } = agency;
-  const { partyReport, held } = agency;
-  const supplier = await addParty("supplier", "Sharp Cylinders");
+  const { addParty, enter, dispatch, partyReport, held } = agency;
   const refiller = await addParty("refiller", "Deccan Gases");
   const customer = await addParty("customer", "City Hospital");
   await enter(customer.id, [{ gas: "Argon", quantity: 2 }]);
   const sent = await dispatch(customer.id, { number: "1234", date: "2026-11-20" });
   // Entered later, but dated earlier.
   await dispatch(customer.id, { date: "2026-11-12" });
-  const added = (await postBill(addCylindersFor({ supplierId: supplier.id }), admin)).json<{
-    id: string;
-    number: string;
-  }>();
 
   expect(await partyReport()).toEqual({
     parties: [
@@ -56,25 +50,14 @@ test("each party is listed by name with what it holds now and its last bill", as
         },
       },
       { ...refiller, holding: { gases: [], total: 0 }, lastBill: null },
-      {
-        ...supplier,
-        // A supplier's cylinders are not counted.
-        holding: null,
-        lastBill: {
-          id: added.id,
-          type: "add_cylinders",
-          number: added.number,
-          date: "2026-11-26",
-        },
-      },
     ],
     summary: {
-      active: { customer: 1, refiller: 1, supplier: 1 },
+      active: { customer: 1, refiller: 1 },
       withCustomers: 12,
       atRefillers: 0,
       belowZero: 0,
     },
-    total: 3,
+    total: 2,
     page: 1,
     pageSize: 50,
   });
@@ -121,7 +104,7 @@ test("the summary adds up what customers and refillers hold, and who is below ze
   await send(zenith.id, { lines: asLines([{ gas: "Nitrogen", quantity: 7 }]) });
 
   expect((await partyReport()).summary).toEqual({
-    active: { customer: 2, refiller: 2, supplier: 0 },
+    active: { customer: 2, refiller: 2 },
     withCustomers: 2,
     atRefillers: 5,
     belowZero: 2,
@@ -133,7 +116,7 @@ test("the summary is of every party, however the list is narrowed", async () => 
   await dispatch((await addParty("customer", "City Hospital")).id);
   await send((await addParty("refiller", "Deccan Gases")).id);
 
-  const narrowed = await partyReport("search=zzz&type=supplier");
+  const narrowed = await partyReport("search=zzz&type=refiller");
 
   expect(narrowed.parties).toEqual([]);
   expect(narrowed.summary).toMatchObject({ withCustomers: 5, atRefillers: 5 });

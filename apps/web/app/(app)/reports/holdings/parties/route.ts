@@ -11,7 +11,6 @@ export async function GET(request: Request) {
   await auth.protect();
   const schema = partyListQuerySchema.transform((query) => ({
     ...query,
-    holders: true,
     inactive: true,
   }));
   return answerLookup(request, schema, fetchParties);

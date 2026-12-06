@@ -12,7 +12,6 @@ enum PartyType {
   shop
   customer
   refiller
-  supplier
 
   @@map("party_type")
 }

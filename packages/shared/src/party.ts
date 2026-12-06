@@ -3,9 +3,9 @@ import { optionalChoice, queryFlag, queryPage } from "./query";
 import { optionalText, requiredText, text } from "./text";
 
 /** The parties staff maintain. The shop is a party too, but only setup creates it. */
-export const PARTY_TYPES = ["customer", "refiller", "supplier"] as const;
+export const PARTY_TYPES = ["customer", "refiller"] as const;
 
-export const partyTypeSchema = z.enum(PARTY_TYPES, "Choose customer, refiller or supplier.");
+export const partyTypeSchema = z.enum(PARTY_TYPES, "Choose customer or refiller.");
 
 export type PartyType = z.infer<typeof partyTypeSchema>;
 
@@ -13,18 +13,7 @@ export type PartyType = z.infer<typeof partyTypeSchema>;
 export const PARTY_TYPE_NAMES: Record<PartyType, string> = {
   customer: "Customer",
   refiller: "Refiller",
-  supplier: "Supplier",
 };
-
-/** The parties whose cylinders are counted. A supplier holds none. */
-export const HOLDER_TYPES = ["shop", "customer", "refiller"] as const;
-
-export type HolderType = (typeof HOLDER_TYPES)[number];
-
-/** Whether the cylinders of a party of this type are counted. */
-export function holdsCylinders(type: PartyType | HolderType): boolean {
-  return HOLDER_TYPES.some((holder) => holder === type);
-}
 
 export const partySchema = z.object({
   id: z.uuid(),
@@ -90,8 +79,6 @@ export const partyListQuerySchema = z.object({
   type: optionalChoice(partyTypeSchema),
   /** Whether to include inactive parties. Pickers of new entries leave this off. */
   inactive: queryFlag,
-  /** Whether to list only those whose cylinders are counted: customers and refillers. */
-  holders: queryFlag,
   page: queryPage,
 });
 

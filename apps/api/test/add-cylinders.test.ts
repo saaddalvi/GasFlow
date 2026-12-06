@@ -2,6 +2,8 @@ import { billSchema } from "@gasflow/shared";
 import { expect, test } from "vitest";
 import { startAgency } from "./support/agency";
 
+const NO_SUPPLIER = "Cylinders are added from no one. Write where they came from in the notes.";
+
 test("an admin adds cylinders to the shop, and the totals rise", async () => {
   const { admin, shop, asLines, addCylindersFor, postBill, viewBill, figures } =
     await startAgency();
@@ -46,66 +48,30 @@ test("an admin adds cylinders to the shop, and the totals rise", async () => {
   expect(await figures("Argon")).toMatchObject({ shop: { defective: 1 }, total: 1 });
 });
 
-test("a supplier named on the bill never counts as holding cylinders", async () => {
-  const { admin, shop, addParty, addCylindersFor, postBill, report } = await startAgency();
-  const supplier = await addParty("supplier", "Sharp Cylinders");
+test("cylinders are added with no supplier, and where they came from goes in the notes", async () => {
+  const { admin, shop, addCylindersFor, postBill, figures } = await startAgency();
 
-  const response = await postBill(addCylindersFor({ supplierId: supplier.id }), admin);
+  const response = await postBill(addCylindersFor({ notes: "From Sharp Cylinders." }), admin);
 
   expect(response.statusCode).toBe(201);
   expect(billSchema.parse(response.json())).toMatchObject({
-    from: { id: supplier.id, name: "Sharp Cylinders", type: "supplier" },
+    from: null,
     to: { id: shop.id },
+    notes: "From Sharp Cylinders.",
   });
-  const { rows } = await report();
-  expect(rows.find((row) => row.gas.name === "Medical oxygen")).toMatchObject({
-    shop: { filled: 0, empty: 5, defective: 0 },
-    customers: 0,
-    refillers: 0,
-    total: 5,
-  });
-  // Nor is it anywhere else as five cylinders short.
-  const counts = rows.flatMap(({ shop, customers, refillers, total }) => [
-    ...Object.values(shop),
-    customers,
-    refillers,
-    total,
-  ]);
-  expect(counts.filter((count) => count < 0)).toEqual([]);
+  expect(await figures("Medical oxygen")).toMatchObject({ customers: 0, total: 5 });
 });
 
 test.each([
-  ["a customer", "customer"],
-  ["a refiller", "refiller"],
-] as const)("cylinders cannot be added from %s", async (_case, type) => {
-  const { admin, addParty, addCylindersFor, postBill, bills } = await startAgency();
-  const party = await addParty(type, "City Hospital");
+  ["a party's id", "1b9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed"],
+  ["none, spelled out", null],
+])("adding cylinders with a supplier id of %s is refused", async (_case, supplierId) => {
+  const { admin, addCylindersFor, postBill, bills } = await startAgency();
 
-  const response = await postBill(addCylindersFor({ supplierId: party.id }), admin);
+  const response = await postBill(addCylindersFor({ supplierId }), admin);
 
-  expect(response.statusCode).toBe(409);
-  expect(response.json()).toMatchObject({
-    message: "City Hospital is not a supplier. Cylinders are added from a supplier.",
-  });
-  expect(await bills()).toMatchObject({ total: 0 });
-});
-
-test("cylinders cannot be added from an inactive supplier", async () => {
-  const { app, admin, addParty, addCylindersFor, postBill, bills } = await startAgency();
-  const supplier = await addParty("supplier", "Sharp Cylinders");
-  await app.inject({
-    method: "PATCH",
-    url: `/api/parties/${supplier.id}`,
-    headers: admin.headers,
-    payload: { active: false },
-  });
-
-  const response = await postBill(addCylindersFor({ supplierId: supplier.id }), admin);
-
-  expect(response.statusCode).toBe(409);
-  expect(response.json()).toMatchObject({
-    message: "Sharp Cylinders is inactive. Make it active first.",
-  });
+  expect(response.statusCode).toBe(400);
+  expect(response.json()).toMatchObject({ message: NO_SUPPLIER });
   expect(await bills()).toMatchObject({ total: 0 });
 });
 
@@ -122,15 +88,10 @@ test("staff who are not admins cannot add cylinders", async () => {
 
 test("an admin corrects an add cylinders bill, and the earlier version is kept", async () => {
   const agency = await startAgency();
-  const { admin, shop, addParty, asLines, addCylindersFor, postBill, correct } = agency;
-  const first = await addParty("supplier", "Sharp Cylinders");
-  const second = await addParty("supplier", "Bharat Vessels");
-  const added = billSchema.parse(
-    (await postBill(addCylindersFor({ supplierId: first.id }), admin)).json(),
-  );
+  const { admin, shop, asLines, addCylindersFor, postBill, correct } = agency;
+  const added = billSchema.parse((await postBill(addCylindersFor(), admin)).json());
 
   const corrected = await correct(added, {
-    supplierId: second.id,
     date: "2026-11-20",
     notes: "Counted again.",
     lines: asLines([{ gas: "Medical oxygen", fillState: "empty", quantity: 8 }]),
@@ -141,44 +102,32 @@ test("an admin corrects an add cylinders bill, and the earlier version is kept",
     // The app issued the number, which stays though the date does not.
     number: "ADD-20261126-001",
     date: "2026-11-20",
-    from: { id: second.id },
+    from: null,
     to: { id: shop.id },
     notes: "Counted again.",
     lines: [{ quantity: 8 }],
     lastCorrection: { correctedBy: { displayName: "Asha Patil" } },
-    earlierVersions: [
-      { date: "2026-11-26", from: { id: first.id }, notes: null, lines: [{ quantity: 5 }] },
-    ],
+    earlierVersions: [{ date: "2026-11-26", from: null, notes: null, lines: [{ quantity: 5 }] }],
   });
   expect(await agency.figures("Medical oxygen", "date=2026-11-20")).toMatchObject({
     shop: { empty: 8 },
     total: 8,
   });
-
-  // The supplier can be taken off again, and named again.
-  expect((await correct(corrected, { supplierId: null })).from).toBeNull();
-  const named = await correct(await agency.viewBill(added.id), { supplierId: first.id });
-  expect(named.from).toMatchObject({ id: first.id });
-  expect(named.earlierVersions).toHaveLength(3);
-  expect(await agency.figures("Medical oxygen")).toMatchObject({ total: 8 });
 });
 
-test("a correction cannot newly name anyone but a supplier", async () => {
+test("a correction cannot name a supplier", async () => {
   const agency = await startAgency();
-  const { admin, addParty, addCylindersFor, postBill, correctionFor, postCorrection } = agency;
-  const refiller = await addParty("refiller", "Zenith Gases");
+  const { admin, shop, addCylindersFor, postBill, correctionFor, postCorrection } = agency;
   const added = billSchema.parse((await postBill(addCylindersFor(), admin)).json());
 
   const response = await postCorrection(
     added,
-    correctionFor(added, { supplierId: refiller.id }),
+    correctionFor(added, { supplierId: shop.id }),
     admin,
   );
 
-  expect(response.statusCode).toBe(409);
-  expect(response.json()).toMatchObject({
-    message: "Zenith Gases is not a supplier. Cylinders are added from a supplier.",
-  });
+  expect(response.statusCode).toBe(400);
+  expect(response.json()).toMatchObject({ message: NO_SUPPLIER });
   expect(await agency.viewBill(added.id)).toEqual(added);
 });
 
@@ -206,46 +155,3 @@ test("an admin cancels an add cylinders bill, and the totals fall back", async (
   const next = await postBill(addCylindersFor(), admin);
   expect(next.json()).toMatchObject({ number: "ADD-20261126-002" });
 });
-
-test("a correction may keep a supplier made inactive since", async () => {
-  const { app, admin, addParty, addCylindersFor, postBill, correct } = await startAgency();
-  const supplier = await addParty("supplier", "Sharp Cylinders");
-  const added = billSchema.parse(
-    (await postBill(addCylindersFor({ supplierId: supplier.id }), admin)).json(),
-  );
-  await app.inject({
-    method: "PATCH",
-    url: `/api/parties/${supplier.id}`,
-    headers: admin.headers,
-    payload: { active: false },
-  });
-
-  const corrected = await correct(added, { notes: "Checked." });
-
-  expect(corrected).toMatchObject({ from: { id: supplier.id }, notes: "Checked." });
-});
-
-// Neither bill names anyone beside the shop, which a correction must not mistake
-// for the shop having been named already.
-test.each([
-  ["add_cylinders", "supplierId", "supplier. Cylinders are added from a supplier."],
-  ["write_off", "refillerId", "refiller. A write-off is from the shop or a refiller."],
-] as const)(
-  "correcting a bill of type %s cannot name the shop as its %s",
-  async (type, field, rule) => {
-    const agency = await startAgency();
-    const { admin, shop, addCylindersFor, writeOffFor, postBill, correctionFor } = agency;
-    const payload = type === "add_cylinders" ? addCylindersFor() : writeOffFor();
-    const saved = billSchema.parse((await postBill(payload, admin)).json());
-
-    const response = await agency.postCorrection(
-      saved,
-      correctionFor(saved, { [field]: shop.id }),
-      admin,
-    );
-
-    expect(response.statusCode).toBe(409);
-    expect(response.json()).toMatchObject({ message: `${shop.name} is not a ${rule}` });
-    expect(await agency.viewBill(saved.id)).toEqual(saved);
-  },
-);

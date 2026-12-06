@@ -71,7 +71,7 @@ async function startAsStaff() {
   };
 }
 
-test.each(["customer", "refiller", "supplier"])(
+test.each(["customer", "refiller"])(
   "staff add a %s with their contact details and view them",
   async (type) => {
     const { postParty, getParty } = await startAsStaff();
@@ -125,7 +125,7 @@ test("a party needs only a type and a name, and starts active", async () => {
   });
 });
 
-const BAD_TYPE = "Choose customer, refiller or supplier.";
+const BAD_TYPE = "Choose customer or refiller.";
 
 test.each([
   ["no name", { name: undefined }, "Enter the party's name."],
@@ -138,6 +138,8 @@ test.each([
   ],
   ["no type", { type: undefined }, BAD_TYPE],
   ["the type shop", { type: "shop" }, BAD_TYPE],
+  // Suppliers are no longer parties.
+  ["the type supplier", { type: "supplier" }, BAD_TYPE],
   ["the type warehouse", { type: "warehouse" }, BAD_TYPE],
 ])("a party with %s is refused", async (_case, change, message) => {
   const { postParty } = await startAsStaff();
@@ -264,13 +266,12 @@ test("the party list is by name, whatever the type or capitals, without the shop
   const { addParty, listParties } = await startAsStaff();
   const refiller = await addParty({ type: "refiller", name: "deccan Gases" });
   const customer = await addParty({ type: "customer", name: "City Hospital" });
-  const supplier = await addParty({ type: "supplier", name: "Everest Cylinders" });
 
   const list = await listParties();
 
   expect(list).toEqual({
-    parties: [customer, refiller, supplier],
-    total: 3,
+    parties: [customer, refiller],
+    total: 2,
     page: 1,
     pageSize: 50,
   });
@@ -295,23 +296,6 @@ test.each([
   await addParty({ type: "refiller", name: "Hospira" });
 
   expect(await listNames(query)).toEqual(names);
-});
-
-test("the party list can be narrowed to those whose cylinders are counted", async () => {
-  const { addParty, addCustomers, listNames } = await startAsStaff();
-  await addCustomers("City Hospital");
-  await addParty({ type: "refiller", name: "Deccan Gases" });
-  await addParty({ type: "supplier", name: "Everest Cylinders" });
-  await addParty({ type: "customer", name: "Ruby Clinic", active: false });
-
-  expect(await listNames("holders=true")).toEqual(["City Hospital", "Deccan Gases"]);
-  expect(await listNames("holders=true&inactive=true")).toEqual([
-    "City Hospital",
-    "Deccan Gases",
-    "Ruby Clinic",
-  ]);
-  // One type asked for narrows it further.
-  expect(await listNames("holders=true&type=supplier")).toEqual([]);
 });
 
 test("the party list cannot be narrowed to the shop", async () => {

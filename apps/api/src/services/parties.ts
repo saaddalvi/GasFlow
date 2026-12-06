@@ -1,5 +1,4 @@
 import {
-  holdsCylinders,
   PARTY_TYPES,
   partySchema,
   type NewParty,
@@ -14,12 +13,11 @@ import { countUnmatchedOf } from "./unmatched";
 
 const PAGE_SIZE = 50;
 
-/** One page of customers, refillers and suppliers, by name. */
+/** One page of customers and refillers, by name. */
 export async function listParties(db: Database, query: PartyListQuery) {
-  const { search, type, inactive, holders, page } = query;
-  const types = type ? [type] : [...PARTY_TYPES];
+  const { search, type, inactive, page } = query;
   const where = {
-    type: { in: holders ? types.filter(holdsCylinders) : types },
+    type: type ?? { in: [...PARTY_TYPES] },
     active: inactive ? undefined : true,
     name: search ? containing(search) : undefined,
   };
@@ -42,7 +40,7 @@ export async function createParty(db: Database, party: NewParty) {
   return db.party.create({ data: { ...party, abbreviation }, select: PARTY });
 }
 
-/** A customer, refiller or supplier. The shop is not one of these. */
+/** A customer or refiller. The shop is not one of these. */
 export async function getParty(db: Database, partyId: string) {
   const party = await findParty(db, partyId);
   if (party.type === "shop") {

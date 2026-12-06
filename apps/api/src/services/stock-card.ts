@@ -28,9 +28,6 @@ export async function reportStockCard(
   { partyId, from: first, to = today(clock), full }: StockCardQuery,
 ): Promise<StockCard> {
   const { id, type, name, active } = await getParty(db, partyId);
-  if (type === "supplier") {
-    throw new Refusal(409, "A supplier holds no cylinders, so it has no stock card.");
-  }
   const startDate = await getStartDate(db);
   if (!full && first && first > to) {
     throw new Refusal(400, "The first date cannot be after the last.");

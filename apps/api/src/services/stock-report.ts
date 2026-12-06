@@ -1,13 +1,11 @@
 import {
-  HOLDER_TYPES,
+  type BillParty,
   type FillState,
-  type HolderType,
   type StockReport,
   type StockReportRow,
 } from "@gasflow/shared";
 import { today, type Clock } from "../clock";
 import type { Database, Transaction } from "../database";
-import { Prisma } from "../generated/prisma/client";
 import { listGases } from "./gases";
 import { MOVEMENTS } from "./holdings";
 import { getStartDate } from "./setup";
@@ -63,7 +61,7 @@ export async function findStockRows(
 
 interface Count {
   gasId: string;
-  holder: HolderType;
+  holder: BillParty["type"];
   fillState: FillState;
   quantity: number;
 }
@@ -71,8 +69,8 @@ interface Count {
 /**
  * What the shop, customers and refillers had at the end of the day, or counting
  * every posted bill if none is given: each gains what posted bills bring to it
- * and loses what they take away. Suppliers and the world outside the business
- * hold nothing that is counted.
+ * and loses what they take away. The world outside the business holds nothing
+ * that is counted.
  */
 function countCylinders(db: Database | Transaction, date?: string): Promise<Count[]> {
   return db.$queryRaw<Count[]>`
@@ -81,7 +79,7 @@ function countCylinders(db: Database | Transaction, date?: string): Promise<Coun
            m.fill_state::text AS "fillState",
            SUM(m.quantity)::int AS quantity
       FROM (${MOVEMENTS}) m JOIN parties p ON p.id = m.party_id
-     WHERE m.date <= COALESCE(${date ?? null}::date, m.date) AND p.type::text IN (${Prisma.join([...HOLDER_TYPES])})
+     WHERE m.date <= COALESCE(${date ?? null}::date, m.date)
      GROUP BY m.gas_id, p.type, m.fill_state
   `;
 }

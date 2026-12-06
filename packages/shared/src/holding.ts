@@ -32,7 +32,7 @@ const movementSchema = z.object({
   netOut: z.int(),
 });
 
-/** What a party holds now, and what has moved this month. A supplier has neither. */
+/** What a party holds now, and what has moved this month. */
 export const partyHoldingSchema = z.object({
   /** One for each gas of which it holds any, or fewer than none. */
   gases: z.array(gasHeldSchema),
@@ -78,8 +78,8 @@ export type DailySummary = z.infer<typeof dailySummarySchema>;
 
 /** A party as the party list shows it. */
 export const reportedPartySchema = partySchema.extend({
-  /** What it holds now. Null for a supplier, whose cylinders are not counted. */
-  holding: partyHoldingSchema.pick({ gases: true, total: true }).nullable(),
+  /** What it holds now. */
+  holding: partyHoldingSchema.pick({ gases: true, total: true }),
   /** The latest-dated posted bill that names it, if any does. */
   lastBill: billSchema.pick({ id: true, type: true, number: true, date: true }).nullable(),
 });
@@ -92,7 +92,6 @@ export const partySummarySchema = z.object({
   active: z.object({
     customer: z.int().nonnegative(),
     refiller: z.int().nonnegative(),
-    supplier: z.int().nonnegative(),
   }),
   /** Cylinders held by all customers together, of every gas. */
   withCustomers: z.int(),

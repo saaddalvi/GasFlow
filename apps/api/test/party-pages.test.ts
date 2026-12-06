@@ -1,9 +1,4 @@
-import {
-  billSchema,
-  dailySummarySchema,
-  partyHoldingSchema,
-  pendingReturnListSchema,
-} from "@gasflow/shared";
+import { dailySummarySchema, partyHoldingSchema, pendingReturnListSchema } from "@gasflow/shared";
 import { expect, test } from "vitest";
 import { startAgency } from "./support/agency";
 
@@ -177,18 +172,6 @@ test("the month is the one it is in India", async () => {
   expect((await holding(customer)).thisMonth).toMatchObject({
     from: "2026-12-01",
     to: "2026-12-31",
-  });
-});
-
-test("a supplier holds nothing, whatever is added from it", async () => {
-  const { addParty, admin, addCylindersFor, postBill, holding } = await start();
-  const supplier = await addParty("supplier", "Sharp Cylinders");
-  await postBill(addCylindersFor({ supplierId: supplier.id }), admin);
-
-  expect(await holding(supplier)).toMatchObject({
-    gases: [],
-    total: 0,
-    thisMonth: { sent: 0, returned: 0, netOut: 0 },
   });
 });
 
@@ -371,18 +354,11 @@ test("a party's bills are those that name it, active, cancelled or all", async (
   expect(await billsOf(customer, "party=annexe")).toEqual([]);
 });
 
-test.each([
-  ["a refiller", "refiller"],
-  ["a supplier", "supplier"],
-] as const)("the bills of %s are those that name it", async (_case, type) => {
-  const { addParty, admin, send, addCylindersFor, postBill, billsOf, dispatch, customer } =
-    await start();
-  const party = await addParty(type, "Zenith Gases");
+test("the bills of a refiller are those that name it", async () => {
+  const { addParty, send, billsOf, dispatch, customer } = await start();
+  const party = await addParty("refiller", "Zenith Gases");
   await dispatch(customer.id);
-  const bill =
-    type === "refiller"
-      ? await send(party.id)
-      : billSchema.parse((await postBill(addCylindersFor({ supplierId: party.id }), admin)).json());
+  const bill = await send(party.id);
 
   expect(await billsOf(party)).toEqual([bill.id]);
 });

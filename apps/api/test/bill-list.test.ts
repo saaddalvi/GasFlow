@@ -95,11 +95,8 @@ test.each(["0", "-1", "two", "1.5"])("there is no page %s", async (page) => {
 });
 
 test("the list shows cylinders added and written off, with who is on each side", async () => {
-  const { admin, shop, addParty, addCylindersFor, writeOffFor, postBill, bills } =
-    await startAgency();
-  const supplier = await addParty("supplier", "Sharp Cylinders");
+  const { admin, shop, addCylindersFor, writeOffFor, postBill, bills } = await startAgency();
   await postBill(addCylindersFor({ date: "2026-11-20" }), admin);
-  await postBill(addCylindersFor({ date: "2026-11-21", supplierId: supplier.id }), admin);
   await postBill(writeOffFor({ writeOffReason: "lost" }), admin);
 
   expect((await bills()).bills).toMatchObject([
@@ -112,12 +109,11 @@ test("the list shows cylinders added and written off, with who is on each side",
     },
     {
       type: "add_cylinders",
-      number: "ADD-20261121-001",
-      from: { id: supplier.id, type: "supplier" },
+      number: "ADD-20261120-001",
+      from: null,
       to: { id: shop.id },
       writeOffReason: null,
     },
-    { type: "add_cylinders", number: "ADD-20261120-001", from: null, to: { id: shop.id } },
   ]);
 });
 

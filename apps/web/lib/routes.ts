@@ -23,7 +23,7 @@ export function correctBillPath(billId: string): string {
   return `${billPath(billId)}/correct`;
 }
 
-/** Customers, refillers and suppliers. */
+/** Customers and refillers. */
 export const PARTIES_PATH = "/parties";
 
 /** The page of one party. */

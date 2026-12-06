@@ -425,7 +425,7 @@ test.each([
   [
     "refillerReturn",
     "refillerId",
-    "supplier",
+    "customer",
     "Zenith is not a refiller. A return from refiller comes from a refiller.",
   ],
 ] as const)(

@@ -182,14 +182,6 @@ test("what was cancelled does not keep a party active", async () => {
   await deactivate(customer);
 });
 
-test("a supplier named on bills holds nothing, and can be deactivated", async () => {
-  const { addParty, admin, addCylindersFor, postBill, deactivate } = await start();
-  const supplier = await addParty("supplier", "Sharp Cylinders");
-  await postBill(addCylindersFor({ supplierId: supplier.id }), admin);
-
-  await deactivate(supplier);
-});
-
 test("an inactive party that has come to hold cylinders can still be edited", async () => {
   const { customer, dispatch, receive, against, deactivate, cancel, change } = await start();
   const sent = await dispatch(customer.id);

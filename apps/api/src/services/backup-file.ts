@@ -274,7 +274,7 @@ function billRow(bill: BackupBill): Html {
 /** Whom the cylinders moved between, such as "GasFlow → City Hospital". */
 function movement(from: string | null, to: string | null): string {
   // Only a write-off has nobody receiving, and cylinders that join the business
-  // come from nobody unless a supplier is named.
+  // come from nobody.
   const received = to ?? "Written off";
   return from === null ? received : `${from} → ${received}`;
 }
