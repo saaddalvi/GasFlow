@@ -20,7 +20,13 @@ import { PageHeading } from "@/components/page-heading";
 import { Tag } from "@/components/tag";
 import { fetchBill, fetchMe, fetchToday, orNull } from "@/lib/api";
 import { formatDate, formatMoment } from "@/lib/dates";
-import { BILLS_PATH, correctBillPath, NEW_BILL_PATH, OPENING_STOCK_PATH } from "@/lib/routes";
+import {
+  BILLS_PATH,
+  billPath,
+  correctBillPath,
+  NEW_BILL_PATH,
+  OPENING_STOCK_PATH,
+} from "@/lib/routes";
 import { DetailList, Lines, movementDetails, Typed } from "./bill-parts";
 import { CancelBill } from "./cancel-bill";
 import { Empties } from "./empties";
@@ -109,12 +115,20 @@ export default async function BillPage({ params }: { params: Promise<{ billId: s
 }
 
 function Details({ bill }: { bill: Bill }) {
-  const { type, number, slipNumber, enteredBy, enteredAt } = bill;
+  const { type, number, slipNumber, challan, enteredBy, enteredAt } = bill;
 
   return (
     <DetailList
       details={[
         [billNumberLabel(type), number],
+        [
+          "Written on",
+          challan && (
+            <Link href={billPath(challan.id)} className="text-brand-700 hover:underline">
+              Challan {challan.number}
+            </Link>
+          ),
+        ],
         ["Slip number", slipNumber],
         ...movementDetails(bill),
         ["Entered by", enteredBy.displayName],

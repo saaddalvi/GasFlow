@@ -1,4 +1,4 @@
-import type { BillReturns, ClearingType } from "@gasflow/shared";
+import { billName, type BillReturns, type ClearingType } from "@gasflow/shared";
 import Link from "next/link";
 import { ReturnStatusTag } from "@/components/return-status-tag";
 import { quantitiesByGas } from "@/lib/bill-names";
@@ -36,11 +36,12 @@ export function Returns({
           {entries.map((entry) => (
             <li key={entry.id} className="flex flex-wrap justify-between gap-x-4 gap-y-1 px-5 py-3">
               <div className="min-w-0 wrap-anywhere">
+                {/* A challan's empties are read on the challan. */}
                 <Link
-                  href={billPath(entry.id)}
+                  href={billPath(entry.challan?.id ?? entry.id)}
                   className="font-medium text-brand-700 tabular-nums hover:underline"
                 >
-                  {entry.number}
+                  {billName(entry)}
                 </Link>{" "}
                 <span className="text-slate-500">· {formatDate(entry.date)}</span>
                 <p className="text-slate-500">Entered by {entry.enteredBy.displayName}</p>

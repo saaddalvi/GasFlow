@@ -136,13 +136,14 @@ function figuresOf(
 /** A bill as the card lists it, from its lines. */
 function asBill(lines: Line[], gases: StockCard["gases"], matched: MatchMade[]): StockCardBill {
   // There is a bill only where there are lines.
-  const { billId, billType, number, date, writeOffReason } = lines[0]!;
+  const { billId, billType, number, date, writeOffReason, challan } = lines[0]!;
   return {
     id: billId,
     type: billType,
     number,
     date,
     writeOffReason,
+    challan,
     gases: gases.flatMap((gas) => {
       const ofGas = lines.filter((line) => line.gasId === gas.id);
       if (ofGas.length === 0) {
@@ -172,6 +173,8 @@ interface Line {
   number: string;
   date: string;
   writeOffReason: StockCardBill["writeOffReason"];
+  /** The challan a return was written on. */
+  challan: StockCardBill["challan"];
   gasId: string;
   /** What it brought to the party, so below zero when it took from it. */
   quantity: number;
@@ -183,14 +186,26 @@ interface Line {
  * lines together.
  */
 async function findLines(db: Database, partyId: string, to: string): Promise<Line[]> {
-  const rows = await db.$queryRaw<(Omit<Line, "date"> & { date: Date })[]>`
+  const rows = await db.$queryRaw<
+    (Omit<Line, "date" | "challan"> & {
+      date: Date;
+      challanId: string | null;
+      challanNumber: string | null;
+    })[]
+  >`
     SELECT b.id AS "billId", b.type::text AS "billType",
            b.number::text AS number, b.date, b.write_off_reason::text AS "writeOffReason",
+           c.id AS "challanId", c.number::text AS "challanNumber",
            m.gas_id AS "gasId", m.quantity
       FROM (${MOVEMENTS}) m
       JOIN bills b ON b.id = m.bill_id
+      LEFT JOIN bills c ON c.id = b.challan_id
      WHERE m.party_id = ${partyId}::uuid AND m.date <= ${to}::date
-     ORDER BY b.date, b.entered_at, b.id, m.line_no
+     ORDER BY b.date, b.entered_at, (b.challan_id IS NOT NULL), b.id, m.line_no
   `;
-  return rows.map((row) => ({ ...row, date: fromDatabaseDate(row.date) }));
+  return rows.map(({ challanId, challanNumber, ...row }) => ({
+    ...row,
+    date: fromDatabaseDate(row.date),
+    challan: challanId ? { id: challanId, number: challanNumber! } : null,
+  }));
 }

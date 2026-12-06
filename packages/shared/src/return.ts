@@ -213,7 +213,7 @@ export type UnmatchedListQuery = z.infer<typeof unmatchedListQuerySchema>;
 
 /** The unmatched cylinders of one gas on one return. */
 export const unmatchedRowSchema = z.object({
-  return: billSchema.pick({ id: true, number: true, date: true }),
+  return: billSchema.pick({ id: true, number: true, date: true, challan: true }),
   customer: billPartySchema.pick({ id: true, name: true }),
   gas: gasSchema.pick({ id: true, name: true }),
   quantity: z.int().positive(),

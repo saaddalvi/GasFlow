@@ -48,8 +48,17 @@ export function BillTable({ bills }: { bills: ListedBill[] }) {
 
 /** One bill. On a narrow screen, what has no column of its own sits under another. */
 function Row({ bill }: { bill: ListedBill }) {
-  const { id, number, date, from, to, lines, status, returns } = bill;
-  const quantities = quantitiesByGas(lines);
+  const { id, number, date, from, to, lines, status, returns, emptiesReturned } = bill;
+  // A dispatch bill sends the cylinders on its lines and takes back its empties.
+  const quantities =
+    emptiesReturned === null
+      ? quantitiesByGas(lines)
+      : [
+          lines.length > 0 && `Filled ${quantitiesByGas(lines)}`,
+          emptiesReturned > 0 && `Empty returned ${emptiesReturned}`,
+        ]
+          .filter(Boolean)
+          .join(" · ");
 
   return (
     <tr className="align-top">

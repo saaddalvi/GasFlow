@@ -60,8 +60,22 @@ export function pendingBillName({ type, number }: { type: BillType; number: stri
   return type === "opening_stock" ? "Opening stock" : billName({ type, number });
 }
 
-/** What staff call one bill, such as "Challan 88", or its number if it was not on a challan. */
-export function billName({ type, number }: { type: BillType; number: string }): string {
+/**
+ * What staff call one bill, such as "Challan 88", or its number if it was not on a
+ * challan. A return written on a challan is called after it, as "on challan #88".
+ */
+export function billName({
+  type,
+  number,
+  challan,
+}: {
+  type: BillType;
+  number: string;
+  challan?: ChallanRef | null;
+}): string {
+  if (challan) {
+    return `on challan #${challan.number}`;
+  }
   return isChallan(type) ? `Challan ${number}` : number;
 }
 
@@ -103,6 +117,11 @@ export const billLineSchema = z.object({
 });
 
 export type BillLine = z.infer<typeof billLineSchema>;
+
+/** The challan a return was written on, which is a dispatch bill. */
+export const challanRefSchema = z.object({ id: z.uuid(), number: z.string().min(1) });
+
+export type ChallanRef = z.infer<typeof challanRefSchema>;
 
 /**
  * How much of a bill has been cleared, by cylinders coming back or being written
@@ -154,6 +173,8 @@ export const billReturnsSchema = z.object({
       type: clearingTypeSchema,
       number: z.string().min(1),
       date: dateSchema,
+      /** Set on a return written on a challan, which is what it is called then. */
+      challan: challanRefSchema.nullable(),
       /** The cylinders matched to this bill, which may be only part of a return's. */
       quantity: z.int().positive(),
       gases: z.array(z.object({ gas: billGasSchema, quantity: z.int().positive() })),
@@ -266,7 +287,9 @@ export const billContentSchema = z.object({
    * Versions kept before challans took empties back lack them.
    */
   emptiesReturned: z
-    .array(z.object({ gas: gasSchema.pick({ id: true, name: true }), quantity: z.int().positive() }))
+    .array(
+      z.object({ gas: gasSchema.pick({ id: true, name: true }), quantity: z.int().positive() }),
+    )
     .default([]),
 });
 
@@ -304,6 +327,8 @@ export const billSchema = billContentSchema.omit({ emptiesReturned: true }).exte
   returns: billReturnsSchema.nullable(),
   /** Set on dispatch bills that took empties back, and only on those. */
   empties: challanEmptiesSchema.nullable(),
+  /** Set on the return that holds a challan's empties, and only on that. */
+  challan: challanRefSchema.nullable(),
 });
 
 export type Bill = z.infer<typeof billSchema>;
@@ -348,6 +373,11 @@ export const listedBillSchema = billSchema
   .extend({
     /** Set on posted dispatch bills, and only on those. */
     returns: billReturnCountsSchema.nullable(),
+    /**
+     * The empties a dispatch bill took back, none if it took none, and null on any
+     * other bill. A challan's return is not listed apart from it.
+     */
+    emptiesReturned: z.int().nonnegative().nullable(),
   });
 
 export type ListedBill = z.infer<typeof listedBillSchema>;

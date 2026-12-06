@@ -14,11 +14,13 @@ const PAGE_SIZE = 50;
 const RETURN_LINES = Prisma.sql`
   SELECT l.id AS line_id, l.line_no, l.gas_id,
          b.id AS return_id, b.from_party_id AS customer_id, b.number, b.date, b.entered_at,
+         c.id AS challan_id, c.number AS challan_number,
          l.quantity - COALESCE((
            SELECT SUM(a.quantity) FROM allocations a WHERE a.clearing_line_id = l.id
          ), 0)::int AS unmatched
     FROM bills b
     JOIN bill_lines l ON l.bill_id = b.id
+    LEFT JOIN bills c ON c.id = b.challan_id
    WHERE b.status = 'posted' AND b.type = 'return_from_customer'
 `;
 
@@ -72,6 +74,7 @@ export async function listUnmatched(
   const unmatched = Prisma.sql`
     WITH lines AS (${RETURN_LINES})
     SELECT r.return_id AS "returnId", r.number::text AS number, r.date,
+           r.challan_id AS "challanId", r.challan_number::text AS "challanNumber",
            p.id AS "customerId", p.name::text AS "customerName",
            g.id AS "gasId", g.name::text AS "gasName",
            SUM(r.unmatched)::int AS quantity
@@ -79,7 +82,7 @@ export async function listUnmatched(
       JOIN parties p ON p.id = r.customer_id
       JOIN gases g ON g.id = r.gas_id
      WHERE ${asked}
-     GROUP BY r.return_id, r.number, r.date, r.entered_at, p.id, p.name, g.id, g.name
+     GROUP BY r.return_id, r.number, r.date, r.entered_at, r.challan_id, r.challan_number, p.id, p.name, g.id, g.name
     HAVING SUM(r.unmatched) > 0
   `;
   const [rows, [{ total }]] = await Promise.all([
@@ -94,7 +97,12 @@ export async function listUnmatched(
   ]);
   return {
     rows: rows.map((row) => ({
-      return: { id: row.returnId, number: row.number, date: fromDatabaseDate(row.date) },
+      return: {
+        id: row.returnId,
+        number: row.number,
+        date: fromDatabaseDate(row.date),
+        challan: row.challanId ? { id: row.challanId, number: row.challanNumber! } : null,
+      },
       customer: { id: row.customerId, name: row.customerName },
       gas: { id: row.gasId, name: row.gasName },
       quantity: row.quantity,
@@ -109,6 +117,8 @@ interface Row {
   returnId: string;
   number: string;
   date: Date;
+  challanId: string | null;
+  challanNumber: string | null;
   customerId: string;
   customerName: string;
   gasId: string;

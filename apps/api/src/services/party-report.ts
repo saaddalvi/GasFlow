@@ -49,6 +49,8 @@ async function findLastBills(db: Database, partyIds: string[]): Promise<Map<stri
       FROM bills b
      CROSS JOIN LATERAL (VALUES (b.from_party_id), (b.to_party_id)) AS side (party_id)
      WHERE b.status = 'posted'
+       -- A challan's empties are part of the challan.
+       AND b.challan_id IS NULL
        AND (b.from_party_id = ANY(${partyIds}::uuid[]) OR b.to_party_id = ANY(${partyIds}::uuid[]))
        AND side.party_id = ANY(${partyIds}::uuid[])
      ORDER BY side.party_id, b.date DESC, b.entered_at DESC, b.id DESC

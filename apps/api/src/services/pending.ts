@@ -218,6 +218,23 @@ export async function countDispatchReturns(
   return new Map(rows.map(({ billId, ...counts }) => [billId, counts]));
 }
 
+/** How many empties each of these challans took back, of those that took any. */
+export async function countChallanEmpties(
+  db: Database,
+  challanIds: string[],
+): Promise<Map<string, number>> {
+  const returns = await db.bill.findMany({
+    where: { challanId: { in: challanIds }, status: "posted" },
+    select: { challanId: true, lines: { select: { quantity: true } } },
+  });
+  return new Map(
+    returns.map(({ challanId, lines }) => [
+      challanId!,
+      lines.reduce((sum, l) => sum + l.quantity, 0),
+    ]),
+  );
+}
+
 /** What the customer can return or have written off cylinders against on the date. */
 export async function listPending(
   db: Database,
@@ -401,6 +418,7 @@ export async function getBillReturns(
               type: true,
               number: true,
               date: true,
+              challan: { select: { id: true, number: true } },
               enteredBy: { select: { id: true, displayName: true } },
             },
           },

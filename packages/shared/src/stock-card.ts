@@ -96,7 +96,7 @@ export const CARD_FIGURES: Record<BillType, "sent" | "returned" | "writtenOff" |
 
 /** A bill as a card lists it. */
 const stockCardBillSchema = billSchema
-  .pick({ id: true, type: true, number: true, date: true, writeOffReason: true })
+  .pick({ id: true, type: true, number: true, date: true, writeOffReason: true, challan: true })
   .extend({
     /** One for each gas on it, in the order of the card's gases. */
     gases: z.array(stockCardLineSchema),

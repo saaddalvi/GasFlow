@@ -26,6 +26,7 @@ test("the list shows each bill's number, date, type, from and to, lines and stat
         writeOffReason: null,
         lines: sent.lines,
         returns: { sent: 7, returned: 0, writtenOff: 0, pending: 7 },
+        emptiesReturned: 0,
       },
       {
         id: opening.id,
@@ -38,6 +39,7 @@ test("the list shows each bill's number, date, type, from and to, lines and stat
         writeOffReason: null,
         lines: opening.lines,
         returns: null,
+        emptiesReturned: null,
       },
     ],
     total: 2,

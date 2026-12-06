@@ -1,6 +1,12 @@
 "use client";
 
-import { checkInput, newMatchSchema, type UnmatchedList, type UnmatchedRow } from "@gasflow/shared";
+import {
+  billName,
+  checkInput,
+  newMatchSchema,
+  type UnmatchedList,
+  type UnmatchedRow,
+} from "@gasflow/shared";
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { ActionDialog, type ActionDialogHandle } from "@/components/action-dialog";
@@ -63,7 +69,7 @@ export function UnmatchedRows({
     setTries((count) => count + 1);
     if (!outcome.error) {
       setDone(
-        `Matched ${data.quantity} ${matching.gas.name} on ${matching.return.number} to ${form.get("billName") as string}.`,
+        `Matched ${data.quantity} ${matching.gas.name} on ${nameOf(matching.return)} to ${form.get("billName") as string}.`,
       );
     }
     return outcome;
@@ -127,6 +133,11 @@ export function UnmatchedRows({
   );
 }
 
+/** What a return is called in a sentence: its challan, or else its own number. */
+function nameOf({ number, challan }: UnmatchedRow["return"]): string {
+  return challan ? `challan #${challan.number}` : number;
+}
+
 /** What the box says it is matching. */
 function dialogDescription(
   { return: returned, customer, gas, quantity }: UnmatchedRow,
@@ -134,8 +145,8 @@ function dialogDescription(
   listed: boolean,
 ): string {
   return listed
-    ? `${quantity} ${gas.name} unmatched on ${returned.number}, which ${customer.name} returned on ${formatDate(returned.date)}.`
-    : `The ${gas.name} on ${returned.number} is no longer listed here.`;
+    ? `${quantity} ${gas.name} unmatched on ${nameOf(returned)}, which ${customer.name} returned on ${formatDate(returned.date)}.`
+    : `The ${gas.name} on ${nameOf(returned)} is no longer listed here.`;
 }
 
 function Row({
@@ -160,10 +171,10 @@ function Row({
         )}
         <p>
           <Link
-            href={billPath(returned.id)}
+            href={billPath(returned.challan?.id ?? returned.id)}
             className="text-brand-700 tabular-nums hover:underline"
           >
-            {returned.number}
+            {billName({ type: "return_from_customer", ...returned })}
           </Link>{" "}
           <span className="whitespace-nowrap text-slate-500">· {formatDate(returned.date)}</span>
         </p>
@@ -179,7 +190,7 @@ function Row({
       >
         Match to bill
         <span className="sr-only">
-          : {gas.name} on {returned.number}
+          : {gas.name} on {nameOf(returned)}
         </span>
       </button>
     </li>

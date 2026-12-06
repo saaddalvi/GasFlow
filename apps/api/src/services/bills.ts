@@ -17,6 +17,7 @@ import { fromDatabaseDate, toDatabaseDate } from "../database-date";
 import type { Prisma } from "../generated/prisma/client";
 import { Refusal } from "../refusal";
 import {
+  countChallanEmpties,
   countDispatchReturns,
   findPendingDispatchIds,
   getBillReturns,
@@ -38,6 +39,7 @@ export async function getBill(db: Database, billId: string): Promise<Bill> {
       ...SUMMARY,
       ...CONTENT,
       slipNumber: true,
+      challan: { select: { id: true, number: true } },
       enteredBy: { select: STAFF },
       enteredAt: true,
       cancelReason: true,
@@ -128,12 +130,15 @@ export async function listBills(db: Database, query: BillListQuery) {
     }),
     db.bill.count({ where }),
   ]);
-  const counts = await countDispatchReturns(
-    db,
-    bills.map((bill) => bill.id),
-  );
+  const ids = bills.map((bill) => bill.id);
+  const counts = await countDispatchReturns(db, ids);
+  const empties = await countChallanEmpties(db, ids);
   return {
-    bills: bills.map((bill) => ({ ...asReported(bill), returns: counts.get(bill.id) ?? null })),
+    bills: bills.map((bill) => ({
+      ...asReported(bill),
+      returns: counts.get(bill.id) ?? null,
+      emptiesReturned: bill.type === "dispatch" ? (empties.get(bill.id) ?? 0) : null,
+    })),
     total,
     page,
     pageSize: PAGE_SIZE,
@@ -150,6 +155,8 @@ async function whereAsked(
     ? { type: { in: [...PARTY_TYPES] }, name: containing(party) }
     : undefined;
   return {
+    // A challan's empties are listed on the challan, not as a bill of their own.
+    challanId: null,
     id: pending ? { in: await findPendingDispatchIds(db) } : undefined,
     number: number ? containing(number) : undefined,
     slipNumber: slipNumber ? containing(slipNumber) : undefined,

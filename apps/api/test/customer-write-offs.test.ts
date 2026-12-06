@@ -260,6 +260,7 @@ test("the bill shows what has been written off against it, and who did it", asyn
         id: writtenOff.id,
         type: "write_off",
         number: "WOF-20261120-001",
+        challan: null,
         date: "2026-11-20",
         quantity: 2,
         gases: [{ gas: { id: expect.any(String) as string, name: "Medical oxygen" }, quantity: 2 }],
