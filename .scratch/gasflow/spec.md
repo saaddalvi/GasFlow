@@ -5,6 +5,8 @@ Date: 26 November 2026
 
 **Precedence:** this spec overrides the build blueprint wherever they conflict. The blueprint still applies to anything not covered here, including the visual design system, page layouts, report layouts and route structure. The project glossary defines the domain terms used below. Two decision records explain why cylinders are counted without individual identity and why there is no tenancy.
 
+**Later changes:** the challan-returns spec (`.scratch/challan-returns/spec.md`) and the paper-refiller spec (`.scratch/paper-refiller/spec.md`, ADR 0003) override this one wherever they conflict. Between them they removed vehicles, paper kinds, the Receive empties screen, refillers, suppliers and fill state, and made New bill dispatch-only. Where this spec still mentions any of those, it is history; follow the later specs and the glossary.
+
 ## Problem Statement
 
 A gas agency needs to know where every cylinder is: at the shop, with a customer, or at a refiller. Its staff work from paper bills. A running total per customer does not tell them which dispatch bill the returned empties belong to, so nobody can see that a bill sent 5, 3 came back and 2 are still out, or how long those 2 have been out.

@@ -3,7 +3,9 @@
 A staff-only web app that tracks where a gas agency's cylinders are: at the shop,
 or with customers.
 
-- What it does and why: [the spec](.scratch/gasflow/spec.md)
+- What it does and why: [the spec](.scratch/gasflow/spec.md), as changed by the later
+  specs [challan-returns](.scratch/challan-returns/spec.md) and
+  [paper-refiller](.scratch/paper-refiller/spec.md)
 - The words used for things: [GLOSSARY.md](GLOSSARY.md)
 - Decisions that are costly to reverse: [docs/adr/](docs/adr/)
 
@@ -147,11 +149,14 @@ In the API:
 - Bills are never deleted, and a cancelled one is never posted again. Everything
   that counts cylinders reads posted bills only. A correction changes the bill in
   place and keeps what it said before in `bill_revisions`, which nothing counts.
-- Who may enter a type of bill on the new bill form is decided by `whyNotEnter`
+- New bill enters dispatch bills only. Admins add or write off cylinders on the
+  separate **Add or write off cylinders** page (`/bills/add-or-write-off`). Who may enter
+  a type of bill is decided by `whyNotEnter`
   in `packages/shared`, who may cancel or correct a bill by `whyNotCancel` and
   `whyNotCorrect`, and whether anyone can correct it by `whyUncorrectable`. The
   screens ask these too, so that they offer nothing the API would refuse.
-- Cylinders added to the business come from nobody, and those written off go
+- Bills carry no fill state: a line is a gas and a quantity, and the shop is one
+  count per gas. Cylinders added to the business come from nobody, and those written off go
   to nobody. Reports count only what the shop and customers
   gain and lose, so neither side outside the business ever shows. Cylinders away at
   the refiller count as at the shop, since the refiller trade stays on paper.

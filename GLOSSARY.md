@@ -1,6 +1,6 @@
 # GasFlow
 
-Tracks where a gas agency's cylinders are: at the shop, with customers, or at refillers.
+Tracks where a gas agency's cylinders are: at the shop or with customers.
 
 ## Language
 
@@ -12,12 +12,8 @@ _Avoid_: Cylinder serial, asset, unit
 What a cylinder is for, such as Medical oxygen or Nitrogen, and the only attribute cylinders are counted by. Size is not distinguished.
 _Avoid_: Gas type, product, cylinder type
 
-**Fill state**:
-Whether cylinders are filled, empty or defective. It is recorded on every bill but only counted for cylinders at the shop.
-_Avoid_: Status, condition
-
 **Holding**:
-The number of cylinders of a gas that a customer or refiller currently has, regardless of fill state.
+The number of cylinders of a gas that a customer currently has.
 _Avoid_: Balance, outstanding
 
 ### Bills
@@ -27,11 +23,11 @@ A dated record of cylinders moving between parties, or joining or leaving the bu
 _Avoid_: Invoice, transaction
 
 **Challan number**:
-The number on the agency's own paper challan, which every dispatch and send to a refiller is written on. No two bills ever share one, in any year. Cancelling a bill frees its number.
+The number on the agency's own paper challan, which every dispatch is written on. No two bills ever share one, in any year. Cancelling a bill frees its number.
 _Avoid_: Bill number, cash memo number, serial
 
 **Bill number**:
-The number identifying a bill: its challan number on the agency's own paper, the refiller's slip number on a return from a refiller (unique for that refiller), and otherwise numbered automatically.
+The number identifying a bill: its challan number on a dispatch bill, and otherwise numbered automatically.
 _Avoid_: Serial, bill serial
 
 **Slip number**:
@@ -42,7 +38,7 @@ A bill, written on a challan, for filled cylinders sent from the shop to a custo
 _Avoid_: Sale, delivery
 
 **Return**:
-Empty cylinders coming back from a customer, written on a dispatch bill and matched to that customer's earlier dispatch bills and opening stock, oldest first, never to the bill they are written on. Correcting or cancelling the dispatch bill matches its return again or cancels it too. Returns from before this rule may have been filled or defective, and are cancelled rather than corrected.
+Empty cylinders coming back from a customer, written on a dispatch bill and matched to that customer's earlier dispatch bills and opening stock, oldest first, never to the bill they are written on. Correcting or cancelling the dispatch bill matches its return again or cancels it too. Returns entered on their own, before this rule, are cancelled rather than corrected.
 _Avoid_: Internal transfer, collection
 
 **Allocation**:
@@ -62,11 +58,11 @@ The cylinders of a gas on a dispatch bill or customer's opening stock that no re
 _Avoid_: Outstanding, due, open quantity
 
 **Add cylinders**:
-A bill for cylinders joining the business, optionally naming the supplier.
+A bill for cylinders joining the business. Where they came from is not recorded.
 _Avoid_: Purchase, stock adjustment
 
 **Write-off**:
-A bill for cylinders leaving the business for good because they were scrapped or lost, from the shop, a customer or a refiller. A write-off from a customer clears pending on a dispatch bill or opening stock, and a wrong one is cancelled and entered again, never corrected.
+A bill for cylinders leaving the business for good because they were scrapped or lost, from the shop or a customer. A write-off from a customer clears pending on a dispatch bill or opening stock, and a wrong one is cancelled and entered again, never corrected.
 _Avoid_: Deletion, stock adjustment
 
 **Days out**:
@@ -94,17 +90,10 @@ _Avoid_: Owner, manager
 ### Parties
 
 **Shop**:
-The agency's single own location, where all cylinders not out with someone else are kept.
+Every cylinder the agency has that is not with a customer. Cylinders away at the refiller count as at the shop, because the agency keeps that trade on paper, outside the app.
 _Avoid_: Warehouse, godown, store, location
 
 **Customer**:
 Someone who receives cylinders from the shop and is expected to return them.
 _Avoid_: Client, buyer
 
-**Refiller**:
-A plant that receives empty cylinders from the shop and sends them back filled.
-_Avoid_: Plant, filling station, vendor
-
-**Supplier**:
-A business the agency gets new cylinders from.
-_Avoid_: Vendor, dealer
