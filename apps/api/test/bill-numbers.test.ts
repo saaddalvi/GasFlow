@@ -185,10 +185,10 @@ test("a return written on one of two same-numbered challans counts against that 
   // The empties came back on the second challan, and clear the oldest cylinders pending.
   expect(second.empties).toMatchObject({ quantity: 3 });
   expect((await viewBill(first.id)).empties).toBeNull();
-  expect(await pending(customer.id)).toMatchObject([
-    { bill: { id: first.id }, sent: 5, returned: 3, pending: 2 },
-    { bill: { id: second.id }, sent: 5, returned: 0, pending: 5 },
-  ]);
+  // Bills saved at one moment may list in either order, so they are found by id.
+  const rows = await pending(customer.id);
+  expect(rows.find((row) => row.bill.id === first.id)).toMatchObject({ returned: 3, pending: 2 });
+  expect(rows.find((row) => row.bill.id === second.id)).toMatchObject({ returned: 0, pending: 5 });
 
   // Cancelling the second takes back its own empties, and leaves the first as it was.
   await cancel(second);

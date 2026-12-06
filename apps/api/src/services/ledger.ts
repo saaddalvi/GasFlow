@@ -1,5 +1,4 @@
 import {
-  billName,
   pendingBillName,
   whyNotCancel,
   whyNotCorrect,
@@ -789,7 +788,8 @@ async function refuseUnusableAllocations(
     // As when a colleague cancels it while it is on screen.
     if (bill.status === "cancelled") {
       // Opening stock goes by that, as on the rows it is returned against.
-      const name = bill.type === "opening_stock" ? pendingBillName(bill) : billName(bill);
+      const { type, number } = bill;
+      const name = pendingBillName({ type, number });
       throw new Refusal(409, `${name} has been cancelled.`);
     }
     const onBill = billLines.filter((line) => line.billId === billId);

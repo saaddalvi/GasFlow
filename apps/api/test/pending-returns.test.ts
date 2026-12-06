@@ -47,6 +47,7 @@ test("every pending bill and gas is listed with its customer, the longest out fi
       id: bill.id,
       type: bill.type,
       number: bill.number,
+      numberShared: false,
       date: bill.date,
     },
     gas: { id: gas(name).id, name },

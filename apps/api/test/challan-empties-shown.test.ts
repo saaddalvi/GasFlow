@@ -85,6 +85,8 @@ test("a challan's return names its challan when it is read, and so does an unmat
   expect((await viewBill(saved.empties!.returnId)).challan).toEqual({
     id: saved.id,
     number: "21",
+    date: "2026-11-26",
+    numberShared: false,
   });
   expect((await unmatchedList()).rows).toMatchObject([
     { return: { id: saved.empties!.returnId, challan: { id: saved.id, number: "21" } } },
@@ -137,7 +139,11 @@ test("the stock card shows a challan's empties as a return, with the bills they 
   expect(bills.map((bill) => [bill.type, bill.number, bill.challan])).toEqual([
     ["dispatch", "10", null],
     ["dispatch", "11", null],
-    ["return_from_customer", expect.stringMatching(/^RET/), { id: saved.id, number: "11" }],
+    [
+      "return_from_customer",
+      expect.stringMatching(/^RET/),
+      { id: saved.id, number: "11", date: "2026-11-10", numberShared: false },
+    ],
   ]);
   expect(bills[2]!.gases).toMatchObject([
     {

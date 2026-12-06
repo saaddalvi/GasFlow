@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { dateSchema, indianDate } from "./date";
+import { dateSchema, formatDate, indianDate } from "./date";
 import { gasSchema } from "./gas";
 import { PARTY_TYPES } from "./party";
 import { optionalChoice, queryDate, queryFlag, queryPage, querySearch } from "./query";
@@ -34,8 +34,23 @@ export function isChallan(type: BillType): boolean {
  * What staff call a bill that cylinders are pending on, such as "Challan 1234" or
  * "Opening stock". Only dispatch bills and opening stock can have cylinders pending.
  */
-export function pendingBillName({ type, number }: { type: BillType; number: string }): string {
-  return type === "opening_stock" ? "Opening stock" : billName({ type, number });
+export function pendingBillName(bill: {
+  type: BillType;
+  number: string;
+  date?: string;
+  numberShared?: boolean;
+}): string {
+  return bill.type === "opening_stock" ? "Opening stock" : billName(bill);
+}
+
+/** The date staff are shown after a challan number that more than one dispatch has. */
+function sharedDate({ date, numberShared }: { date?: string; numberShared?: boolean }): string {
+  return numberShared && date ? ` · ${formatDate(date)}` : "";
+}
+
+/** What a challan is called in a sentence, such as "challan #88", with its date if the number is shared. */
+export function challanName(challan: ChallanRef): string {
+  return `challan #${challan.number}${sharedDate(challan)}`;
 }
 
 /**
@@ -45,16 +60,22 @@ export function pendingBillName({ type, number }: { type: BillType; number: stri
 export function billName({
   type,
   number,
+  date,
+  numberShared,
   challan,
 }: {
   type: BillType;
   number: string;
+  /** With numberShared, left out where the date would not help, as in an error message. */
+  date?: string;
+  /** Whether more than one posted dispatch bill has this number, which adds the date. */
+  numberShared?: boolean;
   challan?: ChallanRef | null;
 }): string {
   if (challan) {
-    return `on challan #${challan.number}`;
+    return `on ${challanName(challan)}`;
   }
-  return isChallan(type) ? `Challan ${number}` : number;
+  return isChallan(type) ? `Challan ${number}${sharedDate({ date, numberShared })}` : number;
 }
 
 /** What the number field of a bill of this type is called on the screens. */
@@ -96,7 +117,14 @@ export const billLineSchema = z.object({
 export type BillLine = z.infer<typeof billLineSchema>;
 
 /** The challan a return was written on, which is a dispatch bill. */
-export const challanRefSchema = z.object({ id: z.uuid(), number: z.string().min(1) });
+export const challanRefSchema = z.object({
+  id: z.uuid(),
+  number: z.string().min(1),
+  /** The dispatch's date, which tells it from another with the same number. */
+  date: dateSchema,
+  /** Whether more than one posted dispatch bill has this number. */
+  numberShared: z.boolean(),
+});
 
 export type ChallanRef = z.infer<typeof challanRefSchema>;
 
@@ -184,6 +212,8 @@ export const challanEmptiesSchema = z.object({
             id: z.uuid(),
             type: billTypeSchema.extract(["dispatch", "opening_stock"]),
             number: z.string().min(1),
+            date: dateSchema,
+            numberShared: z.boolean(),
           }),
           quantity: z.int().positive(),
         }),
@@ -287,6 +317,11 @@ export type BillVersion = z.infer<typeof billVersionSchema>;
 export const billSchema = billContentSchema.omit({ emptiesReturned: true }).extend({
   id: z.uuid(),
   type: billTypeSchema,
+  /**
+   * Whether this is a dispatch bill whose challan number more than one posted
+   * dispatch bill has, so that staff are shown its date after the number.
+   */
+  numberShared: z.boolean(),
   /** The paper return slip's number, if one was noted on a return. */
   slipNumber: z.string().nullable(),
   status: billStatusSchema,
@@ -340,6 +375,7 @@ export const listedBillSchema = billSchema
     id: true,
     type: true,
     number: true,
+    numberShared: true,
     date: true,
     status: true,
     from: true,

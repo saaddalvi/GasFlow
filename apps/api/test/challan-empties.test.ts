@@ -35,7 +35,18 @@ test("empties on a challan clear the oldest pending cylinders, and the holding f
       {
         gas: expect.objectContaining({ name: "Medical oxygen" }) as object,
         empty: 5,
-        cleared: [{ bill: { id: first.id, type: "dispatch", number: first.number }, quantity: 5 }],
+        cleared: [
+          {
+            bill: {
+              id: first.id,
+              type: "dispatch",
+              number: first.number,
+              numberShared: false,
+              date: first.date,
+            },
+            quantity: 5,
+          },
+        ],
         unmatched: 0,
       },
     ],

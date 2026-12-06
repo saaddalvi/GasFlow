@@ -48,7 +48,8 @@ export function BillTable({ bills }: { bills: ListedBill[] }) {
 
 /** One bill. On a narrow screen, what has no column of its own sits under another. */
 function Row({ bill }: { bill: ListedBill }) {
-  const { id, number, date, from, to, lines, status, returns, emptiesReturned } = bill;
+  const { id, number, numberShared, date, from, to, lines, status, returns, emptiesReturned } =
+    bill;
   // A dispatch bill sends the cylinders on its lines and takes back its empties.
   const quantities =
     emptiesReturned === null
@@ -68,6 +69,7 @@ function Row({ bill }: { bill: ListedBill }) {
           className="font-medium text-brand-700 tabular-nums wrap-anywhere hover:underline"
         >
           {number}
+          {numberShared && ` · ${formatDate(date)}`}
         </Link>
         <span className="block text-slate-500 md:hidden">{formatDate(date)}</span>
         <span className="block text-slate-500 md:hidden">{describeBillType(bill)}</span>

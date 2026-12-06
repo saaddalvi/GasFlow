@@ -2,6 +2,7 @@
 
 import {
   billName,
+  challanName,
   checkInput,
   newMatchSchema,
   type UnmatchedList,
@@ -135,7 +136,7 @@ export function UnmatchedRows({
 
 /** What a return is called in a sentence: its challan, or else its own number. */
 function nameOf({ number, challan }: UnmatchedRow["return"]): string {
-  return challan ? `challan #${challan.number}` : number;
+  return challan ? challanName(challan) : number;
 }
 
 /** What the box says it is matching. */

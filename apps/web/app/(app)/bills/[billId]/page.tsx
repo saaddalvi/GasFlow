@@ -125,7 +125,7 @@ function Details({ bill }: { bill: Bill }) {
           "Written on",
           challan && (
             <Link href={billPath(challan.id)} className="text-brand-700 hover:underline">
-              Challan {challan.number}
+              {billName({ type: "dispatch", ...challan })}
             </Link>
           ),
         ],

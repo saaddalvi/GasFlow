@@ -30,6 +30,7 @@ test("pending cylinders are listed oldest first, one row for each bill and gas",
       id: bill.id,
       type: bill.type,
       number: bill.number,
+      numberShared: false,
       date: bill.date,
     },
     gas: { id: gas(name).id, name },
@@ -191,6 +192,8 @@ test("a dispatch bill shows what was sent, returned and pending, and each return
   expect(earlier.challan).toEqual({
     id: expect.any(String) as string,
     number: expect.any(String) as string,
+    date: expect.any(String) as string,
+    numberShared: false,
   });
 });
 

@@ -20,6 +20,7 @@ import { fromDatabaseDate } from "../database-date";
 import { Prisma } from "../generated/prisma/client";
 import { getOverdueLimit } from "./overdue-limit";
 import { listParties, noSuchParty } from "./parties";
+import { findSharedNumbers, isNumberShared } from "./shared-numbers";
 
 // What customers have yet to return. It is worked out from the posted bills and
 // the allocations of posted returns and write-offs, and never stored. What came
@@ -157,6 +158,7 @@ export interface MatchMade {
   billId: string;
   type: StockCardMatchedBill["type"];
   number: string;
+  date: Date;
   quantity: number;
 }
 
@@ -167,7 +169,7 @@ export interface MatchMade {
 export function findMatchesMadeBy(db: Database, clearingBillIds: string[]): Promise<MatchMade[]> {
   return db.$queryRaw<MatchMade[]>`
     SELECT cl.bill_id AS "clearingBillId", cl.gas_id AS "gasId", c.bill_id AS "billId",
-           c.type::text AS type, c.number::text AS number,
+           c.type::text AS type, c.number::text AS number, c.date,
            SUM(a.quantity)::int AS quantity
       FROM allocations a
       JOIN bill_lines cl ON cl.id = a.clearing_line_id
@@ -254,10 +256,14 @@ export async function listPendingReturns(
   const pending = pendingRowsWhere(asked);
   const daysOutSince = await countingDaysOut(db, clock);
   const { rows, total } = await pageOfRows(db, pending, OLDEST_FIRST, page);
+  const shared = await findSharedNumbers(
+    db,
+    rows.map((row) => row.number),
+  );
   return {
     rows: rows.map((row) => {
       const { customerId: id, customerName: name, customerActive: active } = row;
-      const pendingRow = asRow(row);
+      const pendingRow = asRow(row, shared);
       return {
         ...pendingRow,
         customer: { id, name, active },
@@ -305,7 +311,11 @@ export async function findPendingRows(
     HAVING SUM(c.pending) > 0
     ORDER BY ${OLDEST_FIRST}, MIN(c.line_no)
   `;
-  return rows.map(asRow);
+  const shared = await findSharedNumbers(
+    db,
+    rows.map((row) => row.number),
+  );
+  return rows.map((row) => asRow(row, shared));
 }
 
 /** One page of the active customers by name, each with what they have pending. */
@@ -372,7 +382,7 @@ export async function getBillReturns(
               type: true,
               number: true,
               date: true,
-              challan: { select: { id: true, number: true } },
+              challan: { select: { id: true, number: true, date: true } },
               enteredBy: { select: { id: true, displayName: true } },
             },
           },
@@ -387,11 +397,21 @@ export async function getBillReturns(
       { clearedLine: { lineNo: "asc" } },
     ],
   });
+  const shared = await findSharedNumbers(
+    db,
+    allocations.flatMap(({ clearingLine }) => clearingLine.bill.challan?.number ?? []),
+  );
   const entries = new Map<string, BillReturns["entries"][number]>();
   for (const { quantity, clearedLine, clearingLine } of allocations) {
-    const { date, type, ...bill } = clearingLine.bill;
+    const { date, type, challan, ...bill } = clearingLine.bill;
     const entry = entries.get(bill.id) ?? {
       ...bill,
+      challan: challan && {
+        id: challan.id,
+        number: challan.number,
+        date: fromDatabaseDate(challan.date),
+        numberShared: shared.has(challan.number.toLowerCase()),
+      },
       // Nothing but a return or a write-off is matched to a bill.
       type: type as ClearingType,
       date: fromDatabaseDate(date),
@@ -491,6 +511,12 @@ export async function getChallanEmpties(
   if (!returned) {
     return null;
   }
+  const shared = await findSharedNumbers(
+    db,
+    returned.lines.flatMap(({ clears }) =>
+      clears.map(({ clearedLine }) => clearedLine.bill.number),
+    ),
+  );
   const gases = returned.lines.map(({ gas, quantity, clears }) => {
     const cleared = new Map<
       string,
@@ -510,9 +536,15 @@ export async function getChallanEmpties(
     return {
       gas,
       empty: quantity,
-      cleared: matched.map(({ bill: { id, type, number }, quantity: used }) => ({
+      cleared: matched.map(({ bill: { id, type, number, date }, quantity: used }) => ({
         // Only dispatch bills and opening stock are cleared.
-        bill: { id, type: type as "dispatch" | "opening_stock", number },
+        bill: {
+          id,
+          type: type as "dispatch" | "opening_stock",
+          number,
+          numberShared: isNumberShared(shared, { type, number }),
+          date: fromDatabaseDate(date),
+        },
         quantity: used,
       })),
       unmatched: quantity - matched.reduce((sum, { quantity: used }) => sum + used, 0),
@@ -606,20 +638,18 @@ async function pageOfRows(
   return { rows, total };
 }
 
-function asRow({
-  billId,
-  type,
-  number,
-  date,
-  gasId,
-  gasName,
-  sent,
-  returned,
-  writtenOff,
-  pending,
-}: Row): PendingRow {
+function asRow(
+  { billId, type, number, date, gasId, gasName, sent, returned, writtenOff, pending }: Row,
+  shared: Set<string>,
+): PendingRow {
   return {
-    bill: { id: billId, type, number, date: fromDatabaseDate(date) },
+    bill: {
+      id: billId,
+      type,
+      number,
+      numberShared: isNumberShared(shared, { type, number }),
+      date: fromDatabaseDate(date),
+    },
     gas: { id: gasId, name: gasName },
     sent,
     returned,

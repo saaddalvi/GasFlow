@@ -81,7 +81,9 @@ export const reportedPartySchema = partySchema.extend({
   /** What it holds now. */
   holding: partyHoldingSchema.pick({ gases: true, total: true }),
   /** The latest-dated posted bill that names it, if any does. */
-  lastBill: billSchema.pick({ id: true, type: true, number: true, date: true }).nullable(),
+  lastBill: billSchema
+    .pick({ id: true, type: true, number: true, numberShared: true, date: true })
+    .nullable(),
 });
 
 export type ReportedParty = z.infer<typeof reportedPartySchema>;

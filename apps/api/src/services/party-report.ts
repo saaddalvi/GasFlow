@@ -8,6 +8,7 @@ import type { Database } from "../database";
 import { fromDatabaseDate } from "../database-date";
 import { findHoldings, heldBy, sumHoldings } from "./holdings";
 import { listParties } from "./parties";
+import { findSharedNumbers, isNumberShared } from "./shared-numbers";
 
 /** One page of the parties asked for, each with what it holds and its last bill. */
 export async function reportParties(db: Database, query: PartyListQuery) {
@@ -37,7 +38,9 @@ type LastBill = NonNullable<ReportedParty["lastBill"]>;
  * id, and of those on one date the one entered last.
  */
 async function findLastBills(db: Database, partyIds: string[]): Promise<Map<string, LastBill>> {
-  const rows = await db.$queryRaw<(Omit<LastBill, "date"> & { partyId: string; date: Date })[]>`
+  const rows = await db.$queryRaw<
+    (Omit<LastBill, "date" | "numberShared"> & { partyId: string; date: Date })[]
+  >`
     SELECT DISTINCT ON (side.party_id)
            side.party_id AS "partyId", b.id, b.type::text AS type,
            b.number::text AS number, b.date
@@ -50,8 +53,15 @@ async function findLastBills(db: Database, partyIds: string[]): Promise<Map<stri
        AND side.party_id = ANY(${partyIds}::uuid[])
      ORDER BY side.party_id, b.date DESC, b.entered_at DESC, b.id DESC
   `;
+  const shared = await findSharedNumbers(
+    db,
+    rows.map((row) => row.number),
+  );
   return new Map(
-    rows.map(({ partyId, date, ...bill }) => [partyId, { ...bill, date: fromDatabaseDate(date) }]),
+    rows.map(({ partyId, date, ...bill }) => [
+      partyId,
+      { ...bill, numberShared: isNumberShared(shared, bill), date: fromDatabaseDate(date) },
+    ]),
   );
 }
 
