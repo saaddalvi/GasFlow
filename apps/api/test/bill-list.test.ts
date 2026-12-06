@@ -9,7 +9,7 @@ test("the list shows each bill's number, date, type, from and to, lines and stat
     number: "77",
     lines: asLines([
       { gas: "Medical oxygen", quantity: 5 },
-      { gas: "Argon", fillState: "empty", quantity: 2 },
+      { gas: "Argon", quantity: 2 },
     ]),
   });
 

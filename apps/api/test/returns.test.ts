@@ -52,7 +52,7 @@ test("pending cylinders are listed oldest first, one row for each bill and gas",
     lines: asLines([
       { gas: "Medical oxygen", fillState: "filled", quantity: 4 },
       { gas: "Argon", quantity: 2 },
-      { gas: "Medical oxygen", fillState: "empty", quantity: 1 },
+      { gas: "Medical oxygen", quantity: 1 },
     ]),
   });
   const opening = await enter(customer.id, [{ gas: "Nitrogen", quantity: 7 }]);
@@ -791,7 +791,7 @@ test("a bill is closed once nothing is pending on any gas", async () => {
     lines: asLines([
       { gas: "Medical oxygen", fillState: "filled", quantity: 2 },
       { gas: "Argon", quantity: 1 },
-      { gas: "Medical oxygen", fillState: "empty", quantity: 1 },
+      { gas: "Medical oxygen", quantity: 1 },
     ]),
   });
   const returns = async () => (await viewBill(sent.id)).returns;

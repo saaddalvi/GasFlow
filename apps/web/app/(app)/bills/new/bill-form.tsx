@@ -31,6 +31,15 @@ import {
   nextKey,
   type FormLine,
 } from "@/components/line-fields";
+import {
+  asDispatchFormLines,
+  asNewDispatchLines,
+  blankDispatchLine,
+  DispatchLineList,
+  nextDispatchKey,
+  totalDispatchLines,
+  type DispatchFormLine,
+} from "@/components/dispatch-line-fields";
 import { LoadError } from "@/components/load-error";
 import type { Outcome } from "@/lib/api";
 import { holdEnter } from "@/lib/hold-enter";
@@ -133,6 +142,10 @@ function Form({
   );
   const [newName, setNewName] = useState("");
   const [lines, setLines] = useState(() => (bill ? asFormLines(bill.lines) : [blankLine(1)]));
+  // A dispatch bill's lines have a filled and an empty quantity instead of a fill state.
+  const [dispatchLines, setDispatchLines] = useState(() =>
+    bill?.type === "dispatch" ? asDispatchFormLines(bill) : [blankDispatchLine(1)],
+  );
   // How many saves have been turned down, each of which may mean the number is
   // taken, or that less is pending than was listed.
   const [refusals, setRefusals] = useState(0);
@@ -175,7 +188,10 @@ function Form({
       [`${partyType}Id`]: namesParty ? (party?.id ?? (partyOptional ? null : "")) : null,
       writeOffReason: form.get("writeOffReason"),
       notes: form.get("notes"),
-      lines: asNewLines(lines, defaultFillState),
+      lines:
+        type === "dispatch"
+          ? asNewDispatchLines(dispatchLines)
+          : asNewLines(lines, defaultFillState),
     });
     if (!data) {
       return { error: problem };
@@ -185,6 +201,21 @@ function Form({
 
   /** Adds a line for each gas that has none, in place of any left wholly blank. */
   function addEveryGas() {
+    if (type === "dispatch") {
+      const kept = dispatchLines.filter((line) => line.gasId || line.filled || line.empty);
+      const listed = new Set(kept.map((line) => line.gasId));
+      const first = nextDispatchKey(dispatchLines);
+      const added: DispatchFormLine[] = gases
+        // A retired gas is here only for a bill that already has it.
+        .filter((gas) => gas.active && !listed.has(gas.id))
+        .map((gas, index) => ({
+          ...blankDispatchLine(first + index),
+          gasId: gas.id,
+          optional: true,
+        }));
+      if (added.length > 0) setDispatchLines([...kept, ...added]);
+      return;
+    }
     const kept = lines.filter((line) => line.gasId || line.quantity);
     const listed = new Set(kept.map((line) => line.gasId));
     const first = nextKey(lines);
@@ -316,23 +347,37 @@ function Form({
           ) : (
             <fieldset className="min-w-0 space-y-3 border-t border-slate-100 pt-4">
               <legend className="float-left w-full font-semibold">Lines</legend>
-              {lines.some((line) => line.optional) && (
+              {(type === "dispatch" ? dispatchLines : lines).some((line) => line.optional) && (
                 <p className="clear-left text-sm text-slate-500">
-                  Leave the quantity blank for a gas that is not on the{" "}
-                  {fromPaper ? "paper" : "bill"}.
+                  {type === "dispatch"
+                    ? "Leave both quantities blank for a gas that is not on the paper."
+                    : `Leave the quantity blank for a gas that is not on the ${fromPaper ? "paper" : "bill"}.`}
                 </p>
               )}
-              <LineList
-                lines={lines}
-                onChange={setLines}
-                gases={gases}
-                defaultFillState={defaultFillState}
-              >
-                <button type="button" onClick={addEveryGas} className={buttonStyles.secondary}>
-                  + One line per gas
-                </button>
-              </LineList>
-              <Totals lines={lines} defaultFillState={defaultFillState} />
+              {type === "dispatch" ? (
+                <>
+                  <DispatchLineList lines={dispatchLines} onChange={setDispatchLines} gases={gases}>
+                    <button type="button" onClick={addEveryGas} className={buttonStyles.secondary}>
+                      + One line per gas
+                    </button>
+                  </DispatchLineList>
+                  <DispatchTotals lines={dispatchLines} />
+                </>
+              ) : (
+                <>
+                  <LineList
+                    lines={lines}
+                    onChange={setLines}
+                    gases={gases}
+                    defaultFillState={defaultFillState}
+                  >
+                    <button type="button" onClick={addEveryGas} className={buttonStyles.secondary}>
+                      + One line per gas
+                    </button>
+                  </LineList>
+                  <Totals lines={lines} defaultFillState={defaultFillState} />
+                </>
+              )}
             </fieldset>
           )}
         </ActionForm>
@@ -352,6 +397,26 @@ function namedOn({ type, from, to }: FormBill): ChosenParty | null {
   const named = type === "dispatch" || type === "send_to_refiller" ? to : from;
   // A write-off may be from the shop.
   return named && named.type !== "shop" ? named : null;
+}
+
+/** What a dispatch bill's lines send and take back so far, to check against the paper. */
+function DispatchTotals({ lines }: { lines: DispatchFormLine[] }) {
+  const { filled, empty, total } = totalDispatchLines(lines);
+
+  return (
+    <dl aria-live="polite" className="flex flex-wrap gap-x-6 gap-y-1 text-sm tabular-nums">
+      {[
+        ["Filled", filled],
+        ["Empty returned", empty],
+        ["Total", total],
+      ].map(([label, count]) => (
+        <div key={label} className="flex gap-2">
+          <dt className="text-slate-500">{label}</dt>
+          <dd className="font-semibold">{count}</dd>
+        </div>
+      ))}
+    </dl>
+  );
 }
 
 /** The cylinders on the lines so far, to check against the paper or a count. */

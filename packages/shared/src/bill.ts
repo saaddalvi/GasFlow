@@ -164,6 +164,39 @@ export const billReturnsSchema = z.object({
 
 export type BillReturns = z.infer<typeof billReturnsSchema>;
 
+/**
+ * The empties a dispatch bill, or challan, took back: its return. Each gas says how
+ * many came back, which earlier bills they cleared, and how many cleared none.
+ */
+export const challanEmptiesSchema = z.object({
+  /** The return that holds them. */
+  returnId: z.uuid(),
+  /** All the empties, of every gas together. */
+  quantity: z.int().positive(),
+  /** All those that cleared no bill, of every gas together. */
+  unmatched: z.int().nonnegative(),
+  gases: z.array(
+    z.object({
+      gas: billGasSchema,
+      empty: z.int().positive(),
+      /** The bills they cleared, the oldest first. */
+      cleared: z.array(
+        z.object({
+          bill: z.object({
+            id: z.uuid(),
+            type: billTypeSchema.extract(["dispatch", "opening_stock"]),
+            number: z.string().min(1),
+          }),
+          quantity: z.int().positive(),
+        }),
+      ),
+      unmatched: z.int().nonnegative(),
+    }),
+  ),
+});
+
+export type ChallanEmpties = z.infer<typeof challanEmptiesSchema>;
+
 /** Only posted bills count. A cancelled bill stays to be read, and is never posted again. */
 export const billStatusSchema = z.enum(["posted", "cancelled"], "Choose posted or cancelled.");
 
@@ -262,6 +295,8 @@ export const billSchema = billContentSchema.extend({
   enteredAt: z.iso.datetime(),
   /** Set on posted dispatch bills and customers' opening stock, and only on those. */
   returns: billReturnsSchema.nullable(),
+  /** Set on dispatch bills that took empties back, and only on those. */
+  empties: challanEmptiesSchema.nullable(),
 });
 
 export type Bill = z.infer<typeof billSchema>;
@@ -331,6 +366,13 @@ export const quantitySchema = z
   .number(WHOLE_NUMBER)
   .int(WHOLE_NUMBER)
   .min(1, "Enter a quantity of 1 or more on each line.")
+  .max(MOST_ON_A_LINE, "Enter at most 100000 on a line.");
+
+/** How many cylinders one dispatch line may send filled or take back empty, which may be none. */
+const dispatchQuantitySchema = z
+  .number(WHOLE_NUMBER)
+  .int(WHOLE_NUMBER)
+  .min(0, "Enter each quantity as zero or more.")
   .max(MOST_ON_A_LINE, "Enter at most 100000 on a line.");
 
 /**
@@ -444,6 +486,30 @@ export const newBillLinesSchema = z
   .min(1, "Add at least one line.")
   .max(MOST_LINES, `Use at most ${MOST_LINES} lines.`);
 
+/** One line of a dispatch bill as it is entered: a gas, what goes out filled and what comes back empty. */
+export const newDispatchLineSchema = z
+  .object(
+    {
+      // In small letters, as the database gives ids back, so that they can be matched.
+      gasId: z.uuid("Choose a gas on each line.").toLowerCase(),
+      filled: dispatchQuantitySchema,
+      empty: dispatchQuantitySchema,
+    },
+    "Fill in each line.",
+  )
+  .refine((line) => line.filled > 0 || line.empty > 0, {
+    error: "Enter a filled or an empty quantity on each line.",
+    // Beside the quantities, as the form shows them.
+    path: ["filled"],
+  });
+
+export type NewDispatchLine = z.infer<typeof newDispatchLineSchema>;
+
+const newDispatchLinesSchema = z
+  .array(newDispatchLineSchema, "Add at least one line.")
+  .min(1, "Add at least one line.")
+  .max(MOST_LINES, `Use at most ${MOST_LINES} lines.`);
+
 /** A challan number, as copied from the agency's own paper. */
 export const billNumberSchema = requiredText({
   missing: "Enter the challan number.",
@@ -478,6 +544,8 @@ export const newDispatchSchema = z.object({
   number: billNumberSchema,
   customerId: z.uuid("Choose a customer.").toLowerCase(),
   ...paperFields,
+  /** The filled cylinders go to the customer, and the empties come back as the bill's return. */
+  lines: newDispatchLinesSchema,
 });
 
 export type NewDispatch = z.infer<typeof newDispatchSchema>;

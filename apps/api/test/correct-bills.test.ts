@@ -24,7 +24,7 @@ test("staff correct a dispatch bill, and every figure follows", async () => {
       notes: "  Went to the clinic.  ",
       lines: asLines([
         { gas: "Argon", quantity: 2 },
-        { gas: "Medical oxygen", fillState: "empty", quantity: 3 },
+        { gas: "Medical oxygen", quantity: 3 },
       ]),
     }),
   );
@@ -41,7 +41,7 @@ test("staff correct a dispatch bill, and every figure follows", async () => {
     notes: "Went to the clinic.",
     lines: [
       { gas: { name: "Argon" }, fillState: "filled", quantity: 2 },
-      { gas: { name: "Medical oxygen" }, fillState: "empty", quantity: 3 },
+      { gas: { name: "Medical oxygen" }, fillState: "filled", quantity: 3 },
     ],
     // Correcting a bill does not change who entered it.
     enteredBy: sent.enteredBy,
@@ -54,7 +54,7 @@ test("staff correct a dispatch bill, and every figure follows", async () => {
     { bill: { id: sent.id }, gas: { name: "Medical oxygen" }, pending: 3 },
   ]);
   expect(await agency.figures("Medical oxygen")).toMatchObject({
-    shop: { filled: 0, empty: -3, defective: 0 },
+    shop: { filled: -3, empty: 0, defective: 0 },
     customers: 3,
   });
   expect(await agency.figures("Argon", "date=2026-11-20")).toMatchObject({ customers: 2 });
@@ -648,25 +648,25 @@ test("lines with returns keep their identity through a correction", async () => 
   const { customer, dispatch, receive, against, correct, asLines, pending } = await start();
   const sent = await dispatch(customer.id, {
     lines: asLines([
-      { gas: "Medical oxygen", fillState: "filled", quantity: 4 },
+      { gas: "Medical oxygen", quantity: 4 },
       { gas: "Argon", quantity: 2 },
-      { gas: "Medical oxygen", fillState: "empty", quantity: 1 },
+      { gas: "Medical oxygen", quantity: 1 },
     ]),
   });
-  const [oxygen, argon, emptyOxygen] = ids(sent);
+  const [oxygen, argon, smallOxygen] = ids(sent);
   await receive(customer.id, [against(sent, "Medical oxygen", 5), against(sent, "Argon", 1)]);
 
-  // Reordered, a quantity raised, a fill state changed and a line added.
+  // Reordered, a quantity raised and a line added.
   const corrected = await correct(sent, {
     lines: asLines([
       { gas: "Nitrogen", quantity: 3 },
-      { gas: "Medical oxygen", fillState: "empty", quantity: 1 },
-      { gas: "Argon", fillState: "empty", quantity: 4 },
-      { gas: "Medical oxygen", fillState: "filled", quantity: 6 },
+      { gas: "Medical oxygen", quantity: 1 },
+      { gas: "Argon", quantity: 4 },
+      { gas: "Medical oxygen", quantity: 6 },
     ]),
   });
 
-  expect(ids(corrected).slice(1)).toEqual([emptyOxygen, argon, oxygen]);
+  expect(ids(corrected).slice(1)).toEqual([smallOxygen, argon, oxygen]);
   expect(ids(sent)).not.toContain(ids(corrected)[0]);
   expect(await pending(customer.id)).toMatchObject([
     { gas: { name: "Nitrogen" }, returned: 0, pending: 3 },
@@ -679,8 +679,8 @@ test("a line with returns is kept before one without, however alike the other is
   const { customer, dispatch, receive, against, correct, asLines } = await start();
   const sent = await dispatch(customer.id, {
     lines: asLines([
-      { gas: "Medical oxygen", fillState: "empty", quantity: 5 },
-      { gas: "Medical oxygen", fillState: "filled", quantity: 5 },
+      { gas: "Medical oxygen", quantity: 5 },
+      { gas: "Medical oxygen", quantity: 3 },
     ]),
   });
   // Matched to the first line of the gas.
@@ -688,36 +688,25 @@ test("a line with returns is kept before one without, however alike the other is
 
   // What is left reads as the second line did.
   const corrected = await correct(sent, {
-    lines: asLines([{ gas: "Medical oxygen", fillState: "filled", quantity: 5 }]),
+    lines: asLines([{ gas: "Medical oxygen", quantity: 3 }]),
   });
 
   expect(ids(corrected)).toEqual([ids(sent)[0]]);
 });
 
-test.each([
-  ["quantity", { fillState: "filled", quantity: 4 }],
-  ["fill state", { fillState: "empty", quantity: 3 }],
-] as const)(
-  "a change to the %s of a line stays with that line after lines are added above it",
-  async (_case, change) => {
-    const { customer, dispatch, receive, against, correct, asLines } = await start();
-    const oxygen = (...lines: { fillState: "filled" | "empty"; quantity: number }[]) =>
-      asLines(lines.map((line) => ({ gas: "Medical oxygen", ...line })));
-    const above = { fillState: "filled", quantity: 5 } as const;
-    const sent = await dispatch(customer.id, {
-      lines: oxygen({ fillState: "filled", quantity: 3 }),
-    });
-    await receive(customer.id, [against(sent, "Medical oxygen", 2)]);
-    const added = await correct(sent, {
-      lines: oxygen(above, { fillState: "filled", quantity: 3 }),
-    });
-    expect(ids(added)[1]).toBe(ids(sent)[0]);
+test("a change to the quantity of a line stays with that line after lines are added above it", async () => {
+  const { customer, dispatch, receive, against, correct, asLines } = await start();
+  const oxygen = (...quantities: number[]) =>
+    asLines(quantities.map((quantity) => ({ gas: "Medical oxygen", quantity })));
+  const sent = await dispatch(customer.id, { lines: oxygen(3) });
+  await receive(customer.id, [against(sent, "Medical oxygen", 2)]);
+  const added = await correct(sent, { lines: oxygen(5, 3) });
+  expect(ids(added)[1]).toBe(ids(sent)[0]);
 
-    const changed = await correct(added, { lines: oxygen(above, change) });
+  const changed = await correct(added, { lines: oxygen(5, 4) });
 
-    expect(ids(changed)).toEqual(ids(added));
-  },
-);
+  expect(ids(changed)).toEqual(ids(added));
+});
 
 test.each([
   ["merged into one", [5]],
@@ -846,7 +835,7 @@ test("a gas cannot be lowered below what has been returned of it", async () => {
     {
       lines: agency.asLines([
         { gas: "Medical oxygen", quantity: 1 },
-        { gas: "Medical oxygen", fillState: "empty", quantity: 1 },
+        { gas: "Medical oxygen", quantity: 1 },
         { gas: "Argon", quantity: 2 },
       ]),
     },

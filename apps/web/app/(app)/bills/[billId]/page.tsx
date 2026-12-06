@@ -23,6 +23,7 @@ import { formatDate, formatMoment } from "@/lib/dates";
 import { BILLS_PATH, correctBillPath, NEW_BILL_PATH, OPENING_STOCK_PATH } from "@/lib/routes";
 import { DetailList, Lines, movementDetails, Typed } from "./bill-parts";
 import { CancelBill } from "./cancel-bill";
+import { Empties } from "./empties";
 import { Returns } from "./returns";
 import { Versions } from "./versions";
 
@@ -89,7 +90,9 @@ export default async function BillPage({ params }: { params: Promise<{ billId: s
       </PageHeading>
       {bill.cancellation && <Cancelled cancellation={bill.cancellation} />}
       <Details bill={bill} />
-      <Lines lines={bill.lines} />
+      {/* A challan written only to take empties back sent nothing. */}
+      {(bill.lines.length > 0 || !bill.empties) && <Lines lines={bill.lines} />}
+      {bill.empties && <Empties empties={bill.empties} />}
       {bill.returns && <Returns returns={bill.returns} />}
       {bill.lastCorrection && (
         <Versions

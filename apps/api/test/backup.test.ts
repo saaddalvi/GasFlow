@@ -202,7 +202,7 @@ test("the file shows each bill with its parties, lines and notes", async () => {
     notes: "Gate pass taken.\nPay on Friday.",
     lines: asLines([
       { gas: "Argon", quantity: 2 },
-      { gas: "Medical oxygen", fillState: "empty", quantity: 1 },
+      { gas: "Medical oxygen", quantity: 1 },
     ]),
   });
   const { id } = await receive(customer.id, [against(sent, "Argon", 1)], { slipNumber: "S-9" });
@@ -221,7 +221,7 @@ test("the file shows each bill with its parties, lines and notes", async () => {
       "Challan 4501 Dispatch",
       `${shop.name} → City Hospital`,
       // In the order of the lines.
-      "Argon 2 filled Medical oxygen 1 empty",
+      "Argon 2 filled Medical oxygen 1 filled",
       "Gate pass taken. Pay on Friday.",
     ],
   ]);

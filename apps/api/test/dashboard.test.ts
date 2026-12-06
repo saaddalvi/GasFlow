@@ -346,8 +346,17 @@ test("with nothing pending, the pending returns figures are all none", async () 
 
 test("counts below zero are counted at the shop and with parties", async () => {
   const agency = await startDashboard();
-  const { addParty, asLines, dispatch, receive, unmatchedRow, refillerReturn, dashboard, get } =
-    agency;
+  const {
+    addParty,
+    asLines,
+    dispatch,
+    send,
+    receive,
+    unmatchedRow,
+    refillerReturn,
+    dashboard,
+    get,
+  } = agency;
   const hospital = await addParty("customer", "City Hospital");
   const clinic = await addParty("customer", "Lake Clinic");
   const refiller = await addParty("refiller", "Zenith Gases");
@@ -360,7 +369,7 @@ test("counts below zero are counted at the shop and with parties", async () => {
   // Filled nitrogen comes from a refiller who was sent none.
   await refillerReturn(refiller.id, { lines: asLines([{ gas: "Nitrogen", quantity: 3 }]) });
   // A second fill state of a gas at the shop, below zero by itself.
-  await dispatch(clinic.id, {
+  await send(refiller.id, {
     lines: asLines([{ gas: "Medical oxygen", fillState: "empty", quantity: 1 }]),
   });
   // A bill dated after today has taken nothing yet.

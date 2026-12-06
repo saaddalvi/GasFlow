@@ -1,6 +1,7 @@
 import type {
   Bill,
   BillReturns,
+  ChallanEmpties,
   ClearingType,
   ClosedRowList,
   ClosedRowListQuery,
@@ -90,6 +91,29 @@ export function findClearableLines(
       FROM lines c JOIN gases g ON g.id = c.gas_id
      WHERE c.customer_id = ${customerId}::uuid
        AND c.bill_id = ANY(${billIds}::uuid[])
+     ORDER BY ${OLDEST_FIRST}, c.line_no
+  `;
+}
+
+/**
+ * The lines of the customer's dispatch bills and opening stock, dated on or before
+ * the date and not the bill excluded, that still have cylinders pending: the oldest
+ * bill first and each bill's lines in their order on it.
+ */
+export function findLinesToClear(
+  tx: Transaction,
+  customerId: string,
+  date: string,
+  excludedBillId: string,
+): Promise<{ lineId: string; gasId: string; pending: number }[]> {
+  return tx.$queryRaw<{ lineId: string; gasId: string; pending: number }[]>`
+    WITH lines AS (${CLEARABLE_LINES})
+    SELECT c.line_id AS "lineId", c.gas_id AS "gasId", c.pending
+      FROM lines c
+     WHERE c.customer_id = ${customerId}::uuid
+       AND c.date <= ${date}::date
+       AND c.bill_id <> ${excludedBillId}::uuid
+       AND c.pending > 0
      ORDER BY ${OLDEST_FIRST}, c.line_no
   `;
 }
@@ -360,7 +384,8 @@ export async function getBillReturns(
 ): Promise<BillReturns | null> {
   // The same bills as CLEARABLE_LINES.
   const sends = type === "dispatch" || type === "opening_stock";
-  if (!sends || status !== "posted" || toParty?.type !== "customer") {
+  // A challan that only took empties back sent nothing, so has nothing pending.
+  if (!sends || status !== "posted" || toParty?.type !== "customer" || lines.length === 0) {
     return null;
   }
   const allocations = await db.allocation.findMany({
@@ -456,6 +481,77 @@ function addUp(totals: Quantities, quantities: Quantities): Quantities {
     }
   }
   return totals;
+}
+
+/**
+ * What a posted challan's empties did, or null if it took none back: for each gas,
+ * the bills they cleared, the oldest first, and how many cleared none.
+ */
+export async function getChallanEmpties(
+  db: Database,
+  challanId: string,
+): Promise<ChallanEmpties | null> {
+  const returned = await db.bill.findFirst({
+    where: { challanId, status: "posted" },
+    select: {
+      id: true,
+      lines: {
+        select: {
+          quantity: true,
+          gas: { select: { id: true, name: true } },
+          clears: {
+            select: {
+              quantity: true,
+              clearedLine: {
+                select: {
+                  bill: {
+                    select: { id: true, type: true, number: true, date: true, enteredAt: true },
+                  },
+                },
+              },
+            },
+          },
+        },
+        orderBy: { lineNo: "asc" },
+      },
+    },
+  });
+  if (!returned) {
+    return null;
+  }
+  const gases = returned.lines.map(({ gas, quantity, clears }) => {
+    const cleared = new Map<
+      string,
+      { bill: (typeof clears)[number]["clearedLine"]["bill"]; quantity: number }
+    >();
+    for (const { quantity: used, clearedLine } of clears) {
+      const { bill } = clearedLine;
+      cleared.set(bill.id, { bill, quantity: (cleared.get(bill.id)?.quantity ?? 0) + used });
+    }
+    const matched = [...cleared.values()].sort(
+      (one, other) =>
+        one.bill.date.getTime() - other.bill.date.getTime() ||
+        Number(other.bill.type === "opening_stock") - Number(one.bill.type === "opening_stock") ||
+        one.bill.enteredAt.getTime() - other.bill.enteredAt.getTime() ||
+        one.bill.id.localeCompare(other.bill.id),
+    );
+    return {
+      gas,
+      empty: quantity,
+      cleared: matched.map(({ bill: { id, type, number }, quantity: used }) => ({
+        // Only dispatch bills and opening stock are cleared.
+        bill: { id, type: type as "dispatch" | "opening_stock", number },
+        quantity: used,
+      })),
+      unmatched: quantity - matched.reduce((sum, { quantity: used }) => sum + used, 0),
+    };
+  });
+  return {
+    returnId: returned.id,
+    quantity: gases.reduce((sum, gas) => sum + gas.empty, 0),
+    unmatched: gases.reduce((sum, gas) => sum + gas.unmatched, 0),
+    gases,
+  };
 }
 
 async function refuseUnknownCustomer(db: Database, customerId: string): Promise<void> {

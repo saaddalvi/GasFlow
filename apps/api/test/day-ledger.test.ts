@@ -140,7 +140,7 @@ test("each day closes as the next one opens, and as the stock report shows the s
   await dispatch(customer.id, { date: START_DATE });
   const sent = await dispatch(customer.id, {
     date: "2026-11-02",
-    lines: asLines([{ gas: "Argon", fillState: "empty", quantity: 2 }]),
+    lines: asLines([{ gas: "Argon", quantity: 2 }]),
   });
   // More filled cylinders go out than the shop has, so a count is below zero.
   await dispatch(customer.id, { date: "2026-11-03" });
@@ -177,7 +177,12 @@ test("each day closes as the next one opens, and as the stock report shows the s
         .sort(),
     );
   }
-  expect(closedWith).toEqual(["Argon defective 1", "Argon empty 1", "Medical oxygen filled 1"]);
+  expect(closedWith).toEqual([
+    "Argon defective 1",
+    "Argon empty 3",
+    "Argon filled -2",
+    "Medical oxygen filled 1",
+  ]);
 });
 
 test("each table adds up its gases into a total", async () => {
@@ -223,8 +228,8 @@ test("filled and empty have a table even on a day with none of either", async ()
 
 test("defective has a table only on days it is used", async () => {
   const agency = await startLedger();
-  const { addParty, asLines, dispatch, ledger } = agency;
-  const customer = await addParty("customer", "City Hospital");
+  const { addParty, asLines, send, ledger } = agency;
+  const refiller = await addParty("refiller", "Zenith Gases");
   const defective = asLines([{ gas: "Argon", fillState: "defective", quantity: 2 }]);
   const tablesOn = async (date: string) =>
     (await ledger(`date=${date}`)).tables.map((table) => table.fillState);
@@ -234,7 +239,7 @@ test("defective has a table only on days it is used", async () => {
     agency.admin,
   );
   expect(added.statusCode).toBe(201);
-  await dispatch(customer.id, { date: "2026-11-10", lines: defective });
+  await send(refiller.id, { date: "2026-11-10", lines: defective });
 
   expect(await tablesOn("2026-11-09")).toEqual(["filled", "empty"]);
   expect(await tablesOn("2026-11-10")).toEqual(["filled", "empty", "defective"]);

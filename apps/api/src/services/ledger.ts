@@ -14,6 +14,7 @@ import {
   type NewBillLine,
   type NewCancellation,
   type NewCustomerWriteOff,
+  type NewDispatchLine,
   type NewMatch,
   type NewOpeningStock,
   type NewReturn,
@@ -32,6 +33,7 @@ import { lockParty } from "./parties";
 import {
   findAllocationsToBill,
   findClearableLines,
+  findLinesToClear,
   findPendingRows,
   type AllocationToBill,
   type ClearableLine,
@@ -117,7 +119,8 @@ export async function enterBill(
   staff: Staff,
   bill: NewBill,
 ): Promise<string> {
-  const { type, date, notes, lines } = bill;
+  const { type, date, notes } = bill;
+  const lines = filledLines(bill);
   const notAllowed = whyNotEnter(type, staff);
   if (notAllowed) {
     throw new Refusal(403, notAllowed);
@@ -128,7 +131,7 @@ export async function enterBill(
     if (partyId) {
       refuseUnusableParty(await lockParty(tx, partyId), named);
     }
-    await refuseUnusableGases(tx, lines);
+    await refuseUnusableGases(tx, bill.lines);
     const saved = await tx.bill.create({
       data: {
         type,
@@ -144,6 +147,14 @@ export async function enterBill(
       },
       select: { id: true },
     });
+    if (bill.type === "dispatch") {
+      await takeBackEmpties(tx, clock, staff, {
+        challanId: saved.id,
+        customerId: bill.customerId,
+        date,
+        empties: emptiesOf(bill.lines),
+      });
+    }
     return saved.id;
   });
   return refusingTakenNumber(save, numbering);
@@ -194,10 +205,22 @@ export function correctBill(
         refuseUnusableParty(parties.get(entry.partyId)!, entry.named);
       }
     }
+    // Matching a challan's empties again is not yet possible.
+    if (
+      correction.type === "dispatch" &&
+      (emptiesOf(correction.lines).length > 0 ||
+        (await tx.bill.count({ where: { challanId: billId, status: "posted" } })) > 0)
+    ) {
+      throw new Refusal(
+        409,
+        "A challan that takes back empties cannot be corrected yet. Cancel it and enter it again.",
+      );
+    }
+    const lines = filledLines(correction);
     const gasesOnBill = new Set(bill.lines.map((line) => line.gasId));
     await refuseUnusableGases(
       tx,
-      correction.lines.filter((line) => !gasesOnBill.has(line.gasId)),
+      lines.filter((line) => !gasesOnBill.has(line.gasId)),
     );
     // What is matched to the bill changes only while its party's lock is held, so
     // it is read after.
@@ -205,7 +228,7 @@ export function correctBill(
     refuseContradictingAllocations(pendingBillName(bill), matched, {
       changesParty: concerned !== namedBefore,
       date: entry?.date,
-      lines: correction.lines,
+      lines,
     });
     const earlier = await readContent(tx, billId);
     if (entry) {
@@ -222,7 +245,7 @@ export function correctBill(
         },
       });
     }
-    await replaceLines(tx, billId, correction.lines, matched);
+    await replaceLines(tx, billId, lines, matched);
     // A correction that changes nothing leaves nothing to keep.
     if (!isDeepStrictEqual(await readContent(tx, billId), earlier)) {
       await keepVersion(tx, clock, staff, billId, earlier);
@@ -707,20 +730,26 @@ export function cancelBill(
     if (bill.status === "cancelled") {
       throw new Refusal(409, "This bill has already been cancelled.");
     }
+    if (bill.challanId) {
+      throw new Refusal(
+        409,
+        "These empties were written on a challan. Cancel the challan to cancel them.",
+      );
+    }
     // What is matched to the bill changes only while this lock is held, so it is
     // read after.
     await lockParty(tx, partyConcerned(bill, (await getShop(tx)).id));
     await refuseWhileMatchedTo(tx, billId, bill);
-    await tx.bill.update({
-      where: { id: billId },
-      data: {
-        status: "cancelled",
-        cancelReason: reason,
-        cancelNotes: notes,
-        cancelledById: staff.id,
-        cancelledAt: clock.now(),
-      },
-    });
+    const cancelled = {
+      status: "cancelled",
+      cancelReason: reason,
+      cancelNotes: notes,
+      cancelledById: staff.id,
+      cancelledAt: clock.now(),
+    } as const;
+    await tx.bill.update({ where: { id: billId }, data: cancelled });
+    // A challan's empties go with it, so that the cylinders they cleared are pending again.
+    await tx.bill.updateMany({ where: { challanId: billId, status: "posted" }, data: cancelled });
   });
 }
 
@@ -763,6 +792,7 @@ async function lockBill(tx: Transaction, billId: string) {
       lines: { select: { gasId: true } },
       enteredById: true,
       enteredAt: true,
+      challanId: true,
     },
   });
   if (!bill) {
@@ -983,8 +1013,91 @@ function refuseUnusableParty(
   }
 }
 
+/**
+ * The lines a bill is saved with. A dispatch bill's are what it sends filled; its
+ * empties are saved as its return.
+ */
+function filledLines({ type, lines }: NewBill | BillCorrection): NewBillLine[] {
+  if (type !== "dispatch") {
+    return lines as NewBillLine[];
+  }
+  return (lines as NewDispatchLine[])
+    .filter((line) => line.filled > 0)
+    .map(({ gasId, filled }) => ({ gasId, fillState: "filled", quantity: filled }));
+}
+
+/** The empties on a dispatch bill's lines, for each gas in the order it first appears, none of them nil. */
+function emptiesOf(lines: NewDispatchLine[]): { gasId: string; quantity: number }[] {
+  const totals = new Map<string, number>();
+  for (const { gasId, empty } of lines) {
+    totals.set(gasId, (totals.get(gasId) ?? 0) + empty);
+  }
+  return [...totals]
+    .filter(([, quantity]) => quantity > 0)
+    .map(([gasId, quantity]) => ({ gasId, quantity }));
+}
+
+/**
+ * Saves the empties a customer handed back on a challan as its return, matched to
+ * the customer's oldest pending cylinders of each gas, on bills dated on or before
+ * the challan and never the challan itself. Whatever is beyond what is pending is
+ * left unmatched. The customer is locked already, so what is pending is current.
+ */
+async function takeBackEmpties(
+  tx: Transaction,
+  clock: Clock,
+  staff: Staff,
+  {
+    challanId,
+    customerId,
+    date,
+    empties,
+  }: {
+    challanId: string;
+    customerId: string;
+    date: string;
+    empties: { gasId: string; quantity: number }[];
+  },
+): Promise<void> {
+  if (empties.length === 0) {
+    return;
+  }
+  const pending = await findLinesToClear(tx, customerId, date, challanId);
+  const lines = empties.map(({ gasId, quantity }, index) => {
+    const ofGas = pending
+      .filter((line) => line.gasId === gasId)
+      .map(({ lineId, pending: left }) => ({ lineId, left }));
+    return {
+      gasId,
+      fillState: "empty" as const,
+      quantity,
+      lineNo: index + 1,
+      clears: {
+        create: takeInTurn(ofGas, quantity).map(({ lineId, quantity: used }) => ({
+          clearedLineId: lineId,
+          quantity: used,
+        })),
+      },
+    };
+  });
+  await tx.bill.create({
+    data: {
+      type: "return_from_customer",
+      number: await issueNumber(tx, "RET", date),
+      date: toDatabaseDate(date),
+      fromPartyId: customerId,
+      toPartyId: (await getShop(tx)).id,
+      challanId,
+      enteredById: staff.id,
+      enteredAt: clock.now(),
+      lines: { create: lines },
+    },
+    select: { id: true },
+  });
+}
+
 /** Refuses lines naming a gas that does not exist or is not offered on anything new. */
-async function refuseUnusableGases(tx: Transaction, lines: NewBillLine[]): Promise<void> {
+async function refuseUnusableGases(tx: Transaction, lines: { gasId: string }[]): Promise<void> {
   const ids = [...new Set(lines.map((line) => line.gasId))];
   const gases = await tx.gas.findMany({
     where: { id: { in: ids } },

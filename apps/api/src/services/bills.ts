@@ -16,7 +16,12 @@ import { containing, type Database, type Transaction } from "../database";
 import { fromDatabaseDate, toDatabaseDate } from "../database-date";
 import type { Prisma } from "../generated/prisma/client";
 import { Refusal } from "../refusal";
-import { countDispatchReturns, findPendingDispatchIds, getBillReturns } from "./pending";
+import {
+  countDispatchReturns,
+  findPendingDispatchIds,
+  getBillReturns,
+  getChallanEmpties,
+} from "./pending";
 
 // Reading bills. Only the ledger changes them.
 
@@ -79,6 +84,7 @@ export async function getBill(db: Database, billId: string): Promise<Bill> {
           }
         : null,
     returns: await getBillReturns(db, bill),
+    empties: await getChallanEmpties(db, billId),
   };
 }
 

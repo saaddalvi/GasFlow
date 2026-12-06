@@ -247,11 +247,11 @@ test("each month lists its bills, the oldest first, with the cylinders of each g
   await enter(customer.id, [{ gas: "Argon", quantity: 1 }]);
   const later = await dispatch(customer.id, {
     date: "2026-11-08",
-    // Two fill states of one gas, which a card adds together.
+    // Two lines of one gas, which a card adds together.
     lines: asLines([
       { gas: "Argon", quantity: 2 },
       { gas: "Medical oxygen", quantity: 3 },
-      { gas: "Medical oxygen", fillState: "empty", quantity: 1 },
+      { gas: "Medical oxygen", quantity: 1 },
     ]),
   });
   const back = await receive(customer.id, [against(later, "Argon", 1)], { date: "2026-11-09" });

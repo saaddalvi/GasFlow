@@ -9,15 +9,15 @@ async function start(options?: { startDate: string | null }) {
 }
 
 test("staff save a dispatch bill and see it as it was saved", async () => {
-  const { staff, shop, customer, gas, get, me, asLines, dispatch } = await start();
+  const { staff, shop, customer, gas, get, me, asDispatchLines, dispatch } = await start();
 
   const bill = await dispatch(customer.id, {
     number: " 1234 ",
     date: "2026-11-25",
     notes: "Left with the night nurse.",
-    lines: asLines([
-      { gas: "Medical oxygen", quantity: 5 },
-      { gas: "Argon", fillState: "empty", quantity: 2 },
+    lines: asDispatchLines([
+      { gas: "Medical oxygen", filled: 5 },
+      { gas: "Argon", filled: 2, empty: 0 },
     ]),
   });
 
@@ -31,8 +31,9 @@ test("staff save a dispatch bill and see it as it was saved", async () => {
     notes: "Left with the night nurse.",
     lines: [
       { gas: { id: gas("Medical oxygen").id }, fillState: "filled", quantity: 5 },
-      { gas: { name: "Argon" }, fillState: "empty", quantity: 2 },
+      { gas: { name: "Argon" }, fillState: "filled", quantity: 2 },
     ],
+    empties: null,
     enteredBy: { id: (await me(staff.headers)).id, displayName: "Ravi Shah" },
     enteredAt: "2026-11-26T06:30:00.000Z",
   });
@@ -52,22 +53,20 @@ test("a dispatch needs no notes", async () => {
 });
 
 test("a dispatch moves cylinders from the shop to the customer at once", async () => {
-  const { shop, customer, enter, dispatch, asLines, figures } = await start();
+  const { shop, customer, enter, dispatch, asDispatchLines, figures } = await start();
   await enter(shop.id, [
     { gas: "Medical oxygen", fillState: "filled", quantity: 40 },
     { gas: "Medical oxygen", fillState: "empty", quantity: 12 },
   ]);
 
+  // The customer had none to give back, so the 2 empties come back unmatched.
   await dispatch(customer.id, {
-    lines: asLines([
-      { gas: "Medical oxygen", fillState: "filled", quantity: 5 },
-      { gas: "Medical oxygen", fillState: "empty", quantity: 2 },
-    ]),
+    lines: asDispatchLines([{ gas: "Medical oxygen", filled: 5, empty: 2 }]),
   });
 
   expect(await figures("Medical oxygen")).toMatchObject({
-    shop: { filled: 35, empty: 10, defective: 0 },
-    customers: 7,
+    shop: { filled: 35, empty: 14, defective: 0 },
+    customers: 3,
     total: 52,
   });
 });
@@ -255,9 +254,19 @@ test.each([
   ["long notes", { notes: "x".repeat(1001) }, "Use notes of at most 1000 characters."],
   ["no lines", { lines: [] }, "Add at least one line."],
   [
-    "an empty line",
-    { lines: [{ gasId: NOTHING, fillState: "filled", quantity: 0 }] },
-    "Enter a quantity of 1 or more on each line.",
+    "a line with neither quantity",
+    { lines: [{ gasId: NOTHING, filled: 0, empty: 0 }] },
+    "Enter a filled or an empty quantity on each line.",
+  ],
+  [
+    "a fractional quantity",
+    { lines: [{ gasId: NOTHING, filled: 1.5, empty: 0 }] },
+    "Enter each quantity as a whole number.",
+  ],
+  [
+    "a negative quantity",
+    { lines: [{ gasId: NOTHING, filled: 1, empty: -1 }] },
+    "Enter each quantity as zero or more.",
   ],
 ])("a dispatch with %s is refused", async (_case, change, message) => {
   await expectRefused(await start(), change, 400, message);

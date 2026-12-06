@@ -151,6 +151,12 @@ model Bill {
   writeOffReason WriteOffReason? @map("write_off_reason")
   enteredById    String          @map("entered_by_id") @db.Uuid
   enteredAt      DateTime        @map("entered_at") @db.Timestamptz(3)
+  /// Set on the return that holds a dispatch bill's empties: the dispatch bill, or
+  /// challan, it was written on. A challan has at most one, and a check in the
+  /// migration allows it on returns from customers only.
+  challanId      String?         @unique @map("challan_id") @db.Uuid
+  challan        Bill?           @relation("challan_return", fields: [challanId], references: [id], onDelete: Restrict)
+  challanReturn  Bill?           @relation("challan_return")
   fromParty      Party?          @relation("bills_from", fields: [fromPartyId], references: [id], onDelete: Restrict)
   toParty        Party?          @relation("bills_to", fields: [toPartyId], references: [id], onDelete: Restrict)
   /// These four say who cancelled the bill, when and why. A check in the

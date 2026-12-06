@@ -68,8 +68,8 @@ test("a write-off can clear a whole bill, across its lines of one gas, and no mo
   const twoLines = await dispatch(customer.id, {
     number: "77",
     lines: asLines([
-      { gas: "Argon", fillState: "filled", quantity: 2 },
-      { gas: "Argon", fillState: "empty", quantity: 1 },
+      { gas: "Argon", quantity: 2 },
+      { gas: "Argon", quantity: 1 },
     ]),
   });
 

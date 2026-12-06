@@ -48,8 +48,8 @@ test("a customer holding cylinders cannot be deactivated", async () => {
   await enter(customer.id, [{ gas: "Argon", quantity: 2 }]);
   await dispatch(customer.id, {
     lines: asLines([
-      { gas: "Medical oxygen", fillState: "filled", quantity: 4 },
-      { gas: "Medical oxygen", fillState: "empty", quantity: 1 },
+      { gas: "Medical oxygen", quantity: 4 },
+      { gas: "Medical oxygen", quantity: 1 },
     ]),
   });
 

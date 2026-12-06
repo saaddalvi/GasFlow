@@ -29,6 +29,13 @@ export interface Line {
   quantity: number;
 }
 
+/** One line of a dispatch bill, with the gas named rather than identified. */
+export interface DispatchLine {
+  gas: string;
+  filled?: number;
+  empty?: number;
+}
+
 /**
  * The app set up as an agency would have it, with an admin and a staff member
  * signed in, and the start date set unless told otherwise. Everything is done
@@ -100,6 +107,27 @@ export async function startAgency({ startDate = START_DATE }: { startDate?: stri
       quantity,
     }));
 
+  /** The lines of a dispatch bill as a request carries them. */
+  const asDispatchLines = (lines: DispatchLine[]) =>
+    lines.map(({ gas: name, filled = 0, empty = 0 }) => ({ gasId: gas(name).id, filled, empty }));
+
+  /**
+   * A dispatch bill's lines as a request carries them, from lines written as for
+   * any other bill, which can only be filled. Lines already carrying a filled and
+   * an empty quantity are left as they are.
+   */
+  function dispatchLines(lines: unknown) {
+    return (lines as Record<string, unknown>[]).map((line) => {
+      if (!("quantity" in line)) {
+        return line;
+      }
+      if (line.fillState !== "filled") {
+        throw new Error("A dispatch line cannot be empty or defective. Give it an empty quantity.");
+      }
+      return { gasId: line.gasId, filled: line.quantity, empty: 0 };
+    });
+  }
+
   /** Asks to enter a party's opening stock, as the admin unless told otherwise. */
   const postOpeningStock = (payload: object, { headers } = admin) =>
     app.inject({ method: "POST", url: "/api/opening-stock", headers, payload });
@@ -153,14 +181,15 @@ export async function startAgency({ startDate = START_DATE }: { startDate?: stri
    */
   function dispatchFor(customerId: string, change: object = {}) {
     billsNumbered += 1;
-    return {
+    const payload = {
       type: "dispatch",
       number: String(1000 + billsNumbered),
       date: "2026-11-26",
       customerId,
-      lines: asLines([{ gas: "Medical oxygen", quantity: 5 }]),
+      lines: asDispatchLines([{ gas: "Medical oxygen", filled: 5, empty: 0 }]),
       ...change,
     };
+    return { ...payload, lines: dispatchLines(payload.lines) };
   }
 
   /** Saves a bill, expecting it to be saved. */
@@ -303,15 +332,16 @@ export async function startAgency({ startDate = START_DATE }: { startDate?: stri
    * lines. A test changes whatever it corrects.
    */
   function correctionFor(bill: Bill, change: object = {}) {
-    const lines = bill.lines.map(({ gas: { id }, fillState, quantity }) => ({
-      gasId: id,
-      fillState,
-      quantity,
-    }));
+    const lines = bill.lines.map(({ gas: { id }, fillState, quantity }) =>
+      bill.type === "dispatch"
+        ? { gasId: id, filled: quantity, empty: 0 }
+        : { gasId: id, fillState, quantity },
+    );
     if (bill.type === "opening_stock") {
       return { type: bill.type, lines, ...change };
     }
     const { type, number, date, writeOffReason, notes } = bill;
+    const corrected = { lines, ...change } as { lines: unknown };
     return {
       type,
       number,
@@ -319,8 +349,8 @@ export async function startAgency({ startDate = START_DATE }: { startDate?: stri
       ...namedOn(bill),
       writeOffReason,
       notes,
-      lines,
       ...change,
+      lines: type === "dispatch" ? dispatchLines(corrected.lines) : corrected.lines,
     };
   }
 
@@ -455,6 +485,7 @@ export async function startAgency({ startDate = START_DATE }: { startDate?: stri
     held,
     deactivate,
     asLines,
+    asDispatchLines,
     postOpeningStock,
     enter,
     postBill,

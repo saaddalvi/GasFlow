@@ -31,7 +31,7 @@ test("every pending bill and gas is listed with its customer, the longest out fi
     lines: asLines([
       { gas: "Medical oxygen", fillState: "filled", quantity: 4 },
       { gas: "Argon", quantity: 2 },
-      { gas: "Medical oxygen", fillState: "empty", quantity: 1 },
+      { gas: "Medical oxygen", quantity: 1 },
     ]),
   });
   const opening = await enter(customer.id, [{ gas: "Nitrogen", quantity: 7 }]);

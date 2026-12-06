@@ -58,7 +58,7 @@ test("a party's holding is listed by gas, whatever the fill state", async () => 
   const sent = await dispatch(customer.id, {
     lines: asLines([
       { gas: "Medical oxygen", fillState: "filled", quantity: 4 },
-      { gas: "Medical oxygen", fillState: "empty", quantity: 1 },
+      { gas: "Medical oxygen", quantity: 1 },
     ]),
   });
   await receive(customer.id, [against(sent, "Medical oxygen", 3, { fillState: "defective" })]);
@@ -233,7 +233,7 @@ test("the daily summary has a row for each day cylinders moved, the newest first
     lines: asLines([
       { gas: "Argon", quantity: 3 },
       { gas: "Medical oxygen", fillState: "filled", quantity: 3 },
-      { gas: "Medical oxygen", fillState: "empty", quantity: 1 },
+      { gas: "Medical oxygen", quantity: 1 },
     ]),
   });
   await dispatch(customer.id, { date: "2026-11-12" });

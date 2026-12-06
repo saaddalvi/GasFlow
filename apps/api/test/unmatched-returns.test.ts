@@ -336,8 +336,8 @@ test("a match may take unmatched cylinders of several fill states across a bill'
   const missing = await dispatch(customer.id, {
     date: "2026-11-11",
     lines: asLines([
-      { gas: "Argon", fillState: "filled", quantity: 1 },
-      { gas: "Argon", fillState: "empty", quantity: 6 },
+      { gas: "Argon", quantity: 1 },
+      { gas: "Argon", quantity: 6 },
     ]),
   });
 
