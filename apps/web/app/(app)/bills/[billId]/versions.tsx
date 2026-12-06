@@ -73,6 +73,14 @@ function Version({
           ]}
         />
         <Lines lines={lines} />
+        {content.emptiesReturned.length > 0 && (
+          <DetailList
+            details={content.emptiesReturned.map(({ gas, quantity }) => [
+              `${gas.name} empty returned`,
+              String(quantity),
+            ])}
+          />
+        )}
       </div>
     </details>
   );

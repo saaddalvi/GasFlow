@@ -46,7 +46,10 @@ export default async function CorrectBillPage({ params }: { params: Promise<{ bi
             today,
             // What the bill already names stays on offer, though no longer in use.
             gases: gases.gases.filter(
-              (gas) => gas.active || bill.lines.some((line) => line.gas.id === gas.id),
+              (gas) =>
+                gas.active ||
+                bill.lines.some((line) => line.gas.id === gas.id) ||
+                bill.empties?.gases.some((returned) => returned.gas.id === gas.id),
             ),
           },
         }

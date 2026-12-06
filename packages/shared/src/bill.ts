@@ -261,6 +261,13 @@ export const billContentSchema = z.object({
   /** Set on write-offs, and only on those. Versions kept before there were any lack it. */
   writeOffReason: writeOffReasonSchema.nullable().default(null),
   lines: z.array(billLineSchema),
+  /**
+   * The empties a dispatch bill took back, per gas, as they were saved with it.
+   * Versions kept before challans took empties back lack them.
+   */
+  emptiesReturned: z
+    .array(z.object({ gas: gasSchema.pick({ id: true, name: true }), quantity: z.int().positive() }))
+    .default([]),
 });
 
 export type BillContent = z.infer<typeof billContentSchema>;
@@ -277,7 +284,7 @@ export const billVersionSchema = billContentSchema.extend({
 export type BillVersion = z.infer<typeof billVersionSchema>;
 
 /** A bill with everything on it. */
-export const billSchema = billContentSchema.extend({
+export const billSchema = billContentSchema.omit({ emptiesReturned: true }).extend({
   id: z.uuid(),
   type: billTypeSchema,
   /** The paper return slip's number, if one was noted on a return. */

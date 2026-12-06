@@ -4,14 +4,14 @@
 
 **Blocked by:** 03: Dispatch lines take back empties.
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Correcting a challan drops its return's matches and matches the corrected empties again at the corrected customer and date
-- [ ] Correcting a challan to a different customer leaves the first customer's earlier bills pending again and clears the new customer's
-- [ ] A correction is refused, with links, when it would leave less sent on the challan than has been returned or written off against it
-- [ ] Cancelling a challan cancels its return with the same reason, and pending is restored on the bills it had cleared
-- [ ] Cancelling a challan is refused, with links, while returns or write-offs are matched to its filled cylinders
-- [ ] The challan's return is refused if corrected or cancelled directly, with a pointer to the challan
-- [ ] The kept earlier version of a corrected challan includes its empties
-- [ ] The correct-bill form shows and edits both quantities for a dispatch
-- [ ] API tests cover re-matching, a changed customer or date, refusals and cancel restoring pending
+- [x] Correcting a challan drops its return's matches and matches the corrected empties again at the corrected customer and date
+- [x] Correcting a challan to a different customer leaves the first customer's earlier bills pending again and clears the new customer's
+- [x] A correction is refused, with links, when it would leave less sent on the challan than has been returned or written off against it
+- [x] Cancelling a challan cancels its return with the same reason, and pending is restored on the bills it had cleared
+- [x] Cancelling a challan is refused, with links, while returns or write-offs are matched to its filled cylinders
+- [x] The challan's return is refused if corrected or cancelled directly, with a pointer to the challan
+- [x] The kept earlier version of a corrected challan includes its empties
+- [x] The correct-bill form shows and edits both quantities for a dispatch
+- [x] API tests cover re-matching, a changed customer or date, refusals and cancel restoring pending

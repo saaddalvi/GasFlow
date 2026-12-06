@@ -332,11 +332,18 @@ export async function startAgency({ startDate = START_DATE }: { startDate?: stri
    * lines. A test changes whatever it corrects.
    */
   function correctionFor(bill: Bill, change: object = {}) {
-    const lines = bill.lines.map(({ gas: { id }, fillState, quantity }) =>
-      bill.type === "dispatch"
-        ? { gasId: id, filled: quantity, empty: 0 }
-        : { gasId: id, fillState, quantity },
-    );
+    const lines: { gasId: string; filled?: number; empty?: number; [key: string]: unknown }[] =
+      bill.lines.map(({ gas: { id }, fillState, quantity }) =>
+        bill.type === "dispatch"
+          ? { gasId: id, filled: quantity, empty: 0 }
+          : { gasId: id, fillState, quantity },
+      );
+    // A challan keeps the empties it took back, on its lines or, failing one, on a line of its own.
+    for (const { gas, empty } of bill.empties?.gases ?? []) {
+      const line = lines.find((other) => other.gasId === gas.id);
+      if (line) line.empty = empty;
+      else lines.push({ gasId: gas.id, filled: 0, empty });
+    }
     if (bill.type === "opening_stock") {
       return { type: bill.type, lines, ...change };
     }

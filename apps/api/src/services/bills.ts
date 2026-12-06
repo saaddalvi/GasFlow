@@ -99,7 +99,16 @@ export async function readContent(tx: Transaction, billId: string): Promise<Bill
     ...(await tx.bill.findUniqueOrThrow({ where, select: { fromParty } })),
     ...(await tx.bill.findUniqueOrThrow({ where, select: { toParty } })),
   };
-  return billContentSchema.parse(asReported(bill));
+  const returned = await tx.bill.findFirst({
+    where: { challanId: billId, status: "posted" },
+    select: {
+      lines: {
+        select: { quantity: true, gas: { select: { id: true, name: true } } },
+        orderBy: { lineNo: "asc" },
+      },
+    },
+  });
+  return billContentSchema.parse({ ...asReported(bill), emptiesReturned: returned?.lines ?? [] });
 }
 
 /** One page of the bills, of either status unless one is asked for, the newest first. */

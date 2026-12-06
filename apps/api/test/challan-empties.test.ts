@@ -296,15 +296,140 @@ test("cancelling a challan cancels its empties and its cylinders are pending aga
   expect((await unmatchedList()).rows).toEqual([]);
 });
 
-test("a challan that took back empties cannot be corrected yet", async () => {
-  const { challan, oxygen, correctionFor, postCorrection, admin, viewBill } = await start();
-  const saved = await challan(oxygen(5, 2));
+test("correcting a challan matches its empties again from scratch", async () => {
+  const { customer, challan, oxygen, correct, viewBill, pending, figures } = await start();
+  const first = await challan(oxygen(6, 0), { date: "2026-11-02" });
+  const second = await challan(oxygen(4, 0), { date: "2026-11-03" });
+  const saved = await challan(oxygen(10, 5), { date: "2026-11-10" });
+
+  const corrected = await correct(saved, {
+    lines: [{ gasId: saved.lines[0]!.gas.id, filled: 10, empty: 8 }],
+  });
+  // It is the same return, matched again.
+  expect(corrected.empties?.returnId).toBe(saved.empties!.returnId);
+
+  expect(corrected.empties).toMatchObject({
+    quantity: 8,
+    unmatched: 0,
+    gases: [
+      {
+        cleared: [
+          { bill: { id: first.id }, quantity: 6 },
+          { bill: { id: second.id }, quantity: 2 },
+        ],
+      },
+    ],
+  });
+  expect(await pending(customer.id, "2026-11-10")).toMatchObject([
+    { bill: { id: second.id }, pending: 2 },
+    { bill: { id: saved.id }, pending: 10 },
+  ]);
+  expect(await figures("Medical oxygen")).toMatchObject({ customers: 12 });
+  // The version kept says what the empties were.
+  expect((await viewBill(saved.id)).earlierVersions).toMatchObject([
+    { emptiesReturned: [{ gas: { name: "Medical oxygen" }, quantity: 5 }] },
+  ]);
+});
+
+test("correcting a challan to take back no empties frees what they cleared", async () => {
+  const { customer, challan, oxygen, correct, pending, unmatchedList } = await start();
+  const first = await challan(oxygen(3, 0), { date: "2026-11-02" });
+  const saved = await challan(oxygen(2, 5), { date: "2026-11-10" });
+  expect((await unmatchedList()).rows).toHaveLength(1);
+
+  const corrected = await correct(saved, {
+    lines: [{ gasId: saved.lines[0]!.gas.id, filled: 2, empty: 0 }],
+  });
+
+  expect(corrected.empties).toBeNull();
+  expect(await pending(customer.id, "2026-11-10")).toMatchObject([
+    { bill: { id: first.id }, pending: 3 },
+    { bill: { id: saved.id }, pending: 2 },
+  ]);
+  expect((await unmatchedList()).rows).toEqual([]);
+});
+
+test("correcting a challan's customer or date moves what its empties clear", async () => {
+  const { customer, challan, oxygen, correct, pending, addParty } = await start();
+  const other = await addParty("customer", "Town Clinic");
+  const mine = await challan(oxygen(4, 0), { date: "2026-11-02" });
+  const theirs = await challan(oxygen(3, 0), { date: "2026-11-04" }, other.id);
+  const saved = await challan(oxygen(0, 4), { date: "2026-11-10" });
+  expect(await pending(customer.id)).toEqual([]);
+
+  const moved = await correct(saved, { customerId: other.id });
+
+  expect(moved.empties?.gases[0]).toMatchObject({
+    cleared: [{ bill: { id: theirs.id }, quantity: 3 }],
+    unmatched: 1,
+  });
+  expect(await pending(customer.id)).toMatchObject([{ bill: { id: mine.id }, pending: 4 }]);
+  expect(await pending(other.id)).toEqual([]);
+
+  // Dated before the other customer's bill, it can no longer clear it.
+  const earlier = await correct(moved, { date: "2026-11-03" });
+  expect(earlier.empties?.gases[0]).toMatchObject({ cleared: [], unmatched: 4 });
+  expect(await pending(other.id)).toMatchObject([{ bill: { id: theirs.id }, pending: 3 }]);
+});
+
+test("a correction that leaves less sent than was returned against it is refused with links", async () => {
+  const { challan, oxygen, postCorrection, correctionFor, admin, viewBill } = await start();
+  const sent = await challan(oxygen(6, 0), { date: "2026-11-02" });
+  const later = await challan(oxygen(0, 4), { date: "2026-11-05" });
 
   const response = await postCorrection(
-    saved,
-    correctionFor(await viewBill(saved.id), { notes: "Typo" }),
+    sent,
+    correctionFor(await viewBill(sent.id), {
+      lines: [{ gasId: sent.lines[0]!.gas.id, filled: 3, empty: 0 }],
+    }),
     admin,
   );
 
   expect(response.statusCode).toBe(409);
+  expect(response.json().blockingBills).toMatchObject([{ id: later.empties!.returnId }]);
+});
+
+test("a challan's empties cannot be corrected on their own", async () => {
+  const { challan, oxygen, postCorrection, correctionFor, admin } = await start();
+  const saved = await challan(oxygen(5, 2));
+
+  const response = await postCorrection(
+    { id: saved.empties!.returnId },
+    correctionFor(saved),
+    admin,
+  );
+
+  expect(response.statusCode).toBe(409);
+  expect(response.json().message).toMatch(/challan/i);
+});
+
+test("cancelling a challan is refused while returns are matched to its cylinders", async () => {
+  const { challan, oxygen, postCancel, admin, viewBill } = await start();
+  const sent = await challan(oxygen(6, 0), { date: "2026-11-02" });
+  const later = await challan(oxygen(0, 4), { date: "2026-11-05" });
+
+  const response = await postCancel(sent, undefined, admin);
+
+  expect(response.statusCode).toBe(409);
+  expect(response.json().blockingBills).toMatchObject([{ id: later.empties!.returnId }]);
+  expect((await viewBill(sent.id)).status).toBe("posted");
+});
+
+test("a correction cannot add empties of a gas that does not exist", async () => {
+  const { challan, oxygen, postCorrection, correctionFor, admin, viewBill } = await start();
+  const saved = await challan(oxygen(5, 0));
+
+  const response = await postCorrection(
+    saved,
+    correctionFor(await viewBill(saved.id), {
+      lines: [
+        { gasId: saved.lines[0]!.gas.id, filled: 5, empty: 0 },
+        { gasId: "7d1f6a2e-0000-4000-8000-000000000000", filled: 0, empty: 2 },
+      ],
+    }),
+    admin,
+  );
+
+  expect(response.statusCode).toBe(404);
+  expect((await viewBill(saved.id)).empties).toBeNull();
 });

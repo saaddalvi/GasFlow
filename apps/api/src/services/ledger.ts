@@ -183,6 +183,12 @@ export function correctBill(
     if (notAllowed) {
       throw new Refusal(403, notAllowed);
     }
+    if (bill.challanId) {
+      throw new Refusal(
+        409,
+        "These empties were written on a challan. Correct the challan to change them.",
+      );
+    }
     const uncorrectable = whyUncorrectable(bill);
     if (uncorrectable) {
       throw new Refusal(409, uncorrectable);
@@ -205,22 +211,21 @@ export function correctBill(
         refuseUnusableParty(parties.get(entry.partyId)!, entry.named);
       }
     }
-    // Matching a challan's empties again is not yet possible.
-    if (
-      correction.type === "dispatch" &&
-      (emptiesOf(correction.lines).length > 0 ||
-        (await tx.bill.count({ where: { challanId: billId, status: "posted" } })) > 0)
-    ) {
-      throw new Refusal(
-        409,
-        "A challan that takes back empties cannot be corrected yet. Cancel it and enter it again.",
-      );
-    }
     const lines = filledLines(correction);
     const gasesOnBill = new Set(bill.lines.map((line) => line.gasId));
+    const gasesReturned = new Set(
+      (
+        await tx.billLine.findMany({
+          where: { bill: { challanId: billId } },
+          select: { gasId: true },
+        })
+      ).map((line) => line.gasId),
+    );
     await refuseUnusableGases(
       tx,
-      lines.filter((line) => !gasesOnBill.has(line.gasId)),
+      (correction.type === "dispatch" ? correction.lines : lines).filter(
+        (line) => !gasesOnBill.has(line.gasId) && !gasesReturned.has(line.gasId),
+      ),
     );
     // What is matched to the bill changes only while its party's lock is held, so
     // it is read after.
@@ -246,6 +251,17 @@ export function correctBill(
       });
     }
     await replaceLines(tx, billId, lines, matched);
+    if (correction.type === "dispatch") {
+      // Its empties are matched again from scratch, as if newly saved.
+      const kept = await dropChallanEmpties(tx, billId);
+      await takeBackEmpties(tx, clock, staff, {
+        challanId: billId,
+        kept,
+        customerId: correction.customerId,
+        date: correction.date,
+        empties: emptiesOf(correction.lines),
+      });
+    }
     // A correction that changes nothing leaves nothing to keep.
     if (!isDeepStrictEqual(await readContent(tx, billId), earlier)) {
       await keepVersion(tx, clock, staff, billId, earlier);
@@ -1049,17 +1065,23 @@ async function takeBackEmpties(
   staff: Staff,
   {
     challanId,
+    kept = null,
     customerId,
     date,
     empties,
   }: {
     challanId: string;
+    /** The challan's return from before a correction, emptied, which is reused if it takes back any. */
+    kept?: string | null;
     customerId: string;
     date: string;
     empties: { gasId: string; quantity: number }[];
   },
 ): Promise<void> {
   if (empties.length === 0) {
+    if (kept) {
+      await tx.bill.delete({ where: { id: kept } });
+    }
     return;
   }
   const pending = await findLinesToClear(tx, customerId, date, challanId);
@@ -1080,6 +1102,14 @@ async function takeBackEmpties(
       },
     };
   });
+  if (kept) {
+    // Its number and who entered it stay, as for any corrected bill.
+    await tx.bill.update({
+      where: { id: kept },
+      data: { date: toDatabaseDate(date), fromPartyId: customerId, lines: { create: lines } },
+    });
+    return;
+  }
   await tx.bill.create({
     data: {
       type: "return_from_customer",
@@ -1094,6 +1124,19 @@ async function takeBackEmpties(
     },
     select: { id: true },
   });
+}
+
+/**
+ * Takes back what a challan's return cleared, so that those cylinders are pending
+ * again, and empties the return of its lines. Gives the return's id, if there is one.
+ */
+async function dropChallanEmpties(tx: Transaction, challanId: string): Promise<string | null> {
+  const returned = await tx.bill.findFirst({ where: { challanId }, select: { id: true } });
+  if (returned) {
+    await tx.allocation.deleteMany({ where: { clearingLine: { billId: returned.id } } });
+    await tx.billLine.deleteMany({ where: { billId: returned.id } });
+  }
+  return returned?.id ?? null;
 }
 
 /** Refuses lines naming a gas that does not exist or is not offered on anything new. */
