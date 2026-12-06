@@ -226,7 +226,7 @@ test("a cancelled dispatch bill has nothing pending and takes no part in any fig
   expect(await returnCustomers()).toMatchObject({ customers: [{ pending: 0 }] });
   expect((await viewBill(sent.id)).returns).toBeNull();
   const use = await get("/api/bills/number-use?number=1234");
-  expect(use.json()).toEqual({ usedBy: null });
+  expect(use.json()).toEqual({ usedBy: [] });
 });
 
 test("cancelled opening stock leaves the list and every figure, and can be entered again", async () => {

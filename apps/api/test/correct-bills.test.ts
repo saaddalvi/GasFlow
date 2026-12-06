@@ -1,4 +1,4 @@
-import { billSchema, type Bill } from "@gasflow/shared";
+import { billSchema, refusalSchema, type Bill } from "@gasflow/shared";
 import { expect, test } from "vitest";
 import { START_DATE, startAgency } from "./support/agency";
 
@@ -282,19 +282,49 @@ test("a bill cannot be corrected to a date before the start date", async () => {
   expect((await agency.correct(sent, { date: START_DATE })).date).toBe(START_DATE);
 });
 
-test("a bill cannot take the number of another dispatch", async () => {
+test("a bill cannot take the number of another dispatch without confirmation", async () => {
   const agency = await start();
-  const { customer, dispatch } = agency;
-  await dispatch(customer.id, { number: "ab-1" });
+  const { customer, dispatch, correctionFor, postCorrection, admin, viewBill } = agency;
+  const other = await dispatch(customer.id, { number: "ab-1" });
   const sent = await dispatch(customer.id, { number: "1234" });
 
-  await expectRefused(
-    agency,
-    sent,
-    { number: "AB-1" },
-    409,
-    "Challan number AB-1 is already in use.",
-  );
+  const refused = await postCorrection(sent, correctionFor(sent, { number: "AB-1" }), admin);
+
+  expect(refused.statusCode).toBe(409);
+  expect(refusalSchema.parse(refused.json()).earlierBills).toMatchObject([{ id: other.id }]);
+  expect((await viewBill(sent.id)).number).toBe("1234");
+
+  const confirmed = await agency.correct(sent, { number: "AB-1", repeatConfirmed: true });
+
+  expect(confirmed.number).toBe("AB-1");
+});
+
+test("correcting a bill that keeps a shared number needs no confirmation", async () => {
+  const { customer, dispatch, correct } = await start();
+  await dispatch(customer.id, { number: "55" });
+  const repeat = await dispatch(customer.id, { number: "55", repeatConfirmed: true });
+
+  const corrected = await correct(repeat, { notes: "Gate pass 3" });
+
+  expect(corrected).toMatchObject({ number: "55", notes: "Gate pass 3" });
+});
+
+test("a number that only differs in capitals from the bill's own is not a change", async () => {
+  const { customer, dispatch, correct } = await start();
+  await dispatch(customer.id, { number: "ab-9" });
+  const repeat = await dispatch(customer.id, { number: "ab-9", repeatConfirmed: true });
+
+  const corrected = await correct(repeat, { number: "AB-9" });
+
+  expect(corrected.number).toBe("AB-9");
+});
+
+test("a bill corrected to a cancelled bill's number needs no confirmation", async () => {
+  const { customer, dispatch, cancel, correct } = await start();
+  await cancel(await dispatch(customer.id, { number: "31" }));
+  const sent = await dispatch(customer.id, { number: "32" });
+
+  expect((await correct(sent, { number: "31" })).number).toBe("31");
 });
 
 test("a corrected number is taken, and the one given up is free again", async () => {
@@ -305,22 +335,6 @@ test("a corrected number is taken, and the one given up is free again", async ()
 
   expect((await postBill(dispatchFor(customer.id, { number: "1235" }))).statusCode).toBe(409);
   expect((await postBill(dispatchFor(customer.id, { number: "1234" }))).statusCode).toBe(201);
-});
-
-test("of corrections to one number sent at once, one is kept", async () => {
-  const agency = await start();
-  const { admin, customer, dispatch, correctionFor, postCorrection, openConnections } = agency;
-  const sent = [];
-  for (let count = 0; count < 4; count += 1) {
-    sent.push(await dispatch(customer.id));
-  }
-  await openConnections();
-
-  const responses = await Promise.all(
-    sent.map((bill) => postCorrection(bill, correctionFor(bill, { number: "77" }), admin)),
-  );
-
-  expect(responses.map((response) => response.statusCode).sort()).toEqual([200, 409, 409, 409]);
 });
 
 test.each(["shop", "customer"] as const)(

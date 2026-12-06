@@ -3,7 +3,7 @@ import { requireSignIn } from "./auth";
 import type { Clock } from "./clock";
 import type { Database } from "./database";
 import type { IdentityProvider } from "./identity";
-import { BlockedRefusal } from "./refusal";
+import { BlockedRefusal, UnconfirmedRepeatRefusal } from "./refusal";
 import { billRoutes } from "./routes/bills";
 import { gasRoutes } from "./routes/gases";
 import { meRoutes } from "./routes/me";
@@ -31,6 +31,10 @@ export function buildApp(dependencies: AppDependencies, options: FastifyServerOp
     if (error instanceof BlockedRefusal) {
       const { message, blockingBills } = error;
       return reply.code(error.statusCode).send({ message, blockingBills });
+    }
+    if (error instanceof UnconfirmedRepeatRefusal) {
+      const { message, earlierBills } = error;
+      return reply.code(error.statusCode).send({ message, earlierBills });
     }
     // Answered as usual.
     return reply.send(error);

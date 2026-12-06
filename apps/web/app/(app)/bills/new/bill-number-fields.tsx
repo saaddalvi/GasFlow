@@ -1,6 +1,6 @@
 "use client";
 
-import { billNumberUseQuerySchema, billNumberUseSchema, type BillNumberUse } from "@gasflow/shared";
+import { billNumberUseQuerySchema, billNumberUseSchema, type NumberUser } from "@gasflow/shared";
 import Link from "next/link";
 import { Field } from "@/components/fields";
 import { formatDate } from "@/lib/dates";
@@ -46,8 +46,8 @@ function useNumberUse(
     billNumberUseSchema,
     askAgain,
   );
-  const usedBy = answer?.data?.usedBy;
-  return usedBy?.id === ownBillId ? undefined : usedBy;
+  // Until the form asks for a confirmation, it warns of the first other bill.
+  return answer?.data?.usedBy.find((bill) => bill.id !== ownBillId);
 }
 
 /** A box for a bill's number, warning of the bill that already has it. */
@@ -61,7 +61,7 @@ function NumberField({
   label: string;
   number: string;
   onNumber: (number: string) => void;
-  usedBy: BillNumberUse["usedBy"] | undefined;
+  usedBy: NumberUser | undefined;
   /** The start of the warning, which goes on to give the bill's date. */
   children: React.ReactNode;
 }) {

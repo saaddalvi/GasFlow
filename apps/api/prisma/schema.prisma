@@ -161,9 +161,10 @@ model Bill {
 
   // A party has one opening stock. A cancelled one makes way for another.
   @@unique([toPartyId], map: "bills_one_opening_stock_per_party", where: raw("type = 'opening_stock' AND status = 'posted'"))
-  // No two dispatch bills, the agency's own paper, its challans, share a number,
-  // in any year. A cancelled one frees its number.
-  @@unique([number], map: "bills_one_challan_number", where: raw("type = 'dispatch' AND status = 'posted'"))
+  // Dispatch bills, the agency's own paper, its challans, may share a number when
+  // staff confirm the repeat (ADR 0004), which the bill ledger checks. This only
+  // keeps looking one up fast. A cancelled one never counts.
+  @@index([number], map: "bills_challan_number", where: raw("type = 'dispatch' AND status = 'posted'"))
   @@index([date, enteredAt])
   @@index([fromPartyId])
   @@index([toPartyId])

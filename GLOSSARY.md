@@ -23,7 +23,7 @@ A dated record of cylinders moving between parties, or joining or leaving the bu
 _Avoid_: Invoice, transaction
 
 **Challan number**:
-The number on the agency's own paper challan, which every dispatch is written on. No two bills ever share one, in any year. Cancelling a bill frees its number.
+The number printed on the booklet of the agency's own paper challans, which every dispatch is written on. It is copied by hand, so it can come round again after a long time. Two posted dispatch bills may share one only when staff confirm the repeat after seeing the earlier bill. A cancelled bill's number does not count as used.
 _Avoid_: Bill number, cash memo number, serial
 
 **Bill number**:
