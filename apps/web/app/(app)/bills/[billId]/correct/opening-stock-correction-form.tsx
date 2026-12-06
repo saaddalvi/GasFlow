@@ -18,7 +18,7 @@ export function OpeningStockCorrectionForm({ bill, gases }: { bill: Bill; gases:
   async function submit(): Promise<Outcome> {
     const { data, problem } = checkInput(openingStockCorrectionSchema, {
       type: bill.type,
-      lines: asNewLines(lines, "filled"),
+      lines: asNewLines(lines),
     });
     return data ? correctBill(bill.id, data) : { error: problem };
   }
@@ -33,7 +33,7 @@ export function OpeningStockCorrectionForm({ bill, gases }: { bill: Bill; gases:
         submitLabel="Save correction"
         onCancel={() => router.push(billPath(bill.id))}
       >
-        <LineList lines={lines} onChange={setLines} gases={gases} defaultFillState="filled" />
+        <LineList lines={lines} onChange={setLines} gases={gases} />
       </ActionForm>
     </section>
   );

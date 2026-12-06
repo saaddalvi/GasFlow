@@ -118,14 +118,6 @@ enum WriteOffReason {
   @@map("write_off_reason")
 }
 
-enum FillState {
-  filled
-  empty
-  defective
-
-  @@map("fill_state")
-}
-
 /// A dated record of cylinders moving between parties, or joining or leaving the
 /// business. Only the bill ledger changes bills. Only posted ones count.
 model Bill {
@@ -184,7 +176,6 @@ model BillLine {
   /// The line's place on its bill, counted from 1.
   lineNo    Int          @map("line_no")
   gasId     String       @map("gas_id") @db.Uuid
-  fillState FillState    @map("fill_state")
   /// More than zero, by a check in the migration.
   quantity  Int
   bill      Bill         @relation(fields: [billId], references: [id])

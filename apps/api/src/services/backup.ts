@@ -6,7 +6,6 @@ import {
   type BillStatus,
   type BillType,
   type CancelReason,
-  type FillState,
   type RegisterParty,
   type Shop,
   type StockReportRow,
@@ -52,7 +51,7 @@ export interface BackupBill {
   /** Set on cancelled bills, and only on those. */
   cancelReason: CancelReason | null;
   cancelNotes: string | null;
-  lines: { gas: string; fillState: FillState; quantity: number }[];
+  lines: { gas: string; quantity: number }[];
 }
 
 /** What the records say now, to be kept for when they cannot be reached. */
@@ -98,8 +97,7 @@ async function findBills(tx: Transaction, from: string): Promise<BackupBill[]> {
            b.cancel_reason::text AS "cancelReason", b.cancel_notes AS "cancelNotes",
            -- A challan written only to take empties back has no lines of its own.
            COALESCE((SELECT json_agg(
-                     json_build_object('gas', g.name, 'fillState', l.fill_state,
-                                       'quantity', l.quantity)
+                     json_build_object('gas', g.name, 'quantity', l.quantity)
                      ORDER BY l.line_no)
               FROM bill_lines l JOIN gases g ON g.id = l.gas_id
              WHERE l.bill_id = b.id), '[]'::json) AS lines

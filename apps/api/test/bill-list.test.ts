@@ -4,7 +4,7 @@ import { START_DATE, startAgency } from "./support/agency";
 test("the list shows each bill's number, date, type, from and to, lines and status", async () => {
   const { shop, addParty, enter, dispatch, asLines, bills } = await startAgency();
   const customer = await addParty("customer", "City Hospital");
-  const opening = await enter(shop.id, [{ gas: "Argon", fillState: "empty", quantity: 4 }]);
+  const opening = await enter(shop.id, [{ gas: "Argon", quantity: 4 }]);
   const sent = await dispatch(customer.id, {
     number: "77",
     lines: asLines([

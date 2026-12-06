@@ -362,7 +362,7 @@ async function replaceLines(
 ): Promise<void> {
   const before = await tx.billLine.findMany({
     where: { billId },
-    select: { id: true, gasId: true, fillState: true, quantity: true },
+    select: { id: true, gasId: true, quantity: true },
     orderBy: { lineNo: "asc" },
   });
   const kept = pairLines(before, lines, new Set(matched.map((part) => part.clearedLineId)));
@@ -412,13 +412,11 @@ function pairLines(
 
   type Alike = (saved: NewBillLine, line: NewBillLine) => boolean;
   const sameGas: Alike = (saved, line) => saved.gasId === line.gasId;
-  const sameFill: Alike = (saved, line) =>
-    sameGas(saved, line) && saved.fillState === line.fillState;
   const unchanged: Alike = (saved, line) =>
-    sameFill(saved, line) && saved.quantity === line.quantity;
+    sameGas(saved, line) && saved.quantity === line.quantity;
   const kept = lines.map((): string | undefined => undefined);
   // All of them try for each likeness before any settles for less.
-  for (const alike of [unchanged, sameFill, sameGas]) {
+  for (const alike of [unchanged, sameGas]) {
     for (const inPlace of [true, false]) {
       for (const [place, saved] of carrying) {
         if (kept.includes(saved.id)) continue;
@@ -566,8 +564,7 @@ export function writeOffFromCustomer(
     // Read after the customer is locked, so that it includes whatever a save just
     // before this one matched.
     const billLines = await findClearableLines(tx, customerId, [billId]);
-    // Fill state counts only for the shop, which gets none of these.
-    const allocation = { billId, gasId, quantity, fillState: "empty" } as const;
+    const allocation = { billId, gasId, quantity };
     await refuseUnusableAllocations(tx, { id: customerId, name: customer.name }, date, {
       clearing: "write-off",
       allocations: [allocation],
@@ -827,7 +824,7 @@ async function refuseUnusableAllocations(
 
 /**
  * Matches what is being returned or written off to lines of the bills it is
- * against, and gives the new bill's own lines, one for each gas and fill state,
+ * against, and gives the new bill's own lines, one for each gas,
  * each with its allocations. A return's line holds its unmatched cylinders too,
  * as the part of its quantity that no allocation covers.
  */
@@ -838,16 +835,15 @@ function clearingLines(
 ) {
   const cleared = billLines.map((line) => ({ ...line, left: line.pending }));
   const clearing = new Map<string, NewBillLine & { clears: Map<string, number> }>();
-  /** Puts the cylinders on the line of their gas and fill state, and gives that line. */
-  function add({ gasId, fillState, quantity }: NewBillLine) {
-    const key = `${gasId} ${fillState}`;
-    const line = clearing.get(key) ?? { gasId, fillState, quantity: 0, clears: new Map() };
-    clearing.set(key, line);
+  /** Puts the cylinders on the line of their gas, and gives that line. */
+  function add({ gasId, quantity }: NewBillLine) {
+    const line = clearing.get(gasId) ?? { gasId, quantity: 0, clears: new Map() };
+    clearing.set(gasId, line);
     line.quantity += quantity;
     return line;
   }
-  for (const { billId, gasId, fillState, quantity } of allocations) {
-    const line = add({ gasId, fillState, quantity });
+  for (const { billId, gasId, quantity } of allocations) {
+    const line = add({ gasId, quantity });
     // A bill may have several lines of one gas.
     const onBill = cleared.filter((other) => other.billId === billId && other.gasId === gasId);
     for (const { lineId, quantity: used } of takeInTurn(onBill, quantity)) {
@@ -927,7 +923,7 @@ function filledLines({ type, lines }: NewBill | BillCorrection): NewBillLine[] {
   }
   return lines
     .filter((line) => line.filled > 0)
-    .map(({ gasId, filled }) => ({ gasId, fillState: "filled", quantity: filled }));
+    .map(({ gasId, filled }) => ({ gasId, quantity: filled }));
 }
 
 /** The empties on a dispatch bill's lines, for each gas in the order it first appears, none of them nil. */
@@ -979,7 +975,6 @@ async function takeBackEmpties(
       .map(({ lineId, pending: left }) => ({ lineId, left }));
     return {
       gasId,
-      fillState: "empty" as const,
       quantity,
       lineNo: index + 1,
       clears: {
@@ -1080,9 +1075,8 @@ function totalOf(rows: { quantity: number }[]): number {
 
 /** The lines as they are saved, each with its place on the bill. */
 function numbered(lines: NewBillLine[]) {
-  return lines.map(({ gasId, fillState, quantity }, index) => ({
+  return lines.map(({ gasId, quantity }, index) => ({
     gasId,
-    fillState,
     quantity,
     lineNo: index + 1,
   }));

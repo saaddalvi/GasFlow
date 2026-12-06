@@ -40,8 +40,8 @@ test("staff correct a dispatch bill, and every figure follows", async () => {
     to: { id: other.id },
     notes: "Went to the clinic.",
     lines: [
-      { gas: { name: "Argon" }, fillState: "filled", quantity: 2 },
-      { gas: { name: "Medical oxygen" }, fillState: "filled", quantity: 3 },
+      { gas: { name: "Argon" }, quantity: 2 },
+      { gas: { name: "Medical oxygen" }, quantity: 3 },
     ],
     // Correcting a bill does not change who entered it.
     enteredBy: sent.enteredBy,
@@ -54,7 +54,7 @@ test("staff correct a dispatch bill, and every figure follows", async () => {
     { bill: { id: sent.id }, gas: { name: "Medical oxygen" }, pending: 3 },
   ]);
   expect(await agency.figures("Medical oxygen")).toMatchObject({
-    shop: { filled: -3, empty: 0, defective: 0 },
+    shop: -3,
     customers: 3,
   });
   expect(await agency.figures("Argon", "date=2026-11-20")).toMatchObject({ customers: 2 });
@@ -420,7 +420,7 @@ test.each([
   [
     "gas",
     {
-      lines: [{ gasId: "0b8f2c6e-1f4a-4d0b-9c55-999999999999", fillState: "filled", quantity: 1 }],
+      lines: [{ gasId: "0b8f2c6e-1f4a-4d0b-9c55-999999999999", quantity: 1 }],
     },
     "There is no such gas.",
   ],
@@ -1016,4 +1016,26 @@ test("two corrections that swap customers between two bills can be sent at once"
 
     expect(responses.map((response) => response.statusCode)).toEqual([200, 200]);
   }
+});
+
+test("an earlier version saved when lines had a fill state reads as a gas and a quantity", async () => {
+  const { customer, dispatch, correct, db, viewBill } = await start();
+  const sent = await dispatch(customer.id);
+  const corrected = await correct(sent, { notes: "Fixed." });
+  const revision = await db.billRevision.findFirstOrThrow({ where: { billId: corrected.id } });
+  const content = revision.content as { lines: object[] };
+  await db.billRevision.update({
+    where: { billId_version: { billId: revision.billId, version: revision.version } },
+    data: {
+      content: {
+        ...content,
+        lines: content.lines.map((line) => ({ ...line, fillState: "filled" })),
+      },
+    },
+  });
+
+  const [earlier] = (await viewBill(corrected.id)).earlierVersions;
+
+  expect(earlier?.lines).toMatchObject([{ quantity: 5 }]);
+  expect(Object.keys(earlier!.lines[0]!)).not.toContain("fillState");
 });

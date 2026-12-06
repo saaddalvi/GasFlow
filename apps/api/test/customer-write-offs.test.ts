@@ -6,7 +6,7 @@ import { startAgency } from "./support/agency";
 async function start() {
   const agency = await startAgency();
   const { shop, asLines, enter, addParty, dispatch } = agency;
-  await enter(shop.id, [{ gas: "Medical oxygen", fillState: "filled", quantity: 20 }]);
+  await enter(shop.id, [{ gas: "Medical oxygen", quantity: 20 }]);
   const customer = await addParty("customer", "City Hospital");
   const sent = await dispatch(customer.id, {
     number: "1234",
@@ -55,7 +55,7 @@ test("pending, the customer's holding and the total fall, and the shop is unchan
   ]);
   expect((await returnCustomers()).customers).toMatchObject([{ pending: 3 }]);
   expect(await figures("Medical oxygen")).toEqual({
-    shop: { filled: 15, empty: 0, defective: 0 },
+    shop: 15,
     customers: 3,
     total: 18,
   });

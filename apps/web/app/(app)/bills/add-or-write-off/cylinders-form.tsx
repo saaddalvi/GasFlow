@@ -2,15 +2,12 @@
 
 import {
   checkInput,
-  FILL_STATES,
   newBillSchema,
   newCustomerWriteOffSchema,
   WRITE_OFF_REASONS,
   WRITE_OFF_REASON_NAMES,
-  FILL_STATE_NAMES,
   BILL_TYPE_NAMES,
   type Bill,
-  type FillState,
 } from "@gasflow/shared";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -42,12 +39,6 @@ import { WrittenOffCylinders } from "../new/written-off-cylinders";
 type CylindersType = "add_cylinders" | "write_off";
 
 const CYLINDERS_TYPES: CylindersType[] = ["add_cylinders", "write_off"];
-
-/** What each line shows until a fill state is chosen for it. */
-const DEFAULT_FILL_STATES: Record<CylindersType, FillState> = {
-  add_cylinders: "empty",
-  write_off: "defective",
-};
 
 /** An Add cylinders or Write-off bill, to be corrected on this form. */
 export type CylindersBill = Bill & { type: CylindersType };
@@ -94,7 +85,6 @@ function Form({
   // How many saves have been turned down, each of which may mean that less is
   // pending than was listed.
   const [refusals, setRefusals] = useState(0);
-  const defaultFillState = DEFAULT_FILL_STATES[type];
   const fromCustomer = type === "write_off" && writtenOffFrom === "customer";
 
   async function submit(form: FormData): Promise<Outcome> {
@@ -124,7 +114,7 @@ function Form({
       date,
       writeOffReason: form.get("writeOffReason"),
       notes: form.get("notes"),
-      lines: asNewLines(lines, defaultFillState),
+      lines: asNewLines(lines),
     });
     if (!data) {
       return { error: problem };
@@ -235,17 +225,12 @@ function Form({
                   Leave the quantity blank for a gas that is not on the bill.
                 </p>
               )}
-              <LineList
-                lines={lines}
-                onChange={setLines}
-                gases={gases}
-                defaultFillState={defaultFillState}
-              >
+              <LineList lines={lines} onChange={setLines} gases={gases}>
                 <button type="button" onClick={addEveryGas} className={buttonStyles.secondary}>
                   + One line per gas
                 </button>
               </LineList>
-              <Totals lines={lines} defaultFillState={defaultFillState} />
+              <Total lines={lines} />
             </fieldset>
           )}
         </ActionForm>
@@ -259,36 +244,17 @@ function Note({ children }: { children: React.ReactNode }) {
 }
 
 /** The cylinders on the lines so far, to check against the paper or a count. */
-function Totals({ lines, defaultFillState }: { lines: FormLine[]; defaultFillState: FillState }) {
+function Total({ lines }: { lines: FormLine[] }) {
   // A quantity counts once it is one the bill could be saved with.
-  const counted = lines.map((line) => {
+  const total = lines.reduce((sum, line) => {
     const quantity = Number(line.quantity);
-    return {
-      fillState: line.fillState ?? defaultFillState,
-      quantity: Number.isInteger(quantity) && quantity > 0 ? quantity : 0,
-    };
-  });
-  const sum = (of: typeof counted) => of.reduce((total, line) => total + line.quantity, 0);
-  const totals = [
-    ...FILL_STATES.map((fillState) => ({
-      label: FILL_STATE_NAMES[fillState],
-      count: sum(counted.filter((line) => line.fillState === fillState)),
-      // Defective cylinders are seldom on a bill, so are counted only when some are.
-      hiddenAtNone: fillState === "defective",
-    })),
-    { label: "Total", count: sum(counted), hiddenAtNone: false },
-  ];
+    return sum + (Number.isInteger(quantity) && quantity > 0 ? quantity : 0);
+  }, 0);
 
   return (
-    <dl aria-live="polite" className="flex flex-wrap gap-x-6 gap-y-1 text-sm tabular-nums">
-      {totals
-        .filter((total) => total.count > 0 || !total.hiddenAtNone)
-        .map(({ label, count }) => (
-          <div key={label} className="flex gap-2">
-            <dt className="text-slate-500">{label}</dt>
-            <dd className="font-semibold">{count}</dd>
-          </div>
-        ))}
+    <dl aria-live="polite" className="flex gap-2 text-sm tabular-nums">
+      <dt className="text-slate-500">Total</dt>
+      <dd className="font-semibold">{total}</dd>
     </dl>
   );
 }

@@ -1,9 +1,4 @@
-import {
-  type BillParty,
-  type FillState,
-  type StockReport,
-  type StockReportRow,
-} from "@gasflow/shared";
+import { type BillParty, type StockReport, type StockReportRow } from "@gasflow/shared";
 import { today, type Clock } from "../clock";
 import type { Database, Transaction } from "../database";
 import { listGases } from "./gases";
@@ -44,13 +39,12 @@ export async function findStockRows(
   const rows = new Map<string, StockReportRow>(
     gases.map(({ id, name }) => [id, emptyRow({ id, name })]),
   );
-  for (const { gasId, holder, fillState, quantity } of counts) {
+  for (const { gasId, holder, quantity } of counts) {
     // Every line names a gas, and gases are never deleted.
     const row = rows.get(gasId)!;
     if (holder === "shop") {
-      row.shop[fillState] += quantity;
+      row.shop += quantity;
     } else {
-      // Fill state counts only for the shop.
       row.customers += quantity;
     }
     row.total += quantity;
@@ -62,7 +56,6 @@ export async function findStockRows(
 interface Count {
   gasId: string;
   holder: BillParty["type"];
-  fillState: FillState;
   quantity: number;
 }
 
@@ -76,21 +69,20 @@ function countCylinders(db: Database | Transaction, date?: string): Promise<Coun
   return db.$queryRaw<Count[]>`
     SELECT m.gas_id AS "gasId",
            p.type::text AS holder,
-           m.fill_state::text AS "fillState",
            SUM(m.quantity)::int AS quantity
       FROM (${MOVEMENTS}) m JOIN parties p ON p.id = m.party_id
      WHERE m.date <= COALESCE(${date ?? null}::date, m.date)
-     GROUP BY m.gas_id, p.type, m.fill_state
+     GROUP BY m.gas_id, p.type
   `;
 }
 
 function emptyRow(gas: StockReportRow["gas"]): StockReportRow {
-  return { gas, shop: { filled: 0, empty: 0, defective: 0 }, customers: 0, total: 0 };
+  return { gas, shop: 0, customers: 0, total: 0 };
 }
 
-/** Whether the shop has any of the gas, or fewer than none, in any fill state. */
+/** Whether the shop has any of the gas, or fewer than none. */
 export function hasAtShop({ shop }: StockReportRow): boolean {
-  return Object.values(shop).some((count) => count !== 0);
+  return shop !== 0;
 }
 
 function hasCylinders(row: StockReportRow): boolean {

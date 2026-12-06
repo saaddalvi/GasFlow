@@ -76,13 +76,13 @@ test("the file says when it was generated, by the time in India", async () => {
   expect(textOf(await backup())).toContain("Generated on 27 Nov 2026, 12:15 am (India time).");
 });
 
-test("the file shows the shop's stock of each gas by fill state", async () => {
+test("the file shows the shop's stock of each gas", async () => {
   const { shop, enter, addParty, dispatch, asLines, backup } = await start();
   const customer = await addParty("customer", "City Hospital");
   await enter(shop.id, [
-    { gas: "Medical oxygen", fillState: "filled", quantity: 20 },
-    { gas: "Medical oxygen", fillState: "empty", quantity: 3 },
-    { gas: "Argon", fillState: "defective", quantity: 2 },
+    { gas: "Medical oxygen", quantity: 20 },
+    { gas: "Medical oxygen", quantity: 3 },
+    { gas: "Argon", quantity: 2 },
   ]);
   await dispatch(customer.id, {
     lines: asLines([
@@ -94,11 +94,10 @@ test("the file shows the shop's stock of each gas by fill state", async () => {
 
   const rows = rowsOf(await backup(), "shop");
 
-  // Filled, empty, defective and all of them.
-  expect(rows).toContainEqual(["Medical oxygen", "15", "3", "0", "18"]);
-  expect(rows).toContainEqual(["Argon", "-1", "0", "2", "1"]);
+  expect(rows).toContainEqual(["Medical oxygen", "18"]);
+  expect(rows).toContainEqual(["Argon", "1"]);
   // A gas there is none of is still listed.
-  expect(rows).toContainEqual(["Nitrogen", "0", "0", "0", "0"]);
+  expect(rows).toContainEqual(["Nitrogen", "0"]);
 });
 
 test("a retired gas is listed only while the shop has cylinders of it", async () => {
@@ -157,7 +156,7 @@ test("holdings and shop stock count every posted bill, even one dated after toda
   const file = await backup();
 
   expect(rowsOf(file, "customers")).toEqual([["City Hospital", "Medical oxygen 5", "5"]]);
-  expect(rowsOf(file, "shop")).toContainEqual(["Medical oxygen", "15", "0", "0", "15"]);
+  expect(rowsOf(file, "shop")).toContainEqual(["Medical oxygen", "15"]);
 });
 
 test("a party's notes are shown, and that it is inactive", async () => {
@@ -203,13 +202,7 @@ test("the file shows each bill with its parties, lines and notes", async () => {
 
   expect(rowsOf(await backup(), "bills")).toEqual(
     expect.arrayContaining([
-      [
-        "26 Nov 2026",
-        `${returned.number} Return`,
-        `City Hospital → ${shop.name}`,
-        "Argon 1 empty",
-        "",
-      ],
+      ["26 Nov 2026", `${returned.number} Return`, `City Hospital → ${shop.name}`, "Argon 1", ""],
       // The challan written for the empties has no lines of its own.
       ["26 Nov 2026", `Challan ${challan.number} Dispatch`, `${shop.name} → City Hospital`, "", ""],
       [
@@ -217,7 +210,7 @@ test("the file shows each bill with its parties, lines and notes", async () => {
         "Challan 4501 Dispatch",
         `${shop.name} → City Hospital`,
         // In the order of the lines.
-        "Argon 2 filled Medical oxygen 1 filled",
+        "Argon 2 Medical oxygen 1",
         "Gate pass taken. Pay on Friday.",
       ],
     ]),

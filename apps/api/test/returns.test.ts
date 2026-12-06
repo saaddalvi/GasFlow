@@ -19,7 +19,7 @@ test("pending cylinders are listed oldest first, one row for each bill and gas",
     number: "1234",
     date: "2026-11-12",
     lines: asLines([
-      { gas: "Medical oxygen", fillState: "filled", quantity: 4 },
+      { gas: "Medical oxygen", quantity: 4 },
       { gas: "Argon", quantity: 2 },
       { gas: "Medical oxygen", quantity: 1 },
     ]),
@@ -74,7 +74,7 @@ test("a return lowers what is pending on the bill it is matched to, and no other
 
 test("the customer's holding equals pending, and the shop gains what came back", async () => {
   const { shop, customer, enter, dispatch, receive, against, pending, figures } = await start();
-  await enter(shop.id, [{ gas: "Medical oxygen", fillState: "filled", quantity: 40 }]);
+  await enter(shop.id, [{ gas: "Medical oxygen", quantity: 40 }]);
   const opening = await enter(customer.id, [{ gas: "Medical oxygen", quantity: 4 }]);
   const sent = await dispatch(customer.id, { date: "2026-11-10" });
   const held = async () => (await pending(customer.id)).reduce((sum, row) => sum + row.pending, 0);
@@ -85,7 +85,7 @@ test("the customer's holding equals pending, and the shop gains what came back",
   ]);
 
   expect(await figures("Medical oxygen")).toMatchObject({
-    shop: { filled: 35, empty: 4, defective: 0 },
+    shop: 39,
     customers: 5,
     total: 44,
   });
@@ -198,7 +198,7 @@ test("a bill is closed once nothing is pending on any gas", async () => {
   const { customer, dispatch, asLines, receive, against, viewBill } = await start();
   const sent = await dispatch(customer.id, {
     lines: asLines([
-      { gas: "Medical oxygen", fillState: "filled", quantity: 2 },
+      { gas: "Medical oxygen", quantity: 2 },
       { gas: "Argon", quantity: 1 },
       { gas: "Medical oxygen", quantity: 1 },
     ]),

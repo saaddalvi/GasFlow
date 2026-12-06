@@ -12,9 +12,9 @@ test("an admin adds cylinders to the shop, and the totals rise", async () => {
     addCylindersFor({
       notes: "  Bought new.  ",
       lines: asLines([
-        { gas: "Medical oxygen", fillState: "empty", quantity: 10 },
-        { gas: "Medical oxygen", fillState: "filled", quantity: 2 },
-        { gas: "Argon", fillState: "defective", quantity: 1 },
+        { gas: "Medical oxygen", quantity: 10 },
+        { gas: "Medical oxygen", quantity: 2 },
+        { gas: "Argon", quantity: 1 },
       ]),
     }),
     admin,
@@ -31,20 +31,20 @@ test("an admin adds cylinders to the shop, and the totals rise", async () => {
     to: { id: shop.id, type: "shop" },
     notes: "Bought new.",
     lines: [
-      { gas: { name: "Medical oxygen" }, fillState: "empty", quantity: 10 },
-      { gas: { name: "Medical oxygen" }, fillState: "filled", quantity: 2 },
-      { gas: { name: "Argon" }, fillState: "defective", quantity: 1 },
+      { gas: { name: "Medical oxygen" }, quantity: 10 },
+      { gas: { name: "Medical oxygen" }, quantity: 2 },
+      { gas: { name: "Argon" }, quantity: 1 },
     ],
     enteredBy: { displayName: "Asha Patil" },
     returns: null,
   });
   expect(await viewBill(added.id)).toEqual(added);
   expect(await figures("Medical oxygen")).toEqual({
-    shop: { filled: 2, empty: 10, defective: 0 },
+    shop: 12,
     customers: 0,
     total: 12,
   });
-  expect(await figures("Argon")).toMatchObject({ shop: { defective: 1 }, total: 1 });
+  expect(await figures("Argon")).toMatchObject({ shop: 1, total: 1 });
 });
 
 test("cylinders are added with no supplier, and where they came from goes in the notes", async () => {
@@ -93,7 +93,7 @@ test("an admin corrects an add cylinders bill, and the earlier version is kept",
   const corrected = await correct(added, {
     date: "2026-11-20",
     notes: "Counted again.",
-    lines: asLines([{ gas: "Medical oxygen", fillState: "empty", quantity: 8 }]),
+    lines: asLines([{ gas: "Medical oxygen", quantity: 8 }]),
   });
 
   expect(corrected).toMatchObject({
@@ -109,7 +109,7 @@ test("an admin corrects an add cylinders bill, and the earlier version is kept",
     earlierVersions: [{ date: "2026-11-26", from: null, notes: null, lines: [{ quantity: 5 }] }],
   });
   expect(await agency.figures("Medical oxygen", "date=2026-11-20")).toMatchObject({
-    shop: { empty: 8 },
+    shop: 8,
     total: 8,
   });
 });
@@ -149,7 +149,7 @@ test("an admin cancels an add cylinders bill, and the totals fall back", async (
     status: "cancelled",
     cancellation: { reason: "duplicate_entry", cancelledBy: { displayName: "Asha Patil" } },
   });
-  expect(await figures("Medical oxygen")).toMatchObject({ shop: { empty: 0 }, total: 0 });
+  expect(await figures("Medical oxygen")).toMatchObject({ shop: 0, total: 0 });
   // The number the app issued is not issued again.
   const next = await postBill(addCylindersFor(), admin);
   expect(next.json()).toMatchObject({ number: "ADD-20261126-002" });

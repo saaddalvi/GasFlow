@@ -103,37 +103,11 @@ function Figures({ report: { startDate, rows } }: { report: StockReport }) {
       <ReportTable>
         <thead className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-400">
           <tr>
-            <th
-              scope="col"
-              rowSpan={2}
-              className={`${ROW_HEADING_CELL} align-bottom font-semibold`}
-            >
-              Gas
-            </th>
-            <th
-              scope="colgroup"
-              colSpan={3}
-              className="border-b border-l border-slate-100 px-3 pt-3 pb-1 text-center font-semibold"
-            >
-              Shop
-            </th>
-            {["With customers", "Total"].map((heading) => (
+            {["Gas", "At the shop", "With customers", "Total"].map((heading, index) => (
               <th
                 key={heading}
                 scope="col"
-                rowSpan={2}
-                className="border-l border-slate-100 px-3 py-3 align-bottom font-semibold"
-              >
-                {heading}
-              </th>
-            ))}
-          </tr>
-          <tr>
-            {["Filled", "Empty", "Defective"].map((heading) => (
-              <th
-                key={heading}
-                scope="col"
-                className="px-3 pt-1 pb-3 font-semibold first:border-l first:border-slate-100"
+                className={`${index === 0 ? ROW_HEADING_CELL : "border-l border-slate-100 px-3 py-3"} align-bottom font-semibold`}
               >
                 {heading}
               </th>
@@ -156,9 +130,7 @@ function Row({ row: { gas, shop, customers, total } }: { row: StockReportRow }) 
       <th scope="row" className={`${ROW_HEADING_CELL} font-medium`}>
         {gas.name}
       </th>
-      <CountCell count={shop.filled} startsGroup />
-      <CountCell count={shop.empty} />
-      <CountCell count={shop.defective} />
+      <CountCell count={shop} startsGroup />
       <CountCell count={customers} startsGroup />
       <CountCell count={total} startsGroup bold />
     </tr>

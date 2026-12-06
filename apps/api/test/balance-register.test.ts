@@ -25,9 +25,9 @@ test("each customer is listed by name with type, gases held and total", async ()
   const customer = await addParty("customer", "City Hospital");
   await enter(customer.id, [
     { gas: "Argon", quantity: 2 },
-    { gas: "Medical oxygen", fillState: "filled", quantity: 6 },
-    // Another fill state of the same gas, which adds to it.
-    { gas: "Medical oxygen", fillState: "empty", quantity: 4 },
+    { gas: "Medical oxygen", quantity: 6 },
+    // Another line of the same gas, which adds to it.
+    { gas: "Medical oxygen", quantity: 4 },
   ]);
 
   expect(await register()).toEqual({

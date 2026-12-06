@@ -210,7 +210,7 @@ test("before any bill is entered today there is no last entry time", async () =>
   expect((await dashboard()).billsEntered).toEqual({ count: 0, lastEnteredAt: null });
 });
 
-test("cylinders are counted at the shop by fill state, and with customers", async () => {
+test("cylinders are counted at the shop, and with customers", async () => {
   const agency = await startDashboard();
   const { shop, addParty, asLines, enter, dispatch, report, dashboard } = agency;
   const hospital = await addParty("customer", "City Hospital");
@@ -218,9 +218,9 @@ test("cylinders are counted at the shop by fill state, and with customers", asyn
   // Holds nothing, so is not counted among those who hold cylinders.
   await addParty("customer", "Lake Clinic");
   await enter(shop.id, [
-    { gas: "Medical oxygen", fillState: "filled", quantity: 40 },
-    { gas: "Medical oxygen", fillState: "empty", quantity: 10 },
-    { gas: "Argon", fillState: "defective", quantity: 2 },
+    { gas: "Medical oxygen", quantity: 40 },
+    { gas: "Medical oxygen", quantity: 10 },
+    { gas: "Argon", quantity: 2 },
   ]);
   await enter(hospital.id, [{ gas: "Argon", quantity: 3 }]);
   await dispatch(works.id, { lines: asLines([{ gas: "Medical oxygen", quantity: 5 }]) });
@@ -231,7 +231,7 @@ test("cylinders are counted at the shop by fill state, and with customers", asyn
 
   expect(cylinders).toMatchObject({
     total: 55,
-    shop: { filled: 35, empty: 10, defective: 2, total: 47 },
+    shop: 47,
     customers: { held: 8, parties: 2 },
   });
   // Gas by gas, it is the stock report for today.
@@ -246,7 +246,7 @@ test("until the start date is set there are no cylinders to count", async () => 
   expect(startDate).toBeNull();
   expect(cylinders).toEqual({
     total: 0,
-    shop: { filled: 0, empty: 0, defective: 0, total: 0 },
+    shop: 0,
     customers: { held: 0, parties: 0 },
     gases: [],
   });

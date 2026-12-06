@@ -6,12 +6,6 @@ import { optionalChoice, queryDate, queryFlag, queryPage, querySearch } from "./
 import type { Staff } from "./staff";
 import { optionalText, requiredText } from "./text";
 
-export const FILL_STATES = ["filled", "empty", "defective"] as const;
-
-export const fillStateSchema = z.enum(FILL_STATES, "Choose filled, empty or defective.");
-
-export type FillState = z.infer<typeof fillStateSchema>;
-
 export const billTypeSchema = z.enum(
   ["opening_stock", "dispatch", "return_from_customer", "add_cylinders", "write_off"],
   "Choose the type of bill.",
@@ -26,12 +20,6 @@ export const BILL_TYPE_NAMES: Record<BillType, string> = {
   return_from_customer: "Return",
   add_cylinders: "Add cylinders",
   write_off: "Write-off",
-};
-
-export const FILL_STATE_NAMES: Record<FillState, string> = {
-  filled: "Filled",
-  empty: "Empty",
-  defective: "Defective",
 };
 
 /** The types of bill written on the agency's own paper, a challan, and numbered from it. */
@@ -102,7 +90,6 @@ export const billStaffSchema = z.object({
 export const billLineSchema = z.object({
   id: z.uuid(),
   gas: gasSchema.pick({ id: true, name: true }),
-  fillState: fillStateSchema,
   quantity: z.int().positive(),
 });
 
@@ -500,7 +487,6 @@ export const newBillLineSchema = z.object(
   {
     // In small letters, as the database gives ids back, so that they can be matched.
     gasId: z.uuid("Choose a gas on each line.").toLowerCase(),
-    fillState: fillStateSchema,
     quantity: quantitySchema,
   },
   "Fill in each line.",

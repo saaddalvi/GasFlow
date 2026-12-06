@@ -1,6 +1,5 @@
 import {
   addDays,
-  countAtShop,
   firstOfMonth,
   type BillType,
   type Dashboard,
@@ -65,8 +64,7 @@ export async function reportDashboard(db: Database, clock: Clock): Promise<Dashb
     cylinders: totalCylinders(stock.rows, outside),
     pendingReturns,
     belowZero: {
-      shop: stock.rows.flatMap((row) => Object.values(row.shop)).filter((count) => count < 0)
-        .length,
+      shop: stock.rows.filter((row) => row.shop < 0).length,
       parties: outside.belowZero,
     },
   };
@@ -123,12 +121,9 @@ function totalCylinders(
 ): Dashboard["cylinders"] {
   const add = (count: (row: StockReportRow) => number) =>
     rows.reduce((total, row) => total + count(row), 0);
-  const filled = add((row) => row.shop.filled);
-  const empty = add((row) => row.shop.empty);
-  const defective = add((row) => row.shop.defective);
   return {
     total: add((row) => row.total),
-    shop: { filled, empty, defective, total: countAtShop({ filled, empty, defective }) },
+    shop: add((row) => row.shop),
     customers: { held: add((row) => row.customers), ...outside },
     gases: rows,
   };

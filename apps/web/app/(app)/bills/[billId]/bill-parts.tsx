@@ -1,4 +1,4 @@
-import { WRITE_OFF_REASON_NAMES, FILL_STATE_NAMES } from "@gasflow/shared";
+import { WRITE_OFF_REASON_NAMES } from "@gasflow/shared";
 import type { Bill, BillParty } from "@gasflow/shared";
 import Link from "next/link";
 import { BILL_PARTY_TYPE_NAMES } from "@/lib/party-types";
@@ -72,9 +72,6 @@ export function Lines({ lines }: { lines: Bill["lines"] }) {
             <th scope="col" className="px-5 py-3 font-semibold">
               Gas
             </th>
-            <th scope="col" className="px-3 py-3 font-semibold">
-              Fill state
-            </th>
             <th scope="col" className="px-5 py-3 text-right font-semibold">
               Quantity
             </th>
@@ -84,14 +81,13 @@ export function Lines({ lines }: { lines: Bill["lines"] }) {
           {lines.map((line) => (
             <tr key={line.id}>
               <td className="px-5 py-3">{line.gas.name}</td>
-              <td className="px-3 py-3">{FILL_STATE_NAMES[line.fillState]}</td>
               <td className="px-5 py-3 text-right tabular-nums">{line.quantity}</td>
             </tr>
           ))}
         </tbody>
         <tfoot className="border-t border-slate-200 font-semibold">
           <tr>
-            <th scope="row" colSpan={2} className="px-5 py-3">
+            <th scope="row" className="px-5 py-3">
               Total
             </th>
             <td className="px-5 py-3 text-right tabular-nums">{total}</td>

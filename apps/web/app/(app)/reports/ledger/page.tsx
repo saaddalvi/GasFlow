@@ -1,10 +1,5 @@
 import { auth } from "@clerk/nextjs/server";
-import {
-  dayLedgerQuerySchema,
-  type DayLedger,
-  type DayLedgerTable,
-  FILL_STATE_NAMES,
-} from "@gasflow/shared";
+import { dayLedgerQuerySchema, type DayLedger } from "@gasflow/shared";
 import type { Metadata } from "next";
 import { LoadError } from "@/components/load-error";
 import { PageHeading } from "@/components/page-heading";
@@ -48,7 +43,7 @@ export default async function DayLedgerPage({
       {ledger ? (
         <>
           <ReportDayPicker path={DAY_LEDGER_PATH} date={ledger.date} />
-          <Tables ledger={ledger} />
+          <Table ledger={ledger} />
         </>
       ) : (
         <LoadError>
@@ -59,34 +54,16 @@ export default async function DayLedgerPage({
   );
 }
 
-function Tables({ ledger: { startDate, tables } }: { ledger: DayLedger }) {
-  if (tables.length === 0) {
+function Table({ ledger: { startDate, gases, total } }: { ledger: DayLedger }) {
+  if (gases.length === 0) {
     return <NoRecords startDate={startDate} />;
   }
   return (
-    <div className="space-y-6">
+    <div className="space-y-2">
       <p className="text-xs text-slate-500 lg:hidden">
-        Scroll a table sideways to see every column.
+        Scroll the table sideways to see every column.
       </p>
-      {tables.map((table) => (
-        <FillStateTable key={table.fillState} table={table} />
-      ))}
-    </div>
-  );
-}
-
-/** The shop's day in one fill state: a column for each gas, and one for them all. */
-function FillStateTable({ table: { fillState, gases, total } }: { table: DayLedgerTable }) {
-  const headingId = `${fillState}-heading`;
-  return (
-    <section>
-      <h2
-        id={headingId}
-        className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-400"
-      >
-        {FILL_STATE_NAMES[fillState]}
-      </h2>
-      <ReportTable labelledBy={headingId}>
+      <ReportTable>
         <thead className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-400">
           <tr>
             <td className={ROW_HEADING_CELL} />
@@ -123,6 +100,6 @@ function FillStateTable({ table: { fillState, gases, total } }: { table: DayLedg
           })}
         </tbody>
       </ReportTable>
-    </section>
+    </div>
   );
 }

@@ -29,7 +29,7 @@ test("every pending bill and gas is listed with its customer, the longest out fi
     date: "2026-11-12",
     // Two lines of one gas make one row.
     lines: asLines([
-      { gas: "Medical oxygen", fillState: "filled", quantity: 4 },
+      { gas: "Medical oxygen", quantity: 4 },
       { gas: "Argon", quantity: 2 },
       { gas: "Medical oxygen", quantity: 1 },
     ]),

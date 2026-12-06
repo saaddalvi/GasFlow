@@ -10,7 +10,6 @@ import {
   stockReportSchema,
   unmatchedListSchema,
   type Bill,
-  type FillState,
   type PartyType,
   type StockReportRow,
 } from "@gasflow/shared";
@@ -22,7 +21,6 @@ export const START_DATE = "2026-11-01";
 /** One line of opening stock, with the gas named rather than identified. */
 export interface Line {
   gas: string;
-  fillState?: FillState;
   quantity: number;
 }
 
@@ -98,11 +96,7 @@ export async function startAgency({ startDate = START_DATE }: { startDate?: stri
 
   /** The lines as a request carries them. */
   const asLines = (lines: Line[]) =>
-    lines.map(({ gas: name, fillState = "filled", quantity }) => ({
-      gasId: gas(name).id,
-      fillState,
-      quantity,
-    }));
+    lines.map(({ gas: name, quantity }) => ({ gasId: gas(name).id, quantity }));
 
   /** The lines of a dispatch bill as a request carries them. */
   const asDispatchLines = (lines: DispatchLine[]) =>
@@ -110,16 +104,13 @@ export async function startAgency({ startDate = START_DATE }: { startDate?: stri
 
   /**
    * A dispatch bill's lines as a request carries them, from lines written as for
-   * any other bill, which can only be filled. Lines already carrying a filled and
+   * any other bill, whose quantity goes out filled. Lines already carrying a filled and
    * an empty quantity are left as they are.
    */
   function dispatchLines(lines: unknown) {
     return (lines as Record<string, unknown>[]).map((line) => {
       if (!("quantity" in line)) {
         return line;
-      }
-      if (line.fillState !== "filled") {
-        throw new Error("A dispatch line cannot be empty or defective. Give it an empty quantity.");
       }
       return { gasId: line.gasId, filled: line.quantity, empty: 0 };
     });
@@ -147,7 +138,7 @@ export async function startAgency({ startDate = START_DATE }: { startDate?: stri
   const addCylindersFor = (change: object = {}) => ({
     type: "add_cylinders",
     date: "2026-11-26",
-    lines: asLines([{ gas: "Medical oxygen", fillState: "empty", quantity: 5 }]),
+    lines: asLines([{ gas: "Medical oxygen", quantity: 5 }]),
     ...change,
   });
 
@@ -159,7 +150,7 @@ export async function startAgency({ startDate = START_DATE }: { startDate?: stri
     type: "write_off",
     writeOffReason: "scrapped",
     date: "2026-11-26",
-    lines: asLines([{ gas: "Medical oxygen", fillState: "defective", quantity: 2 }]),
+    lines: asLines([{ gas: "Medical oxygen", quantity: 2 }]),
     ...change,
   });
 
@@ -312,10 +303,10 @@ export async function startAgency({ startDate = START_DATE }: { startDate?: stri
    */
   function correctionFor(bill: Bill, change: object = {}) {
     const lines: { gasId: string; filled?: number; empty?: number; [key: string]: unknown }[] =
-      bill.lines.map(({ gas: { id }, fillState, quantity }) =>
+      bill.lines.map(({ gas: { id }, quantity }) =>
         bill.type === "dispatch"
           ? { gasId: id, filled: quantity, empty: 0 }
-          : { gasId: id, fillState, quantity },
+          : { gasId: id, quantity },
       );
     // A challan keeps the empties it took back, on its lines or, failing one, on a line of its own.
     for (const { gas, empty } of bill.empties?.gases ?? []) {

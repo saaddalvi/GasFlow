@@ -40,7 +40,7 @@ test("empties on a challan clear the oldest pending cylinders, and the holding f
       },
     ],
   });
-  expect(saved.lines).toMatchObject([{ fillState: "filled", quantity: 10 }]);
+  expect(saved.lines).toMatchObject([{ quantity: 10 }]);
   // The challan's own page says the same.
   expect((await viewBill(saved.id)).empties).toEqual(saved.empties);
   expect(await pending(customer.id, "2026-11-10")).toMatchObject([
@@ -50,7 +50,7 @@ test("empties on a challan clear the oldest pending cylinders, and the holding f
   ]);
   // The 10 held became 20 with the 10 sent, then 15 with 5 coming back.
   expect(await figures("Medical oxygen")).toMatchObject({
-    shop: { filled: -20, empty: 5, defective: 0 },
+    shop: -15,
     customers: 15,
   });
   // The earlier bill's page lists the return against it.
@@ -139,7 +139,7 @@ test("a customer with nothing pending can still give empties back", async () => 
   expect(saved.empties).toMatchObject({ quantity: 3, unmatched: 3 });
   expect((await unmatchedList()).rows).toMatchObject([{ quantity: 3 }]);
   expect(await figures("Medical oxygen")).toMatchObject({
-    shop: { filled: 0, empty: 3, defective: 0 },
+    shop: 3,
     customers: -3,
   });
 });

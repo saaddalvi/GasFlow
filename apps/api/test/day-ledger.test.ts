@@ -1,4 +1,4 @@
-import { dayLedgerSchema, type FillState } from "@gasflow/shared";
+import { dayLedgerSchema } from "@gasflow/shared";
 import { expect, test } from "vitest";
 import { START_DATE, startAgency } from "./support/agency";
 
@@ -14,14 +14,13 @@ async function startLedger(options?: Parameters<typeof startAgency>[0]) {
   }
 
   /**
-   * One gas's Opening, In, Out and Closing counts of a fill state on a date, or
-   * undefined if the ledger has no such column.
+   * One gas's Opening, In, Out and Closing counts on a date, or undefined if the
+   * ledger has no such column.
    */
-  async function counts(date: string, fillState: FillState, gas = "Medical oxygen") {
-    const table = (await ledger(`date=${date}`)).tables.find(
-      (candidate) => candidate.fillState === fillState,
+  async function counts(date: string, gas = "Medical oxygen") {
+    const column = (await ledger(`date=${date}`)).gases.find(
+      (candidate) => candidate.gas.name === gas,
     );
-    const column = table?.gases.find((candidate) => candidate.gas.name === gas);
     return column && [column.opening, column.in, column.out, column.closing];
   }
 
@@ -34,7 +33,7 @@ test("a dispatch goes out of the shop, from what it opened with", async () => {
   await enter(shop.id, [{ gas: "Medical oxygen", quantity: 40 }]);
   await dispatch(customer.id, { date: "2026-11-10" });
 
-  expect(await counts("2026-11-10", "filled")).toEqual([40, 0, 5, 35]);
+  expect(await counts("2026-11-10")).toEqual([40, 0, 5, 35]);
 });
 
 test("opening stock is what the shop opens the start date with, and never comes in", async () => {
@@ -42,13 +41,13 @@ test("opening stock is what the shop opens the start date with, and never comes 
   const customer = await addParty("customer", "City Hospital");
   await enter(shop.id, [{ gas: "Medical oxygen", quantity: 40 }]);
 
-  expect(await counts(START_DATE, "filled")).toEqual([40, 0, 0, 40]);
+  expect(await counts(START_DATE)).toEqual([40, 0, 0, 40]);
 
   // A bill on the start date itself still counts as movement.
   await dispatch(customer.id, { date: START_DATE });
 
-  expect(await counts(START_DATE, "filled")).toEqual([40, 0, 5, 35]);
-  expect(await counts("2026-11-02", "filled")).toEqual([35, 0, 0, 35]);
+  expect(await counts(START_DATE)).toEqual([40, 0, 5, 35]);
+  expect(await counts("2026-11-02")).toEqual([35, 0, 0, 35]);
 });
 
 test("every bill that brings cylinders to the shop or takes them from it counts as in or out", async () => {
@@ -56,34 +55,23 @@ test("every bill that brings cylinders to the shop or takes them from it counts 
   const { shop, addParty, asLines, enter, dispatch, counts } = agency;
   const customer = await addParty("customer", "City Hospital");
   await enter(shop.id, [
-    { gas: "Medical oxygen", fillState: "filled", quantity: 100 },
-    { gas: "Medical oxygen", fillState: "empty", quantity: 100 },
-    { gas: "Medical oxygen", fillState: "defective", quantity: 10 },
+    { gas: "Medical oxygen", quantity: 100 },
+    { gas: "Medical oxygen", quantity: 100 },
+    { gas: "Medical oxygen", quantity: 10 },
   ]);
   const date = "2026-11-26";
-  const lines = (fillState: FillState, quantity: number) =>
-    asLines([{ gas: "Medical oxygen", fillState, quantity }]);
-  const sent = await dispatch(customer.id, { lines: lines("filled", 20) });
+  const lines = (quantity: number) => asLines([{ gas: "Medical oxygen", quantity }]);
+  const sent = await dispatch(customer.id, { lines: lines(20) });
   await agency.receive(customer.id, [agency.against(sent, "Medical oxygen", 9)]);
-  const added = await agency.postBill(
-    agency.addCylindersFor({ lines: lines("empty", 7) }),
-    agency.admin,
-  );
+  const added = await agency.postBill(agency.addCylindersFor({ lines: lines(7) }), agency.admin);
   expect(added.statusCode).toBe(201);
-  const writtenOff = await agency.postBill(
-    agency.writeOffFor({ lines: lines("defective", 4) }),
-    agency.admin,
-  );
+  const writtenOff = await agency.postBill(agency.writeOffFor({ lines: lines(4) }), agency.admin);
   expect(writtenOff.statusCode).toBe(201);
   // A second dispatch, so that out adds up across bills.
-  await dispatch(customer.id, { lines: lines("filled", 2) });
+  await dispatch(customer.id, { lines: lines(2) });
 
-  // Filled: out on the two dispatches.
-  expect(await counts(date, "filled")).toEqual([100, 0, 22, 78]);
-  // Empty: in from the return and the added cylinders.
-  expect(await counts(date, "empty")).toEqual([100, 16, 0, 116]);
-  // Defective: out on the write-off.
-  expect(await counts(date, "defective")).toEqual([10, 0, 4, 6]);
+  // In from the return and the added cylinders, out on the two dispatches and the write-off.
+  expect(await counts(date)).toEqual([210, 16, 26, 200]);
 });
 
 test("writing off a customer's cylinders leaves the shop as it was", async () => {
@@ -94,8 +82,7 @@ test("writing off a customer's cylinders leaves the shop as it was", async () =>
   const sent = await dispatch(customer.id, { date: "2026-11-10" });
   await agency.customerWriteOff(customer.id, sent, "Medical oxygen", 3);
 
-  expect(await counts("2026-11-26", "filled")).toEqual([35, 0, 0, 35]);
-  expect(await counts("2026-11-26", "empty")).toEqual([0, 0, 0, 0]);
+  expect(await counts("2026-11-26")).toEqual([35, 0, 0, 35]);
 });
 
 test("cancelled bills are left out, and a back-dated bill counts on its own date", async () => {
@@ -105,14 +92,14 @@ test("cancelled bills are left out, and a back-dated bill counts on its own date
   const mistake = await dispatch(customer.id, { date: "2026-11-20" });
   await cancel(mistake);
 
-  expect(await counts("2026-11-20", "filled")).toEqual([40, 0, 0, 40]);
+  expect(await counts("2026-11-20")).toEqual([40, 0, 0, 40]);
 
   // Entered today, but dated earlier.
   await dispatch(customer.id, { date: "2026-11-10" });
 
-  expect(await counts("2026-11-10", "filled")).toEqual([40, 0, 5, 35]);
-  expect(await counts("2026-11-20", "filled")).toEqual([35, 0, 0, 35]);
-  expect(await counts("2026-11-26", "filled")).toEqual([35, 0, 0, 35]);
+  expect(await counts("2026-11-10")).toEqual([40, 0, 5, 35]);
+  expect(await counts("2026-11-20")).toEqual([35, 0, 0, 35]);
+  expect(await counts("2026-11-26")).toEqual([35, 0, 0, 35]);
 });
 
 test("each day closes as the next one opens, and as the stock report shows the shop", async () => {
@@ -120,53 +107,48 @@ test("each day closes as the next one opens, and as the stock report shows the s
   const { shop, addParty, asLines, enter, dispatch, ledger, report } = agency;
   const customer = await addParty("customer", "City Hospital");
   await enter(shop.id, [
-    { gas: "Medical oxygen", fillState: "filled", quantity: 6 },
-    { gas: "Argon", fillState: "empty", quantity: 3 },
+    { gas: "Medical oxygen", quantity: 6 },
+    { gas: "Argon", quantity: 3 },
   ]);
   await dispatch(customer.id, { date: START_DATE });
   const sent = await dispatch(customer.id, {
     date: "2026-11-02",
     lines: asLines([{ gas: "Argon", quantity: 2 }]),
   });
-  // More filled cylinders go out than the shop has, so a count is below zero.
+  // More cylinders go out than the shop has, so a count is below zero.
   await dispatch(customer.id, { date: "2026-11-03" });
   await agency.receive(customer.id, [agency.against(sent, "Argon", 1)], { date: "2026-11-03" });
 
   let closedWith: unknown;
   for (const date of [START_DATE, "2026-11-02", "2026-11-03", "2026-11-04", "2026-11-05"]) {
-    const { tables } = await ledger(`date=${date}`);
+    const { gases } = await ledger(`date=${date}`);
     const { rows } = await report(`date=${date}`);
     const shopCounts = (count: "opening" | "closing") =>
-      tables.flatMap(({ fillState, gases }) =>
-        gases
-          .filter((column) => column[count] !== 0)
-          .map((column) => `${column.gas.name} ${fillState} ${column[count]}`),
-      );
+      gases
+        .filter((column) => column[count] !== 0)
+        .map((column) => `${column.gas.name} ${column[count]}`);
     if (closedWith) {
       expect(shopCounts("opening").sort()).toEqual(closedWith);
     }
     closedWith = shopCounts("closing").sort();
     expect(closedWith).toEqual(
       rows
-        .flatMap((row) =>
-          Object.entries(row.shop)
-            .filter(([, count]) => count !== 0)
-            .map(([fillState, count]) => `${row.gas.name} ${fillState} ${count}`),
-        )
+        .filter((row) => row.shop !== 0)
+        .map((row) => `${row.gas.name} ${row.shop}`)
         .sort(),
     );
   }
-  expect(closedWith).toEqual(["Argon empty 4", "Argon filled -2", "Medical oxygen filled -4"]);
+  expect(closedWith).toEqual(["Argon 2", "Medical oxygen -4"]);
 });
 
-test("each table adds up its gases into a total", async () => {
+test("the gases add up into a total", async () => {
   const agency = await startLedger();
   const { shop, addParty, asLines, enter, dispatch, ledger } = agency;
   const customer = await addParty("customer", "City Hospital");
   await enter(shop.id, [
-    { gas: "Medical oxygen", fillState: "filled", quantity: 40 },
-    { gas: "Argon", fillState: "filled", quantity: 7 },
-    { gas: "Argon", fillState: "empty", quantity: 3 },
+    { gas: "Medical oxygen", quantity: 40 },
+    { gas: "Argon", quantity: 7 },
+    { gas: "Argon", quantity: 3 },
   ]);
   await dispatch(customer.id, {
     date: "2026-11-10",
@@ -179,60 +161,24 @@ test("each table adds up its gases into a total", async () => {
     agency.addCylindersFor({
       date: "2026-11-10",
       lines: asLines([
-        { gas: "Medical oxygen", fillState: "filled", quantity: 4 },
-        { gas: "Argon", fillState: "filled", quantity: 1 },
+        { gas: "Medical oxygen", quantity: 4 },
+        { gas: "Argon", quantity: 1 },
       ]),
     }),
     agency.admin,
   );
 
-  const { tables } = await ledger("date=2026-11-10");
+  const { total } = await ledger("date=2026-11-10");
 
-  expect(tables.map(({ fillState, total }) => ({ fillState, ...total }))).toEqual([
-    { fillState: "filled", opening: 47, in: 5, out: 7, closing: 45 },
-    { fillState: "empty", opening: 3, in: 0, out: 0, closing: 3 },
-  ]);
+  expect(total).toEqual({ opening: 50, in: 5, out: 7, closing: 48 });
 });
 
-test("filled and empty have a table even on a day with none of either", async () => {
+test("the gases are in their usual order, even on a day with none of any", async () => {
   const { ledger } = await startLedger();
 
-  const { tables } = await ledger(`date=${START_DATE}`);
+  const { gases, total } = await ledger(`date=${START_DATE}`);
 
-  expect(tables.map((table) => table.fillState)).toEqual(["filled", "empty"]);
-  expect(tables[0]?.total).toEqual({ opening: 0, in: 0, out: 0, closing: 0 });
-});
-
-test("defective has a table only on days it is used", async () => {
-  const agency = await startLedger();
-  const { asLines, ledger } = agency;
-  const defective = asLines([{ gas: "Argon", fillState: "defective", quantity: 2 }]);
-  const tablesOn = async (date: string) =>
-    (await ledger(`date=${date}`)).tables.map((table) => table.fillState);
-  // In and out on one day, leaving nothing behind.
-  const added = await agency.postBill(
-    agency.addCylindersFor({ date: "2026-11-10", lines: defective }),
-    agency.admin,
-  );
-  expect(added.statusCode).toBe(201);
-  const writtenOff = await agency.postBill(
-    agency.writeOffFor({ date: "2026-11-10", lines: defective }),
-    agency.admin,
-  );
-  expect(writtenOff.statusCode).toBe(201);
-
-  expect(await tablesOn("2026-11-09")).toEqual(["filled", "empty"]);
-  expect(await tablesOn("2026-11-10")).toEqual(["filled", "empty", "defective"]);
-  expect(await tablesOn("2026-11-11")).toEqual(["filled", "empty"]);
-});
-
-test("every table has the same gases, in their usual order", async () => {
-  const { shop, enter, ledger } = await startLedger();
-  await enter(shop.id, [{ gas: "Argon", fillState: "defective", quantity: 2 }]);
-
-  const { tables } = await ledger(`date=${START_DATE}`);
-
-  const usualOrder = [
+  expect(gases.map((column) => column.gas.name)).toEqual([
     "Medical oxygen",
     "Industrial oxygen",
     "Carbon dioxide",
@@ -243,12 +189,8 @@ test("every table has the same gases, in their usual order", async () => {
     "Air",
     "Hydrogen",
     "Nitrous oxide",
-  ];
-  expect(tables.map((table) => table.gases.map((column) => column.gas.name))).toEqual([
-    usualOrder,
-    usualOrder,
-    usualOrder,
   ]);
+  expect(total).toEqual({ opening: 0, in: 0, out: 0, closing: 0 });
 });
 
 test("a retired gas has a column only on days the shop has or moves some", async () => {
@@ -268,13 +210,11 @@ test("a retired gas has a column only on days the shop has or moves some", async
     });
   }
 
-  expect(await counts("2026-11-09", "filled", "Argon")).toEqual([2, 0, 0, 2]);
-  expect(await counts("2026-11-10", "filled", "Argon")).toEqual([2, 0, 2, 0]);
-  // The same columns, though none of the day's Argon was empty.
-  expect(await counts("2026-11-10", "empty", "Argon")).toEqual([0, 0, 0, 0]);
+  expect(await counts("2026-11-09", "Argon")).toEqual([2, 0, 0, 2]);
+  expect(await counts("2026-11-10", "Argon")).toEqual([2, 0, 2, 0]);
   // Only the customer has any by now.
-  expect(await counts("2026-11-11", "filled", "Argon")).toBeUndefined();
-  expect(await counts("2026-11-09", "filled", "Air")).toBeUndefined();
+  expect(await counts("2026-11-11", "Argon")).toBeUndefined();
+  expect(await counts("2026-11-09", "Air")).toBeUndefined();
 });
 
 test("a date before the start date shows nothing", async () => {
@@ -284,14 +224,20 @@ test("a date before the start date shows nothing", async () => {
   expect(await ledger("date=2026-10-31")).toEqual({
     date: "2026-10-31",
     startDate: START_DATE,
-    tables: [],
+    gases: [],
+    total: { opening: 0, in: 0, out: 0, closing: 0 },
   });
 });
 
 test("there is nothing to show until the start date is set", async () => {
   const { ledger } = await startLedger({ startDate: null });
 
-  expect(await ledger()).toEqual({ date: "2026-11-26", startDate: null, tables: [] });
+  expect(await ledger()).toEqual({
+    date: "2026-11-26",
+    startDate: null,
+    gases: [],
+    total: { opening: 0, in: 0, out: 0, closing: 0 },
+  });
 });
 
 test.each(["", "date="])("asked for '%s', the ledger is of today in India", async (query) => {

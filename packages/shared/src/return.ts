@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { billPartySchema, billSchema, fillStateSchema, quantitySchema } from "./bill";
+import { billPartySchema, billSchema, quantitySchema } from "./bill";
 import { gasSchema } from "./gas";
 import { partyListQuerySchema, partySchema } from "./party";
 import { optionalChoice, queryPage } from "./query";
@@ -13,7 +13,6 @@ export const newAllocationSchema = z.object(
     billId: z.uuid("Choose a bill on each row.").toLowerCase(),
     gasId: z.uuid("Choose a gas on each row.").toLowerCase(),
     quantity: quantitySchema,
-    fillState: fillStateSchema.default("empty"),
   },
   "Fill in each row.",
 );
@@ -28,7 +27,6 @@ export const newUnmatchedSchema = z.object(
   {
     gasId: z.uuid("Choose a gas on each unmatched row.").toLowerCase(),
     quantity: quantitySchema,
-    fillState: fillStateSchema.default("empty"),
   },
   "Fill in each unmatched row.",
 );

@@ -22,12 +22,12 @@ const PAGE_SIZE = 50;
  * up to what date.
  */
 export const MOVEMENTS = Prisma.sql`
-  SELECT b.to_party_id AS party_id, b.date, b.type AS bill_type, l.gas_id, l.fill_state,
+  SELECT b.to_party_id AS party_id, b.date, b.type AS bill_type, l.gas_id,
          l.quantity, b.id AS bill_id, l.line_no
     FROM bills b JOIN bill_lines l ON l.bill_id = b.id
    WHERE b.status = 'posted'
    UNION ALL
-  SELECT b.from_party_id, b.date, b.type, l.gas_id, l.fill_state, -l.quantity, b.id, l.line_no
+  SELECT b.from_party_id, b.date, b.type, l.gas_id, -l.quantity, b.id, l.line_no
     FROM bills b JOIN bill_lines l ON l.bill_id = b.id
    WHERE b.status = 'posted'
 `;
@@ -43,8 +43,7 @@ export interface Holding {
 /**
  * What each of these customers holds of each gas it has any of, in
  * the order of the gases, counting every posted bill dated no later than the date,
- * or whatever its date if none is given. Fill state counts only for the shop, so it
- * is added across. Anyone else holds nothing here.
+ * or whatever its date if none is given. Anyone else holds nothing here.
  */
 export function findHoldings(
   db: Database | Transaction,

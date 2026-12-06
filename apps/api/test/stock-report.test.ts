@@ -2,22 +2,22 @@ import { expect, test } from "vitest";
 import { START_DATE, startAgency, type Line } from "./support/agency";
 
 const NONE = {
-  shop: { filled: 0, empty: 0, defective: 0 },
+  shop: 0,
   customers: 0,
   total: 0,
 };
 
-test("the report shows each gas at the shop by fill state, with customers and in total", async () => {
+test("the report shows each gas at the shop as one count, with customers and in total", async () => {
   const { shop, addParty, enter, figures } = await startAgency();
   const hospital = await addParty("customer", "City Hospital");
   const clinic = await addParty("customer", "Apollo Clinic");
   await enter(shop.id, [
-    { gas: "Medical oxygen", fillState: "filled", quantity: 40 },
-    { gas: "Medical oxygen", fillState: "empty", quantity: 12 },
-    { gas: "Medical oxygen", fillState: "defective", quantity: 3 },
-    // The same gas and fill state on another line.
-    { gas: "Medical oxygen", fillState: "filled", quantity: 2 },
-    { gas: "Argon", fillState: "empty", quantity: 6 },
+    { gas: "Medical oxygen", quantity: 40 },
+    { gas: "Medical oxygen", quantity: 12 },
+    { gas: "Medical oxygen", quantity: 3 },
+    // The same gas on another line.
+    { gas: "Medical oxygen", quantity: 2 },
+    { gas: "Argon", quantity: 6 },
   ]);
   await enter(hospital.id, [{ gas: "Medical oxygen", quantity: 10 }]);
   await enter(clinic.id, [
@@ -26,25 +26,25 @@ test("the report shows each gas at the shop by fill state, with customers and in
   ]);
 
   expect(await figures("Medical oxygen")).toEqual({
-    shop: { filled: 42, empty: 12, defective: 3 },
+    shop: 57,
     customers: 14,
     total: 71,
   });
   expect(await figures("Argon")).toEqual({
-    shop: { filled: 0, empty: 6, defective: 0 },
+    shop: 6,
     customers: 1,
     total: 7,
   });
   expect(await figures("Nitrogen")).toEqual(NONE);
 });
 
-test("what a customer holds adds up across fill states", async () => {
+test("what a customer holds adds up across lines", async () => {
   const { addParty, enter, figures } = await startAgency();
   const customer = await addParty("customer", "City Hospital");
   const mixed: Line[] = [
-    { gas: "Nitrogen", fillState: "filled", quantity: 5 },
-    { gas: "Nitrogen", fillState: "empty", quantity: 2 },
-    { gas: "Nitrogen", fillState: "defective", quantity: 1 },
+    { gas: "Nitrogen", quantity: 5 },
+    { gas: "Nitrogen", quantity: 2 },
+    { gas: "Nitrogen", quantity: 1 },
   ];
   await enter(customer.id, mixed);
 

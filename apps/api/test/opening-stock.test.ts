@@ -26,13 +26,13 @@ async function start(options?: { startDate: string | null }) {
   return { ...agency, enter, list, offered };
 }
 
-test("an admin enters the shop's opening stock as lines of gas, fill state and quantity", async () => {
+test("an admin enters the shop's opening stock as lines of gas and quantity", async () => {
   const { shop, gas, enter, get, admin, me } = await start();
 
   const bill = await enter(shop.id, [
-    { gas: "Medical oxygen", fillState: "filled", quantity: 40 },
-    { gas: "Medical oxygen", fillState: "empty", quantity: 12 },
-    { gas: "Argon", fillState: "defective", quantity: 1 },
+    { gas: "Medical oxygen", quantity: 40 },
+    { gas: "Medical oxygen", quantity: 12 },
+    { gas: "Argon", quantity: 1 },
   ]);
 
   expect(bill).toMatchObject({
@@ -43,13 +43,15 @@ test("an admin enters the shop's opening stock as lines of gas, fill state and q
     from: null,
     to: { id: shop.id, name: shop.name, type: "shop" },
     lines: [
-      { gas: { name: "Medical oxygen" }, fillState: "filled", quantity: 40 },
-      { gas: { id: gas("Medical oxygen").id }, fillState: "empty", quantity: 12 },
-      { gas: { name: "Argon" }, fillState: "defective", quantity: 1 },
+      { gas: { name: "Medical oxygen" }, quantity: 40 },
+      { gas: { id: gas("Medical oxygen").id }, quantity: 12 },
+      { gas: { name: "Argon" }, quantity: 1 },
     ],
     enteredBy: { id: (await me(admin.headers)).id, displayName: "Asha Patil" },
     enteredAt: "2026-11-26T06:30:00.000Z",
   });
+  // A line is a gas and a quantity.
+  expect(Object.keys(bill.lines[0]!).sort()).toEqual(["gas", "id", "quantity"]);
   // Staff see it as it was saved.
   const viewed = await get(`/api/bills/${bill.id}`);
   expect(viewed.statusCode).toBe(200);
@@ -227,8 +229,8 @@ test("a gas is the same gas however its id is capitalised", async () => {
   const response = await postOpeningStock({
     partyId: shop.id,
     lines: [
-      { gasId: id, fillState: "filled", quantity: 1 },
-      { gasId: id.toUpperCase(), fillState: "empty", quantity: 2 },
+      { gasId: id, quantity: 1 },
+      { gasId: id.toUpperCase(), quantity: 2 },
     ],
   });
 
@@ -241,7 +243,7 @@ test.each([
   ["a party that does not exist", { partyId: NOTHING }, "There is no such party."],
   [
     "a gas that does not exist",
-    { lines: [{ gasId: NOTHING, fillState: "filled", quantity: 1 }] },
+    { lines: [{ gasId: NOTHING, quantity: 1 }] },
     "There is no such gas.",
   ],
 ])("opening stock naming %s is refused", async (_case, change, message) => {
@@ -261,7 +263,7 @@ test.each([
 
 /** A good line, with something about it changed. */
 const lineWith = (change: object) => ({
-  lines: [{ gasId: NOTHING, fillState: "filled", quantity: 1, ...change }],
+  lines: [{ gasId: NOTHING, quantity: 1, ...change }],
 });
 
 test.each([
@@ -270,7 +272,6 @@ test.each([
   ["an empty list of lines", { lines: [] }, "Add at least one line."],
   ["too many lines", { lines: Array(101).fill(lineWith({}).lines[0]) }, "Use at most 100 lines."],
   ["a line with no gas", lineWith({ gasId: "" }), "Choose a gas on each line."],
-  ["an unknown fill state", lineWith({ fillState: "full" }), "Choose filled, empty or defective."],
   ["a quantity of none", lineWith({ quantity: 0 }), "Enter a quantity of 1 or more on each line."],
   [
     "a negative quantity",
@@ -311,8 +312,8 @@ test("staff see the existing entries by party name, with who entered each and wh
   const { clock, shop, addParty, enter, list, me, admin } = await start();
   const customer = await addParty("customer", "City Hospital");
   const ofShop = await enter(shop.id, [
-    { gas: "Medical oxygen", fillState: "filled", quantity: 40 },
-    { gas: "Medical oxygen", fillState: "empty", quantity: 12 },
+    { gas: "Medical oxygen", quantity: 40 },
+    { gas: "Medical oxygen", quantity: 12 },
   ]);
   clock.set("2026-11-27T09:00:00.000Z");
   const ofCustomer = await enter(customer.id);

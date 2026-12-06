@@ -282,7 +282,6 @@ const CONTENT = {
     select: {
       id: true,
       gas: { select: { id: true, name: true } },
-      fillState: true,
       quantity: true,
     },
     orderBy: { lineNo: "asc" },

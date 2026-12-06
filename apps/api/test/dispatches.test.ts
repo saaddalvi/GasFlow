@@ -30,8 +30,8 @@ test("staff save a dispatch bill and see it as it was saved", async () => {
     to: { id: customer.id, name: "City Hospital", type: "customer" },
     notes: "Left with the night nurse.",
     lines: [
-      { gas: { id: gas("Medical oxygen").id }, fillState: "filled", quantity: 5 },
-      { gas: { name: "Argon" }, fillState: "filled", quantity: 2 },
+      { gas: { id: gas("Medical oxygen").id }, quantity: 5 },
+      { gas: { name: "Argon" }, quantity: 2 },
     ],
     empties: null,
     enteredBy: { id: (await me(staff.headers)).id, displayName: "Ravi Shah" },
@@ -55,8 +55,8 @@ test("a dispatch needs no notes", async () => {
 test("a dispatch moves cylinders from the shop to the customer at once", async () => {
   const { shop, customer, enter, dispatch, asDispatchLines, figures } = await start();
   await enter(shop.id, [
-    { gas: "Medical oxygen", fillState: "filled", quantity: 40 },
-    { gas: "Medical oxygen", fillState: "empty", quantity: 12 },
+    { gas: "Medical oxygen", quantity: 40 },
+    { gas: "Medical oxygen", quantity: 12 },
   ]);
 
   // The customer had none to give back, so the 2 empties come back unmatched.
@@ -65,7 +65,7 @@ test("a dispatch moves cylinders from the shop to the customer at once", async (
   });
 
   expect(await figures("Medical oxygen")).toMatchObject({
-    shop: { filled: 35, empty: 14, defective: 0 },
+    shop: 49,
     customers: 3,
     total: 52,
   });
@@ -78,7 +78,7 @@ test("a dispatch larger than the recorded shop stock is saved, leaving a negativ
   await dispatch(customer.id);
 
   expect(await figures("Medical oxygen")).toMatchObject({
-    shop: { filled: -2, empty: 0, defective: 0 },
+    shop: -2,
     customers: 5,
     total: 3,
   });
@@ -227,11 +227,7 @@ const NOTHING = "0b8f2c6e-1f4a-4d0b-9c55-999999999999";
 
 test.each([
   ["customer", { customerId: NOTHING }, "There is no such party."],
-  [
-    "gas",
-    { lines: [{ gasId: NOTHING, fillState: "filled", quantity: 1 }] },
-    "There is no such gas.",
-  ],
+  ["gas", { lines: [{ gasId: NOTHING, quantity: 1 }] }, "There is no such gas."],
 ])("a dispatch naming a %s that does not exist is refused", async (_case, change, message) => {
   await expectRefused(await start(), change, 404, message);
 });

@@ -10,12 +10,11 @@ async function start() {
   const agency = await startAgency();
   const { shop, asLines, enter } = agency;
   await enter(shop.id, [
-    { gas: "Medical oxygen", fillState: "filled", quantity: 10 },
-    { gas: "Medical oxygen", fillState: "empty", quantity: 6 },
-    { gas: "Medical oxygen", fillState: "defective", quantity: 4 },
+    { gas: "Medical oxygen", quantity: 10 },
+    { gas: "Medical oxygen", quantity: 6 },
+    { gas: "Medical oxygen", quantity: 4 },
   ]);
-  const oxygen = (quantity: number) =>
-    asLines([{ gas: "Medical oxygen", fillState: "defective", quantity }]);
+  const oxygen = (quantity: number) => asLines([{ gas: "Medical oxygen", quantity }]);
   return { ...agency, oxygen };
 }
 
@@ -38,13 +37,13 @@ test("an admin writes off cylinders from the shop, and the totals fall", async (
     to: null,
     writeOffReason: "scrapped",
     notes: "Failed the pressure test.",
-    lines: [{ gas: { name: "Medical oxygen" }, fillState: "defective", quantity: 3 }],
+    lines: [{ gas: { name: "Medical oxygen" }, quantity: 3 }],
     enteredBy: { displayName: "Asha Patil" },
     returns: null,
   });
   expect(await viewBill(writtenOff.id)).toEqual(writtenOff);
   expect(await figures("Medical oxygen")).toEqual({
-    shop: { filled: 10, empty: 6, defective: 1 },
+    shop: 17,
     customers: 0,
     total: 17,
   });
@@ -70,7 +69,7 @@ test("an admin writes off cylinders lost at the refiller as a write-off from the
     notes: "Lost at the refiller.",
   });
   expect(await figures("Medical oxygen")).toEqual({
-    shop: { filled: 10, empty: 6, defective: 2 },
+    shop: 18,
     customers: 0,
     total: 18,
   });
@@ -79,10 +78,10 @@ test("an admin writes off cylinders lost at the refiller as a write-off from the
 test("writing off more than is recorded leaves a count below zero", async () => {
   const { admin, oxygen, writeOffFor, postBill, figures } = await start();
 
-  const response = await postBill(writeOffFor({ lines: oxygen(5) }), admin);
+  const response = await postBill(writeOffFor({ lines: oxygen(25) }), admin);
 
   expect(response.statusCode).toBe(201);
-  expect(await figures("Medical oxygen")).toMatchObject({ shop: { defective: -1 }, total: 15 });
+  expect(await figures("Medical oxygen")).toMatchObject({ shop: -5, total: -5 });
 });
 
 test.each([
@@ -182,7 +181,7 @@ test("an admin corrects a write-off, and the earlier version is kept", async () 
     ],
   });
   expect(await figures("Medical oxygen")).toMatchObject({
-    shop: { defective: -1 },
+    shop: 15,
     total: 15,
   });
 });
@@ -211,8 +210,8 @@ test("a write-off cannot be corrected into another type of bill", async () => {
 });
 
 test.each([
-  ["write_off", "a write-off", { shop: { defective: 2 }, total: 18 }],
-  ["add_cylinders", "an add cylinders bill", { shop: { empty: 11 }, total: 25 }],
+  ["write_off", "a write-off", { shop: 18, total: 18 }],
+  ["add_cylinders", "an add cylinders bill", { shop: 25, total: 25 }],
 ] as const)(
   "staff cannot correct or cancel a %s bill, even one they entered today",
   async (type, name, standing) => {
@@ -245,7 +244,7 @@ test("an admin cancels a write-off, and the totals rise back", async () => {
   const cancelled = await cancel(writtenOff);
 
   expect(cancelled).toMatchObject({ status: "cancelled", writeOffReason: "scrapped" });
-  expect(await figures("Medical oxygen")).toMatchObject({ shop: { defective: 4 }, total: 20 });
+  expect(await figures("Medical oxygen")).toMatchObject({ shop: 20, total: 20 });
 });
 
 test("a correction cannot name a refiller", async () => {

@@ -141,24 +141,24 @@ async function counts(
 test("holdings, shop counts and pending follow a bill's life from start to finish", async () => {
   const agency = await start();
   const { shop, customer, enter, dispatch, receive, against, cancel, pending, figures } = agency;
-  const filled = async () => (await figures("Medical oxygen"))?.shop;
+  const atShop = async () => (await figures("Medical oxygen"))?.shop;
 
-  await enter(shop.id, [{ gas: "Medical oxygen", fillState: "filled", quantity: 20 }]);
+  await enter(shop.id, [{ gas: "Medical oxygen", quantity: 20 }]);
   const opening = await enter(customer.id, [{ gas: "Medical oxygen", quantity: 4 }]);
   expect(await counts(agency)).toEqual({ holding: 4, pending: 4, unmatched: 0 });
-  expect(await filled()).toEqual({ filled: 20, empty: 0, defective: 0 });
+  expect(await atShop()).toBe(20);
 
   const sent = await dispatch(customer.id, { date: "2026-11-20" });
   expect(await counts(agency)).toEqual({ holding: 9, pending: 9, unmatched: 0 });
-  expect(await filled()).toEqual({ filled: 15, empty: 0, defective: 0 });
+  expect(await atShop()).toBe(15);
 
   const returned = await receive(customer.id, [against(sent, "Medical oxygen", 3)]);
   expect(await counts(agency)).toEqual({ holding: 6, pending: 6, unmatched: 0 });
-  expect(await filled()).toEqual({ filled: 15, empty: 3, defective: 0 });
+  expect(await atShop()).toBe(18);
 
   await cancel(returned);
   expect(await counts(agency)).toEqual({ holding: 9, pending: 9, unmatched: 0 });
-  expect(await filled()).toEqual({ filled: 15, empty: 0, defective: 0 });
+  expect(await atShop()).toBe(15);
   expect(await pending(customer.id)).toMatchObject([
     { bill: { id: opening.id }, returned: 0, pending: 4 },
     { bill: { id: sent.id }, returned: 0, pending: 5 },
@@ -166,11 +166,11 @@ test("holdings, shop counts and pending follow a bill's life from start to finis
 
   const late = await dispatch(customer.id, { date: "2026-11-10" });
   expect(await counts(agency)).toEqual({ holding: 14, pending: 14, unmatched: 0 });
-  expect(await filled()).toEqual({ filled: 10, empty: 0, defective: 0 });
+  expect(await atShop()).toBe(10);
 
   await cancel(late);
   expect(await counts(agency)).toEqual({ holding: 9, pending: 9, unmatched: 0 });
-  expect(await filled()).toEqual({ filled: 15, empty: 0, defective: 0 });
+  expect(await atShop()).toBe(15);
 });
 
 test("a cancelled return restores pending on every bill it was allocated to", async () => {

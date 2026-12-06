@@ -18,8 +18,8 @@ test("cylinders beyond everything pending are saved as unmatched, on the same re
 
   expect(received).toMatchObject({ quantity: 8, unmatched: 3 });
   expect((await viewBill(received.id)).lines).toMatchObject([
-    { gas: { name: "Medical oxygen" }, fillState: "empty", quantity: 7 },
-    { gas: { name: "Argon" }, fillState: "empty", quantity: 1 },
+    { gas: { name: "Medical oxygen" }, quantity: 7 },
+    { gas: { name: "Argon" }, quantity: 1 },
   ]);
   expect(await pending(customer.id)).toEqual([]);
   expect((await viewBill(sent.id)).returns).toMatchObject({ returned: 5, pending: 0 });
@@ -67,7 +67,7 @@ test("a customer with nothing pending can have cylinders saved as unmatched", as
   });
 
   expect(received).toMatchObject({ quantity: 3, unmatched: 3 });
-  expect((await viewBill(received.id)).lines).toMatchObject([{ fillState: "empty", quantity: 3 }]);
+  expect((await viewBill(received.id)).lines).toMatchObject([{ quantity: 3 }]);
 });
 
 const NOTHING = "0b8f2c6e-1f4a-4d0b-9c55-999999999999";
@@ -145,7 +145,7 @@ test("unmatched cylinders count as back at the shop and lower the customer's hol
   });
 
   expect(await figures("Medical oxygen")).toMatchObject({
-    shop: { filled: 35, empty: 7, defective: 0 },
+    shop: 42,
     // Nothing pending and 2 unmatched.
     customers: -2,
     total: 40,

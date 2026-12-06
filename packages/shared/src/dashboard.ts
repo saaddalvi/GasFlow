@@ -62,7 +62,7 @@ export const dashboardSchema = z.object({
   cylinders: z.object({
     /** At the shop and with customers together. */
     total: z.int(),
-    shop: stockReportRowSchema.shape.shop.extend({ total: z.int() }),
+    shop: z.int(),
     customers: heldOutsideSchema,
     /** The same gas by gas, as the stock report for today has it. */
     gases: z.array(stockReportRowSchema),
@@ -80,7 +80,7 @@ export const dashboardSchema = z.object({
    * missing or wrong.
    */
   belowZero: z.object({
-    /** At the shop, one for each gas and fill state. */
+    /** At the shop, one for each gas. */
     shop: z.int().nonnegative(),
     /** With customers, one for each party and gas. */
     parties: z.int().nonnegative(),

@@ -47,12 +47,12 @@ async function start() {
   return { ...agency, customer, holding, held, dailySummary, billsOf, pendingOf };
 }
 
-test("a party's holding is listed by gas, whatever the fill state", async () => {
+test("a party's holding is listed by gas", async () => {
   const { customer, enter, dispatch, receive, against, asLines, holding, held } = await start();
   await enter(customer.id, [{ gas: "Argon", quantity: 2 }]);
   const sent = await dispatch(customer.id, {
     lines: asLines([
-      { gas: "Medical oxygen", fillState: "filled", quantity: 4 },
+      { gas: "Medical oxygen", quantity: 4 },
       { gas: "Medical oxygen", quantity: 1 },
     ]),
   });
@@ -201,7 +201,7 @@ test("the daily summary has a row for each day cylinders moved, the newest first
     date: "2026-11-12",
     lines: asLines([
       { gas: "Argon", quantity: 3 },
-      { gas: "Medical oxygen", fillState: "filled", quantity: 3 },
+      { gas: "Medical oxygen", quantity: 3 },
       { gas: "Medical oxygen", quantity: 1 },
     ]),
   });

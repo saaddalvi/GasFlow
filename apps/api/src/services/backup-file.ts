@@ -3,8 +3,6 @@ import {
   BILL_TYPE_NAMES,
   billName,
   CANCEL_REASON_NAMES,
-  countAtShop,
-  FILL_STATE_NAMES,
   formatDate,
   formatMoment,
   indianDate,
@@ -193,12 +191,12 @@ function shopStock(rows: StockReportRow[]): Html {
   return part(
     "shop",
     table(
-      ["Gas", "Filled", "Empty", "Defective", "Total"],
+      ["Gas", "At the shop"],
       rows.map(
         ({ gas, shop }) =>
           html`<tr>
             <th scope="row">${gas.name}</th>
-            ${[shop.filled, shop.empty, shop.defective, countAtShop(shop)].map(count)}
+            ${count(shop)}
           </tr>`,
       ),
     ),
@@ -259,12 +257,7 @@ function billRow(bill: BackupBill): Html {
       ${status === "cancelled" && html`<span class="tag">${BILL_STATUS_NAMES[status]}</span>`}
     </th>
     <td>${movement(from, to)}</td>
-    <td>
-      ${lines.map(
-        ({ gas, quantity, fillState }) =>
-          html`<div>${gas} ${quantity} ${FILL_STATE_NAMES[fillState].toLowerCase()}</div>`,
-      )}
-    </td>
+    <td>${lines.map(({ gas, quantity }) => html`<div>${gas} ${quantity}</div>`)}</td>
     <td>${billNotes(bill)}</td>
   </tr>`;
 }
