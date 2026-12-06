@@ -283,12 +283,7 @@ test("a return says which bills it was against, and what of it is unmatched", as
   const sent = await dispatch(customer.id, { date: "2026-11-05" });
   await receive(
     customer.id,
-    [
-      against(sent, "Medical oxygen", 5),
-      // Another fill state, matched to the same bill as any other.
-      against(opening, "Medical oxygen", 1, { fillState: "filled" }),
-      against(opening, "Medical oxygen", 1),
-    ],
+    [against(sent, "Medical oxygen", 5), against(opening, "Medical oxygen", 2)],
     { date: "2026-11-10", unmatched: [unmatchedRow("Medical oxygen", 3)] },
   );
 
@@ -528,7 +523,7 @@ test("the card downloads as CSV with the figures the screen shows", async () => 
         "Row,Date,Bill type,Bill,Gas,Dispatched,Received back,Written off,Holding,Against",
         "Opening,2026-11-01,,,Medical oxygen,,,,2,",
         `Bill,2026-11-05,Dispatch,Challan ${sent.number},Medical oxygen,5,,,,`,
-        `Bill,2026-11-10,Return,${back.number},Medical oxygen,,8,,,` +
+        `Bill,2026-11-10,Return,on challan #${back.challan!.number},Medical oxygen,,8,,,` +
           `2 against Opening stock; 5 against Challan ${sent.number}; 1 unmatched`,
         `Bill,2026-11-12,Dispatch,Challan ${again.number},Medical oxygen,5,,,,`,
         `Bill,2026-11-20,Write-off (Lost),${lost.number},Medical oxygen,,,2,,` +

@@ -3,11 +3,9 @@ import { billPartySchema, billSchema, fillStateSchema, quantitySchema } from "./
 import { gasSchema } from "./gas";
 import { partyListQuerySchema, partySchema } from "./party";
 import { optionalChoice, queryPage } from "./query";
-import { optionalText } from "./text";
 
 /**
- * Cylinders coming back against one gas on a dispatch bill or opening stock, as
- * Receive empties sends them.
+ * Cylinders coming back against one gas on a dispatch bill or opening stock.
  */
 export const newAllocationSchema = z.object(
   {
@@ -36,48 +34,6 @@ export const newUnmatchedSchema = z.object(
 );
 
 export type NewUnmatched = z.infer<typeof newUnmatchedSchema>;
-
-const NOTHING_RETURNED = "Enter how many cylinders came back on at least one row.";
-const MOST_ROWS = 1000;
-
-/** The rows of one sort that a return may have, which may be none. */
-const returnRows = <Row extends z.ZodType>(row: Row) =>
-  z.array(row, NOTHING_RETURNED).max(MOST_ROWS, `Use at most ${MOST_ROWS} rows.`).default([]);
-
-/** A return as it is entered. The cylinders always come back to the shop. */
-export const newReturnSchema = z
-  .object({
-    customerId: z.uuid("Choose a customer.").toLowerCase(),
-    date: z.iso.date("Choose the return date."),
-    /** The paper return slip's number, which need not be unique. */
-    slipNumber: optionalText({
-      max: 30,
-      tooLong: "Use a slip number of at most 30 characters.",
-    }).default(null),
-    allocations: returnRows(newAllocationSchema),
-    unmatched: returnRows(newUnmatchedSchema),
-  })
-  .refine(
-    ({ allocations, unmatched }) => allocations.length + unmatched.length > 0,
-    NOTHING_RETURNED,
-  );
-
-export type NewReturn = z.infer<typeof newReturnSchema>;
-
-/** What was saved, as its confirmation names it. */
-export const receivedReturnSchema = z.object({
-  id: z.uuid(),
-  number: z.string().min(1),
-  customer: billPartySchema.pick({ id: true, name: true }),
-  /** Cylinders on all the rows together. */
-  quantity: z.int().positive(),
-  /** How many of them were saved as unmatched. */
-  unmatched: z.int().nonnegative(),
-  /** The bills the cylinders were returned against, the oldest first. */
-  bills: z.array(billSchema.pick({ id: true, type: true, number: true })),
-});
-
-export type ReceivedReturn = z.infer<typeof receivedReturnSchema>;
 
 /** Asks what a customer can return or have written off cylinders against on a date. */
 export const pendingQuerySchema = z.object({
@@ -142,23 +98,7 @@ export const pendingReturnListSchema = z.object({
 
 export type PendingReturnList = z.infer<typeof pendingReturnListSchema>;
 
-/** Asks for the rows with nothing pending, a page at a time. */
-export const closedRowListQuerySchema = pendingQuerySchema.extend({ page: queryPage });
-
-export type ClosedRowListQuery = z.infer<typeof closedRowListQuerySchema>;
-
-/** One page of the rows with nothing pending, the newest first. */
-export const closedRowListSchema = z.object({
-  rows: z.array(pendingRowSchema),
-  /** How many such rows there are, on every page together. */
-  total: z.int().nonnegative(),
-  page: z.int().positive(),
-  pageSize: z.int().positive(),
-});
-
-export type ClosedRowList = z.infer<typeof closedRowListSchema>;
-
-/** Which customers Receive empties offers. */
+/** Which customers the customer picker offers. */
 export const returnCustomerListQuerySchema = partyListQuerySchema.pick({
   search: true,
   page: true,
@@ -181,30 +121,6 @@ export const returnCustomerListSchema = z.object({
 });
 
 export type ReturnCustomerList = z.infer<typeof returnCustomerListSchema>;
-
-const WHOLE_TOTAL = "Enter the total as a whole number of cylinders.";
-
-/** Asks how "Fill oldest first" would split a total of one gas. */
-export const splitQuerySchema = pendingQuerySchema.extend({
-  gasId: z.uuid("Choose a gas to fill.").toLowerCase(),
-  total: z.coerce
-    .number(WHOLE_TOTAL)
-    .int(WHOLE_TOTAL)
-    .min(1, "Enter a total of 1 or more.")
-    .max(1_000_000, "Enter a total of at most 1000000."),
-});
-
-export type SplitQuery = z.infer<typeof splitQuerySchema>;
-
-/** The split "Fill oldest first" proposes. Nothing is saved until staff save the return. */
-export const splitSchema = z.object({
-  /** How many to return against each bill of the gas, the oldest first. */
-  rows: z.array(z.object({ billId: z.uuid(), quantity: z.int().positive() })),
-  /** What is left over once everything eligible is filled. */
-  excess: z.int().nonnegative(),
-});
-
-export type Split = z.infer<typeof splitSchema>;
 
 /** Asks for the unmatched returns, every customer's or one's, a page at a time. */
 export const unmatchedListQuerySchema = z.object({ customerId: onlyCustomer, page: queryPage });

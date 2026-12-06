@@ -61,7 +61,7 @@ test("a party's holding is listed by gas, whatever the fill state", async () => 
       { gas: "Medical oxygen", quantity: 1 },
     ]),
   });
-  await receive(customer.id, [against(sent, "Medical oxygen", 3, { fillState: "defective" })]);
+  await receive(customer.id, [against(sent, "Medical oxygen", 3)]);
 
   expect(await holding(customer)).toMatchObject({
     // In the order the gases are listed in.
@@ -350,13 +350,14 @@ test("there is no daily summary for the shop", async () => {
 
 test("a party's bills are those that name it, active, cancelled or all", async () => {
   const agency = await start();
-  const { customer, addParty, enter, dispatch, receive, against, cancel, billsOf } = agency;
+  const { customer, addParty, enter, dispatch, receiveBeforeChallans, against, cancel, billsOf } =
+    agency;
   // A name that has the other's in it, which the party filter would also find.
   const other = await addParty("customer", "City Hospital Annexe");
   await dispatch(other.id);
   const opening = await enter(customer.id, [{ gas: "Argon", quantity: 2 }]);
   const sent = await dispatch(customer.id, { date: "2026-11-12" });
-  const returned = await receive(customer.id, [against(sent, "Medical oxygen", 1)], {
+  const returned = await receiveBeforeChallans(customer.id, [against(sent, "Medical oxygen", 1)], {
     date: "2026-11-20",
   });
   const wrong = await dispatch(customer.id, { date: "2026-11-21" });
@@ -397,9 +398,10 @@ test("a bill list asked for something that is no party is refused", async () => 
 
 test("a deactivated party's history stays readable", async () => {
   const agency = await start();
-  const { app, staff, customer, dispatch, receive, against, holding, billsOf } = agency;
+  const { app, staff, customer, dispatch, receiveBeforeChallans, against, holding, billsOf } =
+    agency;
   const sent = await dispatch(customer.id, { date: "2026-11-12" });
-  const returned = await receive(customer.id, [against(sent, "Medical oxygen", 5)]);
+  const returned = await receiveBeforeChallans(customer.id, [against(sent, "Medical oxygen", 5)]);
   const deactivated = await app.inject({
     method: "PATCH",
     url: `/api/parties/${customer.id}`,
@@ -418,11 +420,15 @@ test("a deactivated party's history stays readable", async () => {
 });
 
 test("a customer's pending bills are listed alone, the longest out first", async () => {
-  const { customer, addParty, enter, dispatch, receive, against, pendingOf } = await start();
+  const { customer, addParty, enter, dispatch, receive, against, asLines, pendingOf } =
+    await start();
   const other = await addParty("customer", "Lotus Clinic");
   await dispatch(other.id, { date: "2026-10-05" });
   const opening = await enter(customer.id, [{ gas: "Argon", quantity: 2 }]);
-  const old = await dispatch(customer.id, { date: "2026-10-20" });
+  const old = await dispatch(customer.id, {
+    date: "2026-10-20",
+    lines: asLines([{ gas: "Nitrogen", quantity: 5 }]),
+  });
   const returned = await dispatch(customer.id, { date: "2026-11-01" });
   await receive(customer.id, [against(returned, "Medical oxygen", 5)]);
   const recent = await dispatch(customer.id, { date: "2026-11-20" });

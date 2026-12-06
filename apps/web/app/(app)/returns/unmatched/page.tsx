@@ -1,11 +1,8 @@
 import { auth } from "@clerk/nextjs/server";
 import { unmatchedListQuerySchema } from "@gasflow/shared";
 import type { Metadata } from "next";
-import Link from "next/link";
-import { buttonStyles } from "@/components/button-styles";
 import { PageHeading } from "@/components/page-heading";
 import { fetchUnmatched, orNull } from "@/lib/api";
-import { RECEIVE_EMPTIES_PATH } from "@/lib/routes";
 import { UnmatchedRows } from "./unmatched-rows";
 
 export const metadata: Metadata = {
@@ -28,11 +25,7 @@ export default async function UnmatchedReturnsPage({
       <PageHeading
         title="Unmatched returns"
         subtitle="Cylinders that came back beyond everything pending, and are not yet on a bill. The oldest first."
-      >
-        <Link href={RECEIVE_EMPTIES_PATH} className={buttonStyles.secondary}>
-          Receive empties
-        </Link>
-      </PageHeading>
+      />
       {/* Kept through a failed load, so that an open box is not lost. */}
       <UnmatchedRows list={list} />
     </div>

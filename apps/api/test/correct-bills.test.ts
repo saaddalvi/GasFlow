@@ -148,11 +148,11 @@ test("only an admin corrects opening stock, even for someone who entered it toda
 
 test.each(["staff", "admin"] as const)("a return is never corrected, by %s", async (who) => {
   const agency = await start();
-  const { customer, dispatch, receive, against, viewBill, correctionFor, postCorrection } = agency;
+  const { customer, dispatch, receiveBeforeChallans, against, correctionFor, postCorrection } =
+    agency;
+  const { viewBill } = agency;
   const sent = await dispatch(customer.id);
-  const returned = await viewBill(
-    (await receive(customer.id, [against(sent, "Medical oxygen", 2)])).id,
-  );
+  const returned = await receiveBeforeChallans(customer.id, [against(sent, "Medical oxygen", 2)]);
 
   // Even sent as though it were a bill that can be.
   const response = await postCorrection(returned, correctionFor(sent), agency[who]);
@@ -163,6 +163,25 @@ test.each(["staff", "admin"] as const)("a return is never corrected, by %s", asy
   });
   expect(await viewBill(returned.id)).toEqual(returned);
 });
+
+test.each(["staff", "admin"] as const)(
+  "the return on a challan is corrected only through its challan, by %s",
+  async (who) => {
+    const agency = await start();
+    const { customer, dispatch, receive, against, correctionFor, postCorrection, viewBill } =
+      agency;
+    const sent = await dispatch(customer.id);
+    const returned = await receive(customer.id, [against(sent, "Medical oxygen", 2)]);
+
+    const response = await postCorrection(returned, correctionFor(sent), agency[who]);
+
+    expect(response.statusCode).toBe(409);
+    expect(response.json()).toMatchObject({
+      message: "These empties were written on a challan. Correct the challan to change them.",
+    });
+    expect((await viewBill(returned.id)).lines).toEqual(returned.lines);
+  },
+);
 
 test("a cancelled bill cannot be corrected", async () => {
   const agency = await start();
@@ -994,10 +1013,10 @@ test.each([
   ["moves its date", () => ({ date: "2026-11-27" })],
   ["changes its customer", () => ({ customerId: "other" })],
 ] as const)(
-  "a correction that %s and a return against the bill sent at once cannot both succeed",
+  "a correction that %s and a challan's empties against the bill sent at once cannot both clear it",
   async (_case, changeFor) => {
     const agency = await start();
-    const { admin, addParty, dispatch, returnFor, postReturn, against, asLines } = agency;
+    const { admin, addParty, dispatch, dispatchFor, postBill, gas, asLines } = agency;
     const other = await addParty("customer", "Lotus Clinic");
     for (let time = 0; time < TIMES; time += 1) {
       const { id } = await addParty("customer", `Clinic ${time}`);
@@ -1011,22 +1030,24 @@ test.each([
         change.customerId = other.id;
       }
       const correction = agency.correctionFor(sent, change);
-      const payload = returnFor(id, [against(sent, "Medical oxygen", 4)]);
+      const payload = dispatchFor(id, {
+        lines: [{ gasId: gas("Medical oxygen").id, filled: 0, empty: 4 }],
+      });
       await agency.openConnections();
 
       const [corrected, returned] = await Promise.all([
         agency.postCorrection(sent, correction, admin),
-        postReturn(payload),
+        postBill(payload),
       ]);
 
-      // Either the correction went first and the return no longer fitted, or the
-      // return did and the bill stayed as it was.
+      // Either the correction went first, and the empties cleared only what then
+      // fitted, or the empties did and the bill stayed as it was.
       const changed = corrected.statusCode === 200;
       expect([corrected.statusCode, returned.statusCode]).toEqual(
-        changed ? [200, 409] : [409, 201],
+        changed ? [200, 201] : [409, 201],
       );
       const bill = await agency.viewBill(sent.id);
-      expect(bill.returns?.returned).toBe(changed ? 0 : 4);
+      if (!changed) expect(bill.returns?.returned).toBe(4);
       expect(bill.returns?.pending).toBeGreaterThanOrEqual(0);
     }
   },

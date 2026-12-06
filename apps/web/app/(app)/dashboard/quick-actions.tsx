@@ -6,13 +6,11 @@ import {
   NEW_BILL_PATH,
   OPENING_STOCK_PATH,
   PARTIES_PATH,
-  RECEIVE_EMPTIES_PATH,
   STOCK_REPORT_PATH,
 } from "@/lib/routes";
 import { Section } from "./parts";
 
 const ACTIONS: { href: string; label: string; adminOnly?: boolean }[] = [
-  { href: RECEIVE_EMPTIES_PATH, label: "Receive empties" },
   { href: BILLS_PATH, label: "Bills" },
   { href: STOCK_REPORT_PATH, label: "Stock" },
   { href: PARTIES_PATH, label: "Parties" },

@@ -3,10 +3,6 @@ import type {
   BillReturns,
   ChallanEmpties,
   ClearingType,
-  ClosedRowList,
-  ClosedRowListQuery,
-  Split,
-  SplitQuery,
   PendingList,
   PendingQuery,
   PendingReturnList,
@@ -22,7 +18,6 @@ import { today, type Clock } from "../clock";
 import type { Database, Transaction } from "../database";
 import { fromDatabaseDate } from "../database-date";
 import { Prisma } from "../generated/prisma/client";
-import { noSuchGas } from "./gases";
 import { getOverdueLimit } from "./overdue-limit";
 import { listParties, noSuchParty } from "./parties";
 
@@ -62,7 +57,6 @@ const CLEARABLE_LINES = Prisma.sql`
 
 // The orders of bills. Opening stock is older than any dispatch.
 const OLDEST_FIRST = Prisma.sql`c.date, c.type = 'opening_stock' DESC, c.entered_at, c.bill_id`;
-const NEWEST_FIRST = Prisma.sql`c.date DESC, c.type = 'opening_stock', c.entered_at DESC, c.bill_id`;
 
 export interface ClearableLine {
   lineId: string;
@@ -312,45 +306,6 @@ export async function findPendingRows(
     ORDER BY ${OLDEST_FIRST}, MIN(c.line_no)
   `;
   return rows.map(asRow);
-}
-
-/**
- * How a total of one gas would fill what the customer has pending on the date,
- * the oldest bill first, and how much would be left over. It saves nothing.
- */
-export async function proposeSplit(
-  db: Database,
-  clock: Clock,
-  { customerId, date, gasId, total }: SplitQuery,
-): Promise<Split> {
-  const { rows } = await listPending(db, clock, { customerId, date });
-  // A retired gas is still filled, as its cylinders can still come back.
-  if (!(await db.gas.findUnique({ where: { id: gasId }, select: { id: true } }))) {
-    throw noSuchGas();
-  }
-  let left = total;
-  const filled: Split["rows"] = [];
-  for (const { bill, gas, pending } of rows) {
-    if (gas.id !== gasId || left === 0) continue;
-    const quantity = Math.min(pending, left);
-    filled.push({ billId: bill.id, quantity });
-    left -= quantity;
-  }
-  return { rows: filled, excess: left };
-}
-
-/** One page of the customer's rows, dated on or before the date, with nothing pending. */
-export async function listClosedRows(
-  db: Database,
-  { customerId, date, page }: ClosedRowListQuery,
-): Promise<ClosedRowList> {
-  await refuseUnknownCustomer(db, customerId);
-  const closed = Prisma.sql`
-    ${rowsOf(customerId, date)}
-    HAVING SUM(c.pending) <= 0
-  `;
-  const { rows, total } = await pageOfRows(db, closed, NEWEST_FIRST, page);
-  return { rows: rows.map(asRow), total, page, pageSize: PAGE_SIZE };
 }
 
 /** One page of the active customers by name, each with what they have pending. */

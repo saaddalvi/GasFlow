@@ -144,13 +144,7 @@ test("each day closes as the next one opens, and as the stock report shows the s
   });
   // More filled cylinders go out than the shop has, so a count is below zero.
   await dispatch(customer.id, { date: "2026-11-03" });
-  await agency.receive(
-    customer.id,
-    [agency.against(sent, "Argon", 1, { fillState: "defective" })],
-    {
-      date: "2026-11-03",
-    },
-  );
+  await agency.receive(customer.id, [agency.against(sent, "Argon", 1)], { date: "2026-11-03" });
   await refillerReturn(refiller.id, { date: "2026-11-04" });
 
   let closedWith: unknown;
@@ -177,12 +171,7 @@ test("each day closes as the next one opens, and as the stock report shows the s
         .sort(),
     );
   }
-  expect(closedWith).toEqual([
-    "Argon defective 1",
-    "Argon empty 3",
-    "Argon filled -2",
-    "Medical oxygen filled 1",
-  ]);
+  expect(closedWith).toEqual(["Argon empty 4", "Argon filled -2", "Medical oxygen filled 1"]);
 });
 
 test("each table adds up its gases into a total", async () => {

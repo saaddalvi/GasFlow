@@ -135,12 +135,14 @@ test("staff find bills by part of the bill number, in any capitals", async () =>
 });
 
 test("staff find returns by part of the slip number, in any capitals", async () => {
-  const { addParty, dispatch, receive, against, bills } = await startAgency();
+  const { addParty, dispatch, receiveBeforeChallans, against, bills } = await startAgency();
   const { id } = await addParty("customer", "City Hospital");
   const sent = await dispatch(id, { number: "SL-4" });
-  const slipped = await receive(id, [against(sent, "Medical oxygen", 1)], { slipNumber: "SL-45" });
-  await receive(id, [against(sent, "Medical oxygen", 1)], { slipNumber: "SL-78" });
-  await receive(id, [against(sent, "Medical oxygen", 1)]);
+  const slipped = await receiveBeforeChallans(id, [against(sent, "Medical oxygen", 1)], {
+    slipNumber: "SL-45",
+  });
+  await receiveBeforeChallans(id, [against(sent, "Medical oxygen", 1)], { slipNumber: "SL-78" });
+  await receiveBeforeChallans(id, [against(sent, "Medical oxygen", 1)]);
 
   const found = await bills("slipNumber=sl-4");
 
@@ -307,8 +309,16 @@ test("bills sharing a number are told apart by type and party", async () => {
 });
 
 test("each dispatch bill shows how much has been returned and written off", async () => {
-  const { addParty, dispatch, receive, against, customerWriteOff, cancel, asLines, bills } =
-    await startAgency();
+  const {
+    addParty,
+    dispatch,
+    receiveBeforeChallans,
+    against,
+    customerWriteOff,
+    cancel,
+    asLines,
+    bills,
+  } = await startAgency();
   const { id } = await addParty("customer", "City Hospital");
   const sent = await dispatch(id, {
     lines: asLines([
@@ -316,9 +326,9 @@ test("each dispatch bill shows how much has been returned and written off", asyn
       { gas: "Argon", quantity: 2 },
     ]),
   });
-  await receive(id, [against(sent, "Medical oxygen", 2), against(sent, "Argon", 1)]);
+  await receiveBeforeChallans(id, [against(sent, "Medical oxygen", 2), against(sent, "Argon", 1)]);
   await customerWriteOff(id, sent, "Medical oxygen", 1);
-  const mistake = await receive(id, [against(sent, "Argon", 1)]);
+  const mistake = await receiveBeforeChallans(id, [against(sent, "Argon", 1)]);
   await cancel(mistake);
 
   const found = await bills("type=dispatch");
@@ -342,31 +352,43 @@ test("only posted dispatch bills show how much has been returned", async () => {
   ]);
 });
 
-/** Dispatches in every state of return, beside other bills with cylinders out. */
+/**
+ * Dispatches in every state of return, beside other bills with cylinders out. Each
+ * dispatch is to a customer of its own, so that empties clear only that bill.
+ */
 async function startWithReturns() {
   const agency = await startAgency();
-  const { addParty, enter, dispatch, send, receive, against, customerWriteOff, cancel } = agency;
+  const { addParty, enter, dispatch, send, receiveBeforeChallans, against, customerWriteOff } =
+    agency;
+  const { cancel } = agency;
   const { id } = await addParty("customer", "City Hospital");
   const refiller = await addParty("refiller", "Sharp Gases");
   // Neither of these is a dispatch, though cylinders are out on them too.
   await enter(id, [{ gas: "Medical oxygen", quantity: 4 }]);
   await send(refiller.id);
-  const dispatchOn = (number: string, day: string) =>
-    dispatch(id, { number, date: `2026-11-${day}` });
+  const dispatchOn = async (number: string, day: string) => {
+    const customer = await addParty("customer", `City Hospital ${number}`);
+    const bill = await dispatch(customer.id, { number, date: `2026-11-${day}` });
+    return { bill, customer };
+  };
 
   await dispatchOn("open", "20");
   const part = await dispatchOn("partly returned", "21");
-  await receive(id, [against(part, "Medical oxygen", 3)]);
+  await receiveBeforeChallans(part.customer.id, [against(part.bill, "Medical oxygen", 3)]);
   const returned = await dispatchOn("all returned", "22");
-  await receive(id, [against(returned, "Medical oxygen", 5)]);
+  await receiveBeforeChallans(returned.customer.id, [against(returned.bill, "Medical oxygen", 5)]);
   const gone = await dispatchOn("returned and written off", "23");
-  await receive(id, [against(gone, "Medical oxygen", 3)]);
-  await customerWriteOff(id, gone, "Medical oxygen", 2);
+  await receiveBeforeChallans(gone.customer.id, [against(gone.bill, "Medical oxygen", 3)]);
+  await customerWriteOff(gone.customer.id, gone.bill, "Medical oxygen", 2);
   const reopened = await dispatchOn("return cancelled", "24");
-  await cancel(await receive(id, [against(reopened, "Medical oxygen", 5)]));
-  await cancel(await dispatchOn("cancelled", "25"));
+  await cancel(
+    await receiveBeforeChallans(reopened.customer.id, [
+      against(reopened.bill, "Medical oxygen", 5),
+    ]),
+  );
+  await cancel((await dispatchOn("cancelled", "25")).bill);
 
-  return { ...agency, customer: { id }, part };
+  return { ...agency, customer: part.customer, part: part.bill };
 }
 
 test("the pending returns filter shows only dispatch bills with cylinders pending", async () => {
@@ -394,9 +416,9 @@ test("the pending returns filter applies together with the others", async () => 
 });
 
 test("a bill leaves the pending returns filter once everything on it is back", async () => {
-  const { customer, part, receive, against, bills } = await startWithReturns();
+  const { customer, part, receiveBeforeChallans, against, bills } = await startWithReturns();
 
-  await receive(customer.id, [against(part, "Medical oxygen", 2)]);
+  await receiveBeforeChallans(customer.id, [against(part, "Medical oxygen", 2)]);
 
   expect((await bills("pending=true&number=partly")).total).toBe(0);
 });

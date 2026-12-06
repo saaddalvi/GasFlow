@@ -96,12 +96,13 @@ async function findBills(tx: Transaction, from: string): Promise<BackupBill[]> {
            b.slip_number AS "slipNumber", b.notes,
            b.write_off_reason::text AS "writeOffReason",
            b.cancel_reason::text AS "cancelReason", b.cancel_notes AS "cancelNotes",
-           (SELECT json_agg(
+           -- A challan written only to take empties back has no lines of its own.
+           COALESCE((SELECT json_agg(
                      json_build_object('gas', g.name, 'fillState', l.fill_state,
                                        'quantity', l.quantity)
                      ORDER BY l.line_no)
               FROM bill_lines l JOIN gases g ON g.id = l.gas_id
-             WHERE l.bill_id = b.id) AS lines
+             WHERE l.bill_id = b.id), '[]'::json) AS lines
       FROM bills b
       LEFT JOIN parties f ON f.id = b.from_party_id
       LEFT JOIN parties t ON t.id = b.to_party_id

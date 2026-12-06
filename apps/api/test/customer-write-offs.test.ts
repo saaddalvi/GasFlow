@@ -271,7 +271,7 @@ test("the bill shows what has been written off against it, and who did it", asyn
 });
 
 test("a bill's tag counts write-offs as clearing it", async () => {
-  const { customer, sent, customerWriteOff, viewBill, closed, pending } = await start();
+  const { customer, sent, customerWriteOff, viewBill, pending } = await start();
   const tag = async () => (await viewBill(sent.id)).returns?.status;
   expect(await tag()).toBe("open");
 
@@ -281,30 +281,24 @@ test("a bill's tag counts write-offs as clearing it", async () => {
   await customerWriteOff(customer.id, sent, "Medical oxygen", 3);
   expect(await tag()).toBe("closed");
   expect(await pending(customer.id)).toEqual([]);
-  expect((await closed(customer.id)).rows).toMatchObject([
-    { bill: { id: sent.id }, returned: 0, writtenOff: 5, pending: 0 },
-  ]);
+  expect((await viewBill(sent.id)).returns).toMatchObject({
+    returned: 0,
+    writtenOff: 5,
+    pending: 0,
+  });
 });
 
-test("what is written off is no longer there to be returned or matched", async () => {
-  const agency = await start();
-  const { customer, sent, customerWriteOff, returnFor, postReturn, against, split, receive } =
-    agency;
+test("what is written off is no longer there for empties to clear", async () => {
+  const { customer, sent, customerWriteOff, receive, against, pending, unmatchedList } =
+    await start();
   await customerWriteOff(customer.id, sent, "Medical oxygen", 4);
 
-  const response = await postReturn(returnFor(customer.id, [against(sent, "Medical oxygen", 2)]));
+  const returned = await receive(customer.id, [against(sent, "Medical oxygen", 3)]);
 
-  expect(response.json()).toMatchObject({
-    message: "Challan 1234 has only 1 Medical oxygen pending.",
-  });
-  expect(await split(customer.id, "Medical oxygen", 3)).toEqual({
-    rows: [{ billId: sent.id, quantity: 1 }],
-    excess: 2,
-  });
-  // Once the last is back, the rest of a return can be left unmatched.
-  await receive(customer.id, [against(sent, "Medical oxygen", 1)], {
-    unmatched: [agency.unmatchedRow("Medical oxygen", 2)],
-  });
+  // Only 1 was pending, so the other 2 are left unmatched.
+  expect(returned).toMatchObject({ quantity: 3, unmatched: 2 });
+  expect(await pending(customer.id)).toEqual([]);
+  expect((await unmatchedList()).rows).toMatchObject([{ quantity: 2 }]);
 });
 
 test("a customer write-off cannot be corrected, even by an admin", async () => {
@@ -550,28 +544,32 @@ test("raising a quantity on a bill with a write-off updates what is pending", as
 // sent several times over, on a customer of its own each time.
 const TIMES = 5;
 
-test("a write-off and a return sent at the same moment cannot over-clear a bill", async () => {
+test("a write-off and a challan's empties sent at the same moment cannot over-clear a bill", async () => {
   const agency = await start();
-  const { admin, addParty, dispatch, returnFor, postReturn, against } = agency;
+  const { admin, addParty, dispatch, dispatchFor, postBill, gas } = agency;
   for (let time = 0; time < TIMES; time += 1) {
     const { id } = await addParty("customer", `Clinic ${time}`);
     const sent = await dispatch(id);
-    // Of the 5 pending, either of these fits but not both.
+    // Of the 5 pending, either of these clears 3 of them but not both.
     const writeOff = agency.customerWriteOffFor(id, sent, "Medical oxygen", 3);
-    const payload = returnFor(id, [against(sent, "Medical oxygen", 3)]);
+    const challan = dispatchFor(id, {
+      lines: [{ gasId: gas("Medical oxygen").id, filled: 0, empty: 3 }],
+    });
     await agency.openConnections();
 
-    const [writtenOff, returned] = await Promise.all([
+    const [writtenOff, saved] = await Promise.all([
       agency.postCustomerWriteOff(writeOff, admin),
-      postReturn(payload),
+      postBill(challan),
     ]);
 
-    expect([writtenOff.statusCode, returned.statusCode].sort()).toEqual([201, 409]);
-    const refused = writtenOff.statusCode === 409 ? writtenOff : returned;
-    expect(refused.json()).toMatchObject({
-      message: expect.stringMatching(/has only 2 Medical oxygen pending\.$/) as string,
-    });
-    expect(await agency.pending(id)).toMatchObject([{ pending: 2 }]);
+    // The empties always save. If they went first, the write-off no longer fits.
+    expect(saved.statusCode).toBe(201);
+    expect([201, 409]).toContain(writtenOff.statusCode);
+    const { returns } = await agency.viewBill(sent.id);
+    expect(returns?.pending).toBeGreaterThanOrEqual(0);
+    expect((returns?.returned ?? 0) + (returns?.writtenOff ?? 0)).toBe(
+      writtenOff.statusCode === 201 ? 5 : 3,
+    );
   }
 });
 

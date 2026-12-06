@@ -27,7 +27,7 @@ import {
   type BillChoice,
   type PartyPageQuery,
 } from "@/lib/party-page-search";
-import { partyPath, receiveEmptiesFromPath, stockCardPath } from "@/lib/routes";
+import { partyPath, stockCardPath } from "@/lib/routes";
 import { UnmatchedRows } from "../../returns/unmatched/unmatched-rows";
 import { setPartyActive } from "../actions";
 import { Activity, type Shown } from "./activity";
@@ -76,12 +76,6 @@ export default async function PartyPage({
         }
       >
         <div className="flex flex-wrap gap-2">
-          {/* Nothing can be received from an inactive customer. */}
-          {party.type === "customer" && party.active && (
-            <Link href={receiveEmptiesFromPath(party.id)} className={buttonStyles.primary}>
-              Receive empties
-            </Link>
-          )}
           {holds && (
             <Link href={stockCardPath(party.id)} className={buttonStyles.secondary}>
               Stock card

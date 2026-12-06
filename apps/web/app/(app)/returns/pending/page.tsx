@@ -1,25 +1,18 @@
 import { auth } from "@clerk/nextjs/server";
 import {
-  pendingBillName,
   pendingReturnListQuerySchema,
   type PendingReturn,
   type PendingReturnList,
 } from "@gasflow/shared";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { buttonStyles } from "@/components/button-styles";
 import { EmptyState } from "@/components/empty-state";
 import { LoadError } from "@/components/load-error";
 import { PageHeading } from "@/components/page-heading";
 import { EmptyPage, Pagination } from "@/components/pagination";
 import { PendingItem } from "@/components/pending-item";
 import { fetchMe, fetchOverdueLimit, fetchPendingReturns, orNull } from "@/lib/api";
-import {
-  partyPath,
-  PENDING_RETURNS_PATH,
-  RECEIVE_EMPTIES_PATH,
-  receiveEmptiesFromPath,
-} from "@/lib/routes";
+import { partyPath, PENDING_RETURNS_PATH } from "@/lib/routes";
 import { OverdueLimitDialog } from "./overdue-limit-dialog";
 
 export const metadata: Metadata = {
@@ -46,11 +39,7 @@ export default async function PendingReturnsPage({
       <PageHeading
         title="Pending returns"
         subtitle="Cylinders customers have yet to return, the longest out first."
-      >
-        <Link href={RECEIVE_EMPTIES_PATH} className={buttonStyles.secondary}>
-          Receive empties
-        </Link>
-      </PageHeading>
+      />
       {/* Only an admin changes the limit. The API refuses everyone else whatever
           is shown here. */}
       {limit && <Limit days={limit.days} isAdmin={me?.isAdmin ?? false} />}
@@ -109,7 +98,7 @@ function Rows({ list: { rows, total, page, pageSize } }: { list: PendingReturnLi
 
 /** One customer's cylinders of a gas still out on one bill. */
 function Row({ row }: { row: PendingReturn }) {
-  const { customer, bill, gas, pending } = row;
+  const { customer, pending } = row;
 
   return (
     <PendingItem
@@ -119,28 +108,6 @@ function Row({ row }: { row: PendingReturn }) {
         <Link href={partyPath(customer.id)} className="font-medium hover:underline">
           {customer.name}
         </Link>
-      }
-      action={
-        customer.active ? (
-          <Link
-            href={receiveEmptiesFromPath(customer.id)}
-            className={`${buttonStyles.secondary} inline-block whitespace-nowrap`}
-          >
-            Receive empties
-            <span className="sr-only">
-              {" "}
-              from {customer.name}, for {pendingBillName(bill)}, {gas.name}
-            </span>
-          </Link>
-        ) : (
-          // Nothing can be received from them until they are active again.
-          <Link
-            href={partyPath(customer.id)}
-            className="text-slate-500 underline hover:text-slate-700"
-          >
-            Inactive customer
-          </Link>
-        )
       }
     />
   );

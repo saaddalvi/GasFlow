@@ -31,13 +31,8 @@ export function partyPath(partyId: string): string {
   return `${PARTIES_PATH}/${encodeURIComponent(partyId)}`;
 }
 
-/** Where cylinders coming back from a customer are recorded. */
-export const RECEIVE_EMPTIES_PATH = "/returns/new";
-
-/** Receive empties with this customer already chosen. */
-export function receiveEmptiesFromPath(customerId: string): string {
-  return `${RECEIVE_EMPTIES_PATH}?${new URLSearchParams({ customerId }).toString()}`;
-}
+/** Where the customer picker and the pending lookup are answered. */
+export const RETURN_LOOKUP_PATH = "/returns/lookup";
 
 /** What customers have yet to return, the longest out first. */
 export const PENDING_RETURNS_PATH = "/returns/pending";

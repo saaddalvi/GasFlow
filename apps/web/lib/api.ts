@@ -4,11 +4,9 @@ import {
   billListSchema,
   billNumberUseSchema,
   billSchema,
-  closedRowListSchema,
   dailySummarySchema,
   dashboardSchema,
   dayLedgerSchema,
-  splitSchema,
   gasListSchema,
   openingStockListSchema,
   openingStockPartiesSchema,
@@ -37,15 +35,11 @@ import {
   type BillNumberUse,
   type BillNumberUseQuery,
   type BlockingBill,
-  type ClosedRowList,
-  type ClosedRowListQuery,
   type DailySummary,
   type DailySummaryQuery,
   type Dashboard,
   type DayLedger,
   type DayLedgerQuery,
-  type Split,
-  type SplitQuery,
   type GasList,
   type OpeningStockList,
   type OpeningStockListQuery,
@@ -150,7 +144,7 @@ export async function fetchRefillerSlipNumberUse(
   );
 }
 
-/** The customers Receive empties offers, with what each has pending. */
+/** The customers the picker offers, with what each has pending. */
 export async function fetchReturnCustomers({
   search = "",
   page,
@@ -178,21 +172,6 @@ export async function fetchPendingReturns({
 /** The days out that cylinders must exceed to be overdue. */
 export async function fetchOverdueLimit(): Promise<OverdueLimit> {
   return overdueLimitSchema.parse(await getJson("/api/overdue-limit"));
-}
-
-/** How "Fill oldest first" would split a total of a gas. It saves nothing. */
-export async function fetchSplit({ total, ...query }: SplitQuery): Promise<Split> {
-  const search = new URLSearchParams({ ...query, total: String(total) });
-  return splitSchema.parse(await getJson(`/api/returns/split?${search.toString()}`));
-}
-
-/** One page of the customer's rows with nothing pending. */
-export async function fetchClosedRows({
-  page,
-  ...query
-}: ClosedRowListQuery): Promise<ClosedRowList> {
-  const search = new URLSearchParams({ ...query, page: String(page) });
-  return closedRowListSchema.parse(await getJson(`/api/returns/closed?${search}`));
 }
 
 /** One page of the unmatched returns, from every customer or the one named. */

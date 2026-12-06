@@ -187,8 +187,7 @@ test("cancelled bills and other types of bill are left out of today's movement",
   const customer = await addParty("customer", "City Hospital");
   const refiller = await addParty("refiller", "Zenith Gases");
   const kept = await dispatch(customer.id, { date: "2026-11-20" });
-  const { id } = await receive(customer.id, [against(kept, "Medical oxygen", 2)]);
-  await cancel({ id });
+  await cancel(await receive(customer.id, [against(kept, "Medical oxygen", 2)]));
   await cancel(await dispatch(customer.id));
   await cancel(await send(refiller.id));
   await agency.customerWriteOff(customer.id, kept, "Medical oxygen", 1);

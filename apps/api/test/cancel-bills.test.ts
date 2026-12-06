@@ -174,7 +174,7 @@ test("holdings, shop counts and pending follow a bill's life from start to finis
 });
 
 test("a cancelled return restores pending on every bill it was allocated to", async () => {
-  const { customer, dispatch, receive, against, cancel, pending, viewBill, closed } = await start();
+  const { customer, dispatch, receive, against, cancel, pending, viewBill } = await start();
   const first = await dispatch(customer.id, { date: "2026-11-10" });
   const second = await dispatch(customer.id, { date: "2026-11-20" });
   const kept = await receive(customer.id, [against(first, "Medical oxygen", 1)]);
@@ -182,7 +182,6 @@ test("a cancelled return restores pending on every bill it was allocated to", as
     against(first, "Medical oxygen", 4),
     against(second, "Medical oxygen", 2),
   ]);
-  expect(await closed(customer.id)).toMatchObject({ total: 1 });
 
   await cancel(wrong);
 
@@ -190,7 +189,6 @@ test("a cancelled return restores pending on every bill it was allocated to", as
     { bill: { id: first.id }, returned: 1, pending: 4 },
     { bill: { id: second.id }, returned: 0, pending: 5 },
   ]);
-  expect(await closed(customer.id)).toMatchObject({ total: 0 });
   expect((await viewBill(first.id)).returns).toMatchObject({
     returned: 1,
     pending: 4,
@@ -217,7 +215,7 @@ test("a cancelled return leaves the unmatched list, and what was matched to it i
 
 test("a cancelled dispatch bill has nothing pending and takes no part in any figure", async () => {
   const agency = await start();
-  const { customer, dispatch, cancel, pending, closed, returnCustomers, viewBill, get } = agency;
+  const { customer, dispatch, cancel, pending, returnCustomers, viewBill, get } = agency;
   const sent = await dispatch(customer.id, { number: "1234" });
 
   await cancel(sent);
@@ -225,7 +223,6 @@ test("a cancelled dispatch bill has nothing pending and takes no part in any fig
   expect(await counts(agency)).toEqual({ holding: 0, pending: 0, unmatched: 0 });
   expect(await agency.figures("Medical oxygen")).toMatchObject({ customers: 0, total: 0 });
   expect(await pending(customer.id)).toEqual([]);
-  expect(await closed(customer.id)).toMatchObject({ total: 0 });
   expect(await returnCustomers()).toMatchObject({ customers: [{ pending: 0 }] });
   expect((await viewBill(sent.id)).returns).toBeNull();
   const use = await get("/api/bills/number-use?number=1234");
@@ -438,7 +435,10 @@ test("a dispatch bill with returns cannot be cancelled, and the refusal gives ea
       { gas: "Argon", quantity: 2 },
     ]),
   });
-  const other = await dispatch(customer.id, { date: "2026-11-11" });
+  const other = await dispatch(customer.id, {
+    date: "2026-11-11",
+    lines: asLines([{ gas: "Nitrogen", quantity: 5 }]),
+  });
   const later = await receive(customer.id, [
     against(sent, "Medical oxygen", 1),
     against(sent, "Argon", 1),
@@ -447,7 +447,7 @@ test("a dispatch bill with returns cannot be cancelled, and the refusal gives ea
     date: "2026-11-15",
   });
   // Neither of these stands in the way.
-  await receive(customer.id, [against(other, "Medical oxygen", 1)]);
+  await receive(customer.id, [against(other, "Nitrogen", 1)]);
   const cancelledFirst = await receive(customer.id, [against(sent, "Medical oxygen", 1)]);
   expect((await postCancel(cancelledFirst)).statusCode).toBe(200);
 
@@ -527,32 +527,6 @@ test("whether someone may cancel a bill is settled before what stands in the way
   expect(response.json()).not.toHaveProperty("blockingBills");
 });
 
-test("cylinders cannot be returned against a bill that has been cancelled", async () => {
-  const { customer, dispatch, cancel, returnFor, postReturn, against, bills } = await start();
-  const sent = await dispatch(customer.id, { number: "1234" });
-  await cancel(sent);
-
-  const response = await postReturn(returnFor(customer.id, [against(sent, "Medical oxygen", 1)]));
-
-  expect(response.statusCode).toBe(409);
-  expect(response.json()).toMatchObject({ message: "Challan 1234 has been cancelled." });
-  expect(await bills()).toMatchObject({ total: 1 });
-});
-
-test("cylinders cannot be returned against opening stock that has been cancelled", async () => {
-  const { customer, enter, cancel, returnFor, postReturn, against } = await start();
-  const opening = await enter(customer.id, [{ gas: "Medical oxygen", quantity: 4 }]);
-  await cancel(opening);
-
-  const response = await postReturn(
-    returnFor(customer.id, [against(opening, "Medical oxygen", 1)]),
-  );
-
-  expect(response.statusCode).toBe(409);
-  // As Receive empties names it, which never shows its number.
-  expect(response.json()).toMatchObject({ message: "Opening stock has been cancelled." });
-});
-
 test("cylinders on a cancelled return cannot be matched to a bill", async () => {
   const { customer, receive, unmatchedRow, dispatch, against, cancel, postMatch, pending } =
     await start();
@@ -575,23 +549,24 @@ test("cylinders on a cancelled return cannot be matched to a bill", async () => 
 // sent several times over, on a customer of its own each time.
 const TIMES = 5;
 
-test("a cancellation and a return against the same bill sent at once cannot both succeed", async () => {
+test("a cancellation and a challan's empties against the same bill sent at once cannot both clear it", async () => {
   const agency = await start();
-  const { addParty, dispatch, returnFor, postReturn, postCancel, against, openConnections } =
-    agency;
+  const { addParty, dispatch, dispatchFor, gas, postBill, postCancel, openConnections } = agency;
   for (let time = 0; time < TIMES; time += 1) {
     const { id } = await addParty("customer", `Clinic ${time}`);
     const sent = await dispatch(id);
-    const payload = returnFor(id, [against(sent, "Medical oxygen", 2)]);
+    const challan = dispatchFor(id, {
+      lines: [{ gasId: gas("Medical oxygen").id, filled: 0, empty: 2 }],
+    });
     await openConnections();
 
-    const [cancellation, returned] = await Promise.all([postCancel(sent), postReturn(payload)]);
+    const [cancellation, saved] = await Promise.all([postCancel(sent), postBill(challan)]);
 
-    // Either the bill went first and had nothing returned against it, or the
-    // return did and the bill stayed.
+    // Either the bill went first, and the empties had nothing to clear, or the
+    // empties did and the bill stayed.
     const cancelled = cancellation.statusCode === 200;
-    expect([cancellation.statusCode, returned.statusCode]).toEqual(
-      cancelled ? [200, 409] : [409, 201],
+    expect([cancellation.statusCode, saved.statusCode]).toEqual(
+      cancelled ? [200, 201] : [409, 201],
     );
     expect(await agency.viewBill(sent.id)).toMatchObject({
       status: cancelled ? "cancelled" : "posted",

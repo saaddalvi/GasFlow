@@ -92,11 +92,11 @@ test("a cancelled bill is nobody's last bill", async () => {
 });
 
 test("of two bills on one date, the one entered later is the last", async () => {
-  const { addParty, dispatch, receive, against, clock, partyReport } = await start();
+  const { addParty, dispatch, receiveBeforeChallans, against, clock, partyReport } = await start();
   const customer = await addParty("customer", "City Hospital");
   const sent = await dispatch(customer.id);
   clock.set("2026-11-26T07:00:00.000Z");
-  const returned = await receive(customer.id, [against(sent, "Medical oxygen", 1)]);
+  const returned = await receiveBeforeChallans(customer.id, [against(sent, "Medical oxygen", 1)]);
 
   expect((await partyReport()).parties).toMatchObject([{ lastBill: { id: returned.id } }]);
 });

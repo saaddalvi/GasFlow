@@ -205,26 +205,30 @@ test("the file shows each bill with its parties, lines and notes", async () => {
       { gas: "Medical oxygen", quantity: 1 },
     ]),
   });
-  const { id } = await receive(customer.id, [against(sent, "Argon", 1)], { slipNumber: "S-9" });
-  const returned = await agency.viewBill(id);
+  const returned = await receive(customer.id, [against(sent, "Argon", 1)]);
+  const challan = await agency.viewBill(returned.challan!.id);
 
-  expect(rowsOf(await backup(), "bills")).toEqual([
-    [
-      "26 Nov 2026",
-      `${returned.number} Return`,
-      `City Hospital → ${shop.name}`,
-      "Argon 1 empty",
-      "Slip number: S-9",
-    ],
-    [
-      "20 Nov 2026",
-      "Challan 4501 Dispatch",
-      `${shop.name} → City Hospital`,
-      // In the order of the lines.
-      "Argon 2 filled Medical oxygen 1 filled",
-      "Gate pass taken. Pay on Friday.",
-    ],
-  ]);
+  expect(rowsOf(await backup(), "bills")).toEqual(
+    expect.arrayContaining([
+      [
+        "26 Nov 2026",
+        `${returned.number} Return`,
+        `City Hospital → ${shop.name}`,
+        "Argon 1 empty",
+        "",
+      ],
+      // The challan written for the empties has no lines of its own.
+      ["26 Nov 2026", `Challan ${challan.number} Dispatch`, `${shop.name} → City Hospital`, "", ""],
+      [
+        "20 Nov 2026",
+        "Challan 4501 Dispatch",
+        `${shop.name} → City Hospital`,
+        // In the order of the lines.
+        "Argon 2 filled Medical oxygen 1 filled",
+        "Gate pass taken. Pay on Friday.",
+      ],
+    ]),
+  );
 });
 
 test("a bill with nobody on one side says so", async () => {
@@ -332,7 +336,7 @@ test("the file needs nothing but itself, and carries its own styles", async () =
 
 test("nothing typed into the records is read as markup", async () => {
   const agency = await start();
-  const { app, admin, staff, dispatch, receive, against, cancel, asLines, backup } = agency;
+  const { app, admin, staff, dispatch, against, cancel, asLines, backup } = agency;
   // Text that would break out of a tag or an attribute, or end a part early.
   const hostile = (where: string) => `${where} <script>alert("x")</script></section> &amp; 'y'`;
   const addParty = async (type: string, name: string, notes: string) => {
@@ -359,7 +363,7 @@ test("nothing typed into the records is read as markup", async () => {
     notes: hostile("bill"),
     lines: asLines([{ gas: "Argon", quantity: 2 }]),
   });
-  const returned = await receive(customer.id, [against(sent, "Argon", 1)], {
+  const returned = await agency.receiveBeforeChallans(customer.id, [against(sent, "Argon", 1)], {
     slipNumber: "<s>",
   });
   await cancel(returned, { reason: "other", notes: hostile("cancelled") });
@@ -379,4 +383,16 @@ test("nothing typed into the records is read as markup", async () => {
   for (const typedText of ["<u>1</u>", "Slip number: <s>", hostile("bill"), hostile("cancelled")]) {
     expect(bills).toContain(typedText);
   }
+});
+
+test("a challan written only to take empties back is in the file", async () => {
+  const agency = await start();
+  const { addParty, dispatch, receive, against, backup } = agency;
+  const customer = await addParty("customer", "City Hospital");
+  const sent = await dispatch(customer.id, { date: "2026-11-05" });
+  await receive(customer.id, [against(sent, "Medical oxygen", 2)]);
+
+  const file = await backup();
+
+  expect(rowsOf(file, "customers")).toEqual([["City Hospital", "Medical oxygen 3", "3"]]);
 });

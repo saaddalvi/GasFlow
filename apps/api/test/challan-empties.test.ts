@@ -28,12 +28,12 @@ test("empties on a challan clear the oldest pending cylinders, and the holding f
   const saved = await challan(oxygen(10, 5), { date: "2026-11-10" });
 
   expect(saved.empties).toEqual({
-    returnId: expect.any(String),
+    returnId: expect.any(String) as string,
     quantity: 5,
     unmatched: 0,
     gases: [
       {
-        gas: expect.objectContaining({ name: "Medical oxygen" }),
+        gas: expect.objectContaining({ name: "Medical oxygen" }) as object,
         empty: 5,
         cleared: [{ bill: { id: first.id, type: "dispatch", number: first.number }, quantity: 5 }],
         unmatched: 0,
@@ -386,7 +386,9 @@ test("a correction that leaves less sent than was returned against it is refused
   );
 
   expect(response.statusCode).toBe(409);
-  expect(response.json().blockingBills).toMatchObject([{ id: later.empties!.returnId }]);
+  expect(response.json<{ blockingBills: unknown }>().blockingBills).toMatchObject([
+    { id: later.empties!.returnId },
+  ]);
 });
 
 test("a challan's empties cannot be corrected on their own", async () => {
@@ -400,7 +402,7 @@ test("a challan's empties cannot be corrected on their own", async () => {
   );
 
   expect(response.statusCode).toBe(409);
-  expect(response.json().message).toMatch(/challan/i);
+  expect(response.json<{ message: string }>().message).toMatch(/challan/i);
 });
 
 test("cancelling a challan is refused while returns are matched to its cylinders", async () => {
@@ -411,7 +413,9 @@ test("cancelling a challan is refused while returns are matched to its cylinders
   const response = await postCancel(sent, undefined, admin);
 
   expect(response.statusCode).toBe(409);
-  expect(response.json().blockingBills).toMatchObject([{ id: later.empties!.returnId }]);
+  expect(response.json<{ blockingBills: unknown }>().blockingBills).toMatchObject([
+    { id: later.empties!.returnId },
+  ]);
   expect((await viewBill(sent.id)).status).toBe("posted");
 });
 

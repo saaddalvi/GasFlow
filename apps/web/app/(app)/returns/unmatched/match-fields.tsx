@@ -6,7 +6,7 @@ import { useState } from "react";
 import { Field, SelectField } from "@/components/fields";
 import { LoadState } from "@/components/load-state";
 import { formatDate } from "@/lib/dates";
-import { NEW_BILL_PATH, RECEIVE_EMPTIES_PATH } from "@/lib/routes";
+import { NEW_BILL_PATH, RETURN_LOOKUP_PATH } from "@/lib/routes";
 import { useLookup } from "@/lib/use-lookup";
 
 /**
@@ -28,7 +28,7 @@ export function MatchFields({
   const [typed, setTyped] = useState<string | null>(null);
   const query = new URLSearchParams({ customerId: customer.id, date: returned.date });
   const answer = useLookup(
-    `${RECEIVE_EMPTIES_PATH}/pending?${query.toString()}`,
+    `${RETURN_LOOKUP_PATH}/pending?${query.toString()}`,
     pendingListSchema,
     askAgain + retries,
   );

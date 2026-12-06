@@ -17,9 +17,7 @@ import {
   type NewDispatchLine,
   type NewMatch,
   type NewOpeningStock,
-  type NewReturn,
   type NewUnmatched,
-  type ReceivedReturn,
   type Staff,
 } from "@gasflow/shared";
 import { isDeepStrictEqual } from "node:util";
@@ -34,7 +32,6 @@ import {
   findAllocationsToBill,
   findClearableLines,
   findLinesToClear,
-  findPendingRows,
   type AllocationToBill,
   type ClearableLine,
 } from "./pending";
@@ -607,69 +604,6 @@ export function writeOffFromCustomer(
 }
 
 /**
- * Records cylinders a customer has brought back to the shop, as one return that
- * is matched to the bills they went out on. Those beyond everything pending are
- * left unmatched. Gives what its confirmation names.
- */
-export function receiveReturn(
-  db: Database,
-  clock: Clock,
-  staff: Staff,
-  { customerId, date, slipNumber, allocations, unmatched }: NewReturn,
-): Promise<ReceivedReturn> {
-  return db.$transaction(async (tx) => {
-    await refuseUnrecordedDate(tx, date);
-    const customer = await lockParty(tx, customerId);
-    refuseUnusableParty(customer, NAMED_PARTY.return_from_customer);
-    // Read after the customer is locked, so that it includes whatever a save just
-    // before this one matched.
-    const billLines = await findClearableLines(
-      tx,
-      customerId,
-      allocations.map((allocation) => allocation.billId),
-    );
-    await refuseUnusableAllocations(tx, { id: customerId, name: customer.name }, date, {
-      clearing: "return",
-      allocations,
-      billLines,
-    });
-    await refuseUnusableGases(tx, unmatched);
-    await refuseUnmatchedWhilePending(tx, { id: customerId, name: customer.name }, date, {
-      allocations,
-      unmatched,
-    });
-    const lines = clearingLines(billLines, allocations, unmatched);
-    const shop = await getShop(tx);
-    const saved = await tx.bill.create({
-      data: {
-        type: "return_from_customer",
-        number: await issueNumber(tx, "RET", date),
-        slipNumber,
-        date: toDatabaseDate(date),
-        fromPartyId: customerId,
-        toPartyId: shop.id,
-        enteredById: staff.id,
-        enteredAt: clock.now(),
-        lines: { create: lines },
-      },
-      select: { id: true, number: true },
-    });
-    return {
-      ...saved,
-      customer: { id: customerId, name: customer.name },
-      quantity: totalOf(lines),
-      unmatched: totalOf(unmatched),
-      // Each bill once, in the order its lines came in.
-      bills: [
-        ...new Map(
-          billLines.map(({ billId: id, type, number }) => [id, { id, type, number }]),
-        ).values(),
-      ],
-    };
-  });
-}
-
-/**
  * Matches some of a return's unmatched cylinders of one gas to a dispatch bill or
  * opening stock, and says how many of the gas the return still has unmatched.
  * The return's own lines stay as they were saved.
@@ -904,40 +838,6 @@ async function refuseUnusableAllocations(
 }
 
 /**
- * Refuses cylinders left unmatched while the customer has any of their gas still
- * pending on a bill dated on or before the return, once the return's own
- * allocations are taken off.
- */
-async function refuseUnmatchedWhilePending(
-  tx: Transaction,
-  customer: { id: string; name: string },
-  date: string,
-  { allocations, unmatched }: Pick<NewReturn, "allocations" | "unmatched">,
-): Promise<void> {
-  if (unmatched.length === 0) {
-    return;
-  }
-  const rows = await findPendingRows(tx, customer.id, date);
-  for (const { gasId } of unmatched) {
-    const ofGas = rows.filter((row) => row.gas.id === gasId);
-    const [row] = ofGas;
-    if (!row) {
-      continue;
-    }
-    const left =
-      ofGas.reduce((sum, other) => sum + other.pending, 0) -
-      totalOf(allocations.filter((allocation) => allocation.gasId === gasId));
-    if (left > 0) {
-      throw new Refusal(
-        409,
-        `${customer.name} still has ${left} ${row.gas.name} pending on this date. ` +
-          "Return those against their bills before leaving any unmatched.",
-      );
-    }
-  }
-}
-
-/**
  * Matches what is being returned or written off to lines of the bills it is
  * against, and gives the new bill's own lines, one for each gas and fill state,
  * each with its allocations. A return's line holds its unmatched cylinders too,
@@ -1035,9 +935,9 @@ function refuseUnusableParty(
  */
 function filledLines({ type, lines }: NewBill | BillCorrection): NewBillLine[] {
   if (type !== "dispatch") {
-    return lines as NewBillLine[];
+    return lines;
   }
-  return (lines as NewDispatchLine[])
+  return lines
     .filter((line) => line.filled > 0)
     .map(({ gasId, filled }) => ({ gasId, fillState: "filled", quantity: filled }));
 }

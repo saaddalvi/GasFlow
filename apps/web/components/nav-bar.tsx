@@ -14,7 +14,6 @@ import {
   GASES_PATH,
   OPENING_STOCK_PATH,
   PARTIES_PATH,
-  RECEIVE_EMPTIES_PATH,
   SIGN_IN_PATH,
   STOCK_CARD_PATH,
   STOCK_REPORT_PATH,
@@ -28,7 +27,6 @@ interface NavLink {
 
 const LINKS: (NavLink & { adminOnly?: boolean })[] = [
   { href: DASHBOARD_PATH, label: "Dashboard" },
-  { href: RECEIVE_EMPTIES_PATH, label: "Receive empties" },
   { href: BILLS_PATH, label: "Bills" },
   { href: PARTIES_PATH, label: "Parties" },
   { href: GASES_PATH, label: "Gases" },

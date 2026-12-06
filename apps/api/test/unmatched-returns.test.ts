@@ -13,58 +13,16 @@ test("cylinders beyond everything pending are saved as unmatched, on the same re
   const { customer, sent, receive, against, unmatchedRow, viewBill, pending } = await start();
 
   const received = await receive(customer.id, [against(sent, "Medical oxygen", 5)], {
-    unmatched: [
-      unmatchedRow("Medical oxygen", 2),
-      unmatchedRow("Argon", 1, { fillState: "filled" }),
-    ],
+    unmatched: [unmatchedRow("Medical oxygen", 2), unmatchedRow("Argon", 1)],
   });
 
-  expect(received).toMatchObject({ quantity: 8, unmatched: 3, bills: [{ id: sent.id }] });
+  expect(received).toMatchObject({ quantity: 8, unmatched: 3 });
   expect((await viewBill(received.id)).lines).toMatchObject([
     { gas: { name: "Medical oxygen" }, fillState: "empty", quantity: 7 },
-    { gas: { name: "Argon" }, fillState: "filled", quantity: 1 },
+    { gas: { name: "Argon" }, fillState: "empty", quantity: 1 },
   ]);
   expect(await pending(customer.id)).toEqual([]);
   expect((await viewBill(sent.id)).returns).toMatchObject({ returned: 5, pending: 0 });
-});
-
-/** Asserts that the return was turned down and that nothing of it was saved. */
-async function expectRefused(
-  { postReturn, bills, unmatchedList }: Awaited<ReturnType<typeof start>>,
-  payload: object,
-  status: number,
-  message: string,
-) {
-  const before = { bills: await bills(), unmatched: await unmatchedList() };
-
-  const response = await postReturn(payload);
-
-  expect(response.json()).toMatchObject({ message });
-  expect(response.statusCode).toBe(status);
-  expect({ bills: await bills(), unmatched: await unmatchedList() }).toEqual(before);
-}
-
-test("none can be left unmatched while any of the gas is pending", async () => {
-  const agency = await start();
-  const { customer, sent, dispatch, returnFor, against, unmatchedRow } = agency;
-  await dispatch(customer.id, { date: "2026-11-20" });
-
-  await expectRefused(
-    agency,
-    returnFor(customer.id, [against(sent, "Medical oxygen", 5)], {
-      unmatched: [unmatchedRow("Medical oxygen", 1)],
-    }),
-    409,
-    "City Hospital still has 5 Medical oxygen pending on this date. " +
-      "Return those against their bills before leaving any unmatched.",
-  );
-  await expectRefused(
-    agency,
-    returnFor(customer.id, [], { unmatched: [unmatchedRow("Medical oxygen", 1)] }),
-    409,
-    "City Hospital still has 10 Medical oxygen pending on this date. " +
-      "Return those against their bills before leaving any unmatched.",
-  );
 });
 
 test("pending of another gas does not stop cylinders being left unmatched", async () => {
@@ -72,7 +30,7 @@ test("pending of another gas does not stop cylinders being left unmatched", asyn
 
   const received = await receive(customer.id, [], { unmatched: [unmatchedRow("Argon", 2)] });
 
-  expect(received).toMatchObject({ quantity: 2, unmatched: 2, bills: [] });
+  expect(received).toMatchObject({ quantity: 2, unmatched: 2 });
   expect(await pending(customer.id)).toMatchObject([{ pending: 5 }]);
 });
 
@@ -108,85 +66,25 @@ test("a customer with nothing pending can have cylinders saved as unmatched", as
     unmatched: [unmatchedRow("Medical oxygen", 2), unmatchedRow("Medical oxygen", 1)],
   });
 
-  expect(received).toEqual({
-    id: expect.any(String) as string,
-    number: "RET-20261126-001",
-    customer: { id: clinic.id, name: "Apollo Clinic" },
-    quantity: 3,
-    unmatched: 3,
-    bills: [],
-  });
+  expect(received).toMatchObject({ quantity: 3, unmatched: 3 });
   expect((await viewBill(received.id)).lines).toMatchObject([{ fillState: "empty", quantity: 3 }]);
 });
 
 const NOTHING = "0b8f2c6e-1f4a-4d0b-9c55-999999999999";
-
-test("a retired gas cannot be left unmatched", async () => {
-  const agency = await start();
-  const { app, admin, customer, gas, returnFor, unmatchedRow } = agency;
-  await app.inject({
-    method: "PATCH",
-    url: `/api/gases/${gas("Argon").id}`,
-    headers: admin.headers,
-    payload: { active: false },
-  });
-
-  await expectRefused(
-    agency,
-    returnFor(customer.id, [], { unmatched: [unmatchedRow("Argon", 1)] }),
-    409,
-    "Argon is retired. Bring it back to use it.",
-  );
-});
-
-test("an unmatched gas that does not exist is refused", async () => {
-  const agency = await start();
-
-  await expectRefused(
-    agency,
-    agency.returnFor(agency.customer.id, [], { unmatched: [{ gasId: NOTHING, quantity: 1 }] }),
-    404,
-    "There is no such gas.",
-  );
-});
-
-test.each([
-  ["no rows of either sort", {}, "Enter how many cylinders came back on at least one row."],
-  ["a row of none", { gasId: NOTHING, quantity: 0 }, "Enter a quantity of 1 or more"],
-  ["part of a cylinder", { gasId: NOTHING, quantity: 1.5 }, "as a whole number"],
-  ["no gas", { gasId: "", quantity: 1 }, "Choose a gas on each unmatched row."],
-  [
-    "an unknown fill state",
-    { gasId: NOTHING, quantity: 1, fillState: "full" },
-    "Choose filled, empty or defective.",
-  ],
-])("an unmatched return with %s is refused", async (_case, row, message) => {
-  const { customer, returnFor, postReturn } = await start();
-  const unmatched = "gasId" in row ? [row] : [];
-
-  const response = await postReturn(returnFor(customer.id, [], { unmatched }));
-
-  expect(response.statusCode).toBe(400);
-  expect(response.json<{ message: string }>().message).toContain(message);
-});
 
 test("unmatched cylinders are listed oldest first, one row for each return and gas", async () => {
   const { customer, sent, addParty, dispatch, gas, receive, against, unmatchedRow, unmatchedList } =
     await start();
   const clinic = await addParty("customer", "Apollo Clinic");
   const later = await receive(customer.id, [against(sent, "Medical oxygen", 5)], {
-    unmatched: [
-      unmatchedRow("Medical oxygen", 2),
-      unmatchedRow("Argon", 1),
-      unmatchedRow("Medical oxygen", 1, { fillState: "defective" }),
-    ],
+    unmatched: [unmatchedRow("Medical oxygen", 3), unmatchedRow("Argon", 1)],
   });
   const earlier = await receive(clinic.id, [], {
     date: "2026-11-15",
     unmatched: [unmatchedRow("Nitrogen", 4)],
   });
   // A return with nothing unmatched is not listed.
-  const another = await dispatch(customer.id, { date: "2026-11-02" });
+  const another = await dispatch(customer.id, { date: "2026-11-01" });
   await receive(customer.id, [against(another, "Medical oxygen", 1)], { date: "2026-11-02" });
 
   const row = (
@@ -196,7 +94,7 @@ test("unmatched cylinders are listed oldest first, one row for each return and g
     name: string,
     quantity: number,
   ) => ({
-    return: { id: received.id, number: received.number, date, challan: null },
+    return: { id: received.id, number: received.number, date, challan: received.challan },
     customer: { id: party.id, name: party.name },
     gas: { id: gas(name).id, name },
     quantity,
@@ -243,11 +141,11 @@ test("unmatched cylinders count as back at the shop and lower the customer's hol
   await enter(shop.id, [{ gas: "Medical oxygen", quantity: 40 }]);
 
   await receive(customer.id, [against(sent, "Medical oxygen", 5)], {
-    unmatched: [unmatchedRow("Medical oxygen", 2, { fillState: "defective" })],
+    unmatched: [unmatchedRow("Medical oxygen", 2)],
   });
 
   expect(await figures("Medical oxygen")).toMatchObject({
-    shop: { filled: 35, empty: 5, defective: 2 },
+    shop: { filled: 35, empty: 7, defective: 0 },
     // Nothing pending and 2 unmatched.
     customers: -2,
     total: 40,
@@ -313,7 +211,7 @@ test("unmatched cylinders can be matched to a bill, part at a time", async () =>
   expect((await viewBill(returned.id)).lines).toMatchObject([{ quantity: 8 }]);
 });
 
-test("a match may take unmatched cylinders of several fill states across a bill's lines", async () => {
+test("a match may take unmatched cylinders across a bill's lines", async () => {
   const {
     customer,
     receive,
@@ -327,11 +225,7 @@ test("a match may take unmatched cylinders of several fill states across a bill'
   } = await start();
   const returned = await receive(customer.id, [], {
     date: "2026-11-11",
-    unmatched: [
-      unmatchedRow("Argon", 2),
-      unmatchedRow("Argon", 3, { fillState: "filled" }),
-      unmatchedRow("Nitrogen", 1),
-    ],
+    unmatched: [unmatchedRow("Argon", 5), unmatchedRow("Nitrogen", 1)],
   });
   const missing = await dispatch(customer.id, {
     date: "2026-11-11",
@@ -550,6 +444,7 @@ test("matches sent at the same moment never exceed what a bill has pending", asy
     receive,
     unmatchedRow,
     dispatch,
+    asLines,
     against,
     postMatch,
     openConnections,
@@ -564,7 +459,7 @@ test("matches sent at the same moment never exceed what a bill has pending", asy
   // 5 pending, so two matches of 2 fit.
   const missing = await dispatch(customer.id, {
     date: "2026-11-11",
-    lines: [{ ...unmatchedRow("Argon", 5), fillState: "filled" }],
+    lines: asLines([{ gas: "Argon", quantity: 5 }]),
   });
   await openConnections();
 
@@ -576,18 +471,23 @@ test("matches sent at the same moment never exceed what a bill has pending", asy
   expect(await pending(customer.id, "2026-11-11")).toMatchObject([{ returned: 4, pending: 1 }]);
 });
 
-test("a match and a return sent at the same moment cannot both use the same cylinders", async () => {
+test("a match and a challan's empties sent at the same moment cannot both use the same cylinders", async () => {
   const agency = await startUnmatched();
-  const { customer, returned, missing, returnFor, against, openConnections, counts } = agency;
-  // The bill has 4 pending, and each of these asks for 3 of them.
+  const { customer, returned, missing, gas, against, openConnections, viewBill } = agency;
+  // The bill has 4 pending, and each of these takes 3 of them if it can.
   const row = against(missing, "Medical oxygen", 3);
+  const challan = agency.dispatchFor(customer.id, {
+    lines: [{ gasId: gas("Medical oxygen").id, filled: 0, empty: 3 }],
+  });
   await openConnections();
 
-  const responses = await Promise.all([
-    agency.postMatch(returned, row),
-    agency.postReturn(returnFor(customer.id, [row])),
-  ]);
+  const responses = await Promise.all([agency.postMatch(returned, row), agency.postBill(challan)]);
 
-  expect(responses.map((response) => response.statusCode).sort()).toEqual([201, 409]);
-  expect(await counts()).toMatchObject({ pending: 1 });
+  // The challan always saves. The match is refused if the challan came first.
+  expect(responses[1].statusCode).toBe(201);
+  expect([201, 409]).toContain(responses[0].statusCode);
+  // Whichever came second took no more than was left of the bill.
+  const { returns } = await viewBill(missing.id);
+  expect(returns?.returned).toBeLessThanOrEqual(4);
+  expect(returns?.pending).toBe(4 - (returns?.returned ?? 0));
 });

@@ -1,13 +1,10 @@
 import {
   billListSchema,
   billSchema,
-  closedRowListSchema,
-  splitSchema,
   gasListSchema,
   matchedSchema,
   partySchema,
   pendingListSchema,
-  receivedReturnSchema,
   returnCustomerListSchema,
   shopSchema,
   stockReportSchema,
@@ -241,42 +238,64 @@ export async function startAgency({ startDate = START_DATE }: { startDate?: stri
   const refillerReturn = (refillerId: string, change?: object) =>
     save(refillerReturnFor(refillerId, change));
 
-  /** One row of Receive empties as it is sent, against a gas on a bill. */
-  const against = (
-    bill: { id: string },
-    name: string,
-    quantity: number,
-    change: { fillState?: FillState } = {},
-  ) => ({ billId: bill.id, gasId: gas(name).id, quantity, ...change });
-
-  /** One unmatched row of Receive empties as it is sent. */
-  const unmatchedRow = (
-    name: string,
-    quantity: number,
-    change: { fillState?: FillState } = {},
-  ) => ({
+  /**
+   * Empties of a gas, against a bill. `receive` takes them back on a challan, which
+   * clears the oldest pending ones; `match` takes them against that bill.
+   */
+  const against = (bill: { id: string }, name: string, quantity: number) => ({
+    billId: bill.id,
     gasId: gas(name).id,
     quantity,
-    ...change,
   });
 
-  /** What Receive empties sends. A test changes whatever matters to it. */
-  const returnFor = (customerId: string, allocations: object[], change: object = {}) => ({
-    customerId,
-    date: "2026-11-26",
-    allocations,
-    ...change,
-  });
+  /** Empties of a gas that will have nothing to clear, for `receive`. */
+  const unmatchedRow = (name: string, quantity: number) => ({ gasId: gas(name).id, quantity });
 
-  /** Asks to save a return, as the staff member unless told otherwise. */
-  const postReturn = (payload: object, { headers }: { headers: Record<string, string> } = staff) =>
-    app.inject({ method: "POST", url: "/api/returns", headers, payload });
+  /**
+   * Takes empties back on a challan written for nothing else, expecting it to be
+   * saved. The empties clear the customer's oldest pending cylinders of each gas
+   * and anything beyond that is left unmatched, as the return of the challan.
+   * Gives that return, which is what its challan's page links to.
+   */
+  async function receive(
+    customerId: string,
+    rows: { gasId: string; quantity: number }[],
+    { date = "2026-11-26", unmatched = [] }: { date?: string; unmatched?: object[] } = {},
+  ) {
+    const quantities = new Map<string, number>();
+    for (const { gasId, quantity } of [...rows, ...(unmatched as typeof rows)]) {
+      quantities.set(gasId, (quantities.get(gasId) ?? 0) + quantity);
+    }
+    const challan = await dispatch(customerId, {
+      date,
+      lines: [...quantities].map(([gasId, empty]) => ({ gasId, filled: 0, empty })),
+    });
+    const { quantity, unmatched: left } = challan.empties!;
+    return { ...(await viewBill(challan.empties!.returnId)), quantity, unmatched: left };
+  }
 
-  /** Receives empties, expecting them to be saved. */
-  async function receive(customerId: string, allocations: object[], change?: object) {
-    const response = await postReturn(returnFor(customerId, allocations, change));
-    expect(response.statusCode).toBe(201);
-    return receivedReturnSchema.parse(response.json());
+  /**
+   * Gives a customer's return as it was recorded before challans took empties
+   * back: a numbered return on no challan, with the slip number it was given.
+   * Receiving empties is no longer possible, so this takes them back on a challan
+   * and then undoes the challan, leaving the return behind. Staff then see only
+   * what an old return leaves.
+   */
+  async function receiveBeforeChallans(
+    customerId: string,
+    rows: { gasId: string; quantity: number }[],
+    {
+      slipNumber = null,
+      ...change
+    }: { slipNumber?: string | null; date?: string; unmatched?: object[] } = {},
+  ) {
+    const returned = await receive(customerId, rows, change);
+    await testApp.db.bill.update({
+      where: { id: returned.id },
+      data: { challanId: null, slipNumber },
+    });
+    await testApp.db.bill.delete({ where: { id: returned.challan!.id } });
+    return viewBill(returned.id);
   }
 
   /**
@@ -384,58 +403,36 @@ export async function startAgency({ startDate = START_DATE }: { startDate?: stri
 
   /** Asks to cancel a bill, as the staff member unless told otherwise. */
   const postCancel = (
-    bill: { id: string },
+    bill: { id: string; challan?: { id: string } | null },
     payload: object = { reason: "data_entry_error" },
     { headers }: { headers: Record<string, string> } = staff,
-  ) => app.inject({ method: "POST", url: `/api/bills/${bill.id}/cancel`, headers, payload });
+  ) =>
+    // A return written on a challan is cancelled through the challan.
+    app.inject({
+      method: "POST",
+      url: `/api/bills/${(bill.challan ?? bill).id}/cancel`,
+      headers,
+      payload,
+    });
 
-  /** Cancels a bill as the admin, who may cancel any, expecting that to be done. */
-  async function cancel(bill: { id: string }, payload?: object) {
+  /**
+   * Cancels a bill as the admin, who may cancel any, expecting that to be done. A
+   * return written on a challan is cancelled through the challan.
+   */
+  async function cancel(bill: { id: string; challan?: { id: string } | null }, payload?: object) {
     const response = await postCancel(bill, payload, admin);
     expect(response.statusCode).toBe(200);
     return billSchema.parse(response.json());
   }
 
-  /** What Receive empties lists for the customer on a date. */
+  /** What the customer can return or have written off cylinders against on a date. */
   async function pending(customerId: string, date = "2026-11-26") {
     const response = await get(`/api/returns/pending?customerId=${customerId}&date=${date}`);
     expect(response.statusCode).toBe(200);
     return pendingListSchema.parse(response.json()).rows;
   }
 
-  /** Asks how "Fill oldest first" would split a total of a gas, as the staff member unless told otherwise. */
-  const askSplit = (
-    customerId: string,
-    gasId: string,
-    total: number | string,
-    {
-      date = "2026-11-26",
-      as = staff,
-    }: { date?: string; as?: { headers: Record<string, string> } } = {},
-  ) =>
-    app.inject({
-      method: "GET",
-      url: `/api/returns/split?${new URLSearchParams({ customerId, date, gasId, total: String(total) }).toString()}`,
-      headers: as.headers,
-    });
-
-  /** How "Fill oldest first" would split a total of the named gas, on a date. */
-  async function split(customerId: string, name: string, total: number, date?: string) {
-    const response = await askSplit(customerId, gas(name).id, total, { date });
-    expect(response.statusCode).toBe(200);
-    return splitSchema.parse(response.json());
-  }
-
-  /** One page of the rows with nothing pending, for a query such as "page=2". */
-  async function closed(customerId: string, query = "", date = "2026-11-26") {
-    const response = await get(
-      `/api/returns/closed?customerId=${customerId}&date=${date}&${query}`,
-    );
-    expect(response.statusCode).toBe(200);
-    return closedRowListSchema.parse(response.json());
-  }
-
-  /** What the Receive empties picker lists for a query such as "search=city". */
+  /** What the customer picker lists for a query such as "search=city". */
   async function returnCustomers(query = "") {
     const response = await get(`/api/returns/customers?${query}`);
     expect(response.statusCode).toBe(200);
@@ -509,9 +506,8 @@ export async function startAgency({ startDate = START_DATE }: { startDate?: stri
     refillerReturn,
     against,
     unmatchedRow,
-    returnFor,
-    postReturn,
     receive,
+    receiveBeforeChallans,
     postMatch,
     match,
     postCancel,
@@ -520,9 +516,6 @@ export async function startAgency({ startDate = START_DATE }: { startDate?: stri
     correctionFor,
     correct,
     pending,
-    askSplit,
-    split,
-    closed,
     returnCustomers,
     unmatchedList,
     viewBill,

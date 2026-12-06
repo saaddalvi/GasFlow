@@ -2,13 +2,13 @@
 
 import { returnCustomerListSchema, type ReturnCustomerList } from "@gasflow/shared";
 import { SearchPicker, type Choice } from "@/components/search-picker";
-import { RECEIVE_EMPTIES_PATH } from "@/lib/routes";
+import { RETURN_LOOKUP_PATH } from "@/lib/routes";
 
 type Customer = ReturnCustomerList["customers"][number];
 
 /**
  * A box to search the active customers by name and choose one, each shown with
- * what they have pending. Receive empties and a customer's write-off use it.
+ * what they have pending. A customer's write-off uses it.
  */
 export function CustomerPicker({
   chosen,
@@ -30,7 +30,7 @@ export function CustomerPicker({
         onChoose(customer && { id: customer.id, name: customer.name })
       }
       address={(search) =>
-        `${RECEIVE_EMPTIES_PATH}/customers?${new URLSearchParams({ search }).toString()}`
+        `${RETURN_LOOKUP_PATH}/customers?${new URLSearchParams({ search }).toString()}`
       }
       schema={returnCustomerListSchema}
       read={({ customers, total }) => ({ options: customers, total })}

@@ -54,15 +54,26 @@ test("an earlier bill's page lists a challan's empties against it, labelled by t
 });
 
 test("a return from before challans took empties back is not on a challan", async () => {
-  const { customer, dispatch, receive, against, viewBill, unmatchedRow, unmatchedList } =
-    await start();
+  const {
+    customer,
+    dispatch,
+    receiveBeforeChallans,
+    against,
+    viewBill,
+    unmatchedRow,
+    unmatchedList,
+  } = await start();
   const sent = await dispatch(customer.id, { date: "2026-11-02" });
-  await receive(customer.id, [against(sent, "Medical oxygen", 3)], { slipNumber: "S-1" });
-  await receive(customer.id, [], { unmatched: [unmatchedRow("Argon", 2)] });
+  await receiveBeforeChallans(customer.id, [against(sent, "Medical oxygen", 3)], {
+    slipNumber: "S-1",
+  });
+  await receiveBeforeChallans(customer.id, [], { unmatched: [unmatchedRow("Argon", 2)] });
 
   const { entries } = (await viewBill(sent.id)).returns!;
 
-  expect(entries).toMatchObject([{ number: expect.stringMatching(/^RET/), challan: null }]);
+  expect(entries).toMatchObject([
+    { number: expect.stringMatching(/^RET/) as string, challan: null },
+  ]);
   expect((await viewBill(entries[0]!.id)).challan).toBeNull();
   expect((await unmatchedList()).rows).toMatchObject([{ return: { challan: null } }]);
 });
@@ -102,9 +113,9 @@ test("the bill list shows a challan's filled and empties and not its return as a
 });
 
 test("an old return stays in the list, and only a dispatch bill reports empties returned", async () => {
-  const { customer, dispatch, receive, against, bills } = await start();
+  const { customer, dispatch, receiveBeforeChallans, against, bills } = await start();
   const sent = await dispatch(customer.id, { date: "2026-11-02" });
-  const returned = await receive(customer.id, [against(sent, "Medical oxygen", 3)]);
+  const returned = await receiveBeforeChallans(customer.id, [against(sent, "Medical oxygen", 3)]);
 
   const { bills: listed } = await bills();
 

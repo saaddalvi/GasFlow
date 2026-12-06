@@ -45,7 +45,7 @@ import type { Outcome } from "@/lib/api";
 import { holdEnter } from "@/lib/hold-enter";
 import { billPath, BILLS_PATH } from "@/lib/routes";
 import { useLastGiven } from "@/lib/use-last-given";
-import { CustomerPicker } from "../../returns/new/customer-picker";
+import { CustomerPicker } from "../../returns/lookup/customer-picker";
 import { correctBill } from "../actions";
 import { saveBill, saveCustomerWriteOff } from "./actions";
 import { ChallanNumberField, RefillerSlipNumberField } from "./bill-number-fields";

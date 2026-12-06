@@ -4,12 +4,12 @@
 
 **Blocked by:** 03: Dispatch lines take back empties.
 
-**Status:** ready-for-agent
+**Status:** done, except the hand check in a browser
 
-- [ ] The Receive empties screen and its nav entry are removed, and its route no longer exists
-- [ ] The API no longer accepts a received return from a customer
-- [ ] Helpers used only by Receive empties are removed; the pending list used by customer write-offs and the pending returns report stays
-- [ ] The Unmatched returns list and its match action still work, for both old returns and challan empties
-- [ ] Returns recorded before this change are still viewable and cancellable
-- [ ] API tests and the test agency helper that recorded returns through Receive empties now record them on challans, or are deleted with the feature; all API tests pass
+- [x] The Receive empties screen and its nav entry are removed, and its route no longer exists
+- [x] The API no longer accepts a received return from a customer
+- [x] Helpers used only by Receive empties are removed; the pending list used by customer write-offs and the pending returns report stays
+- [x] The Unmatched returns list and its match action still work, for both old returns and challan empties
+- [x] Returns recorded before this change are still viewable and cancellable
+- [x] API tests and the test agency helper that recorded returns through Receive empties now record them on challans, or are deleted with the feature; all API tests pass
 - [ ] Checked by hand in a browser: no Receive empties in the menu; unmatched returns can still be matched
