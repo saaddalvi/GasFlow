@@ -113,9 +113,8 @@ function Form({
           submitLabel={bill ? "Save correction" : "Save bill"}
           onCancel={() => router.push(bill ? billPath(bill.id) : BILLS_PATH)}
         >
-          {/* On a desktop the lines sit beside the bill's details, not below them. */}
-          <div className="grid gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] xl:gap-6">
-            <div className="grid grid-cols-1 content-start items-start gap-4 sm:grid-cols-2">
+          <div className="grid gap-4">
+            <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,2fr)]">
               <Field
                 label="Challan No"
                 required
@@ -124,7 +123,7 @@ function Form({
                 onChange={(event) => setPaperNumber(event.target.value)}
               />
               <BillDateField startDate={startDate} value={date} onChange={setDate} />
-              <div className="xl:col-span-2">
+              <div className="sm:col-span-2 lg:col-span-1">
                 <PartyPicker
                   type="customer"
                   chosen={customer}
@@ -135,11 +134,9 @@ function Form({
                   }}
                 />
               </div>
-              <div className="sm:col-span-2">
-                <TextAreaField label="Notes" name="notes" defaultValue={bill?.notes ?? ""} />
-              </div>
             </div>
-            <fieldset className="min-w-0 space-y-3 border-t border-slate-100 pt-4 xl:border-t-0 xl:border-l xl:pt-0 xl:pl-6">
+            <TextAreaField label="Notes" name="notes" defaultValue={bill?.notes ?? ""} />
+            <fieldset className="min-w-0 space-y-3 border-t border-slate-100 pt-4">
               <legend className="float-left w-full font-semibold">Lines</legend>
               {lines.some((line) => line.optional) && (
                 <p className="clear-left text-sm text-slate-500">
