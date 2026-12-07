@@ -106,49 +106,54 @@ function Form({
   }
 
   return (
-    <div className="max-w-3xl">
+    <div className="max-w-3xl xl:max-w-none">
       <section onKeyDown={holdEnter} className="rounded-xl border border-slate-200 bg-white p-5">
         <ActionForm
           action={submit}
           submitLabel={bill ? "Save correction" : "Save bill"}
           onCancel={() => router.push(bill ? billPath(bill.id) : BILLS_PATH)}
         >
-          <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2">
-            <Field
-              label="Challan No"
-              required
-              autoComplete="off"
-              value={paperNumber}
-              onChange={(event) => setPaperNumber(event.target.value)}
-            />
-            <BillDateField startDate={startDate} value={date} onChange={setDate} />
-            <PartyPicker
-              type="customer"
-              chosen={customer}
-              onChoose={setCustomer}
-              onNew={(typed) => {
-                setNewName(typed);
-                newParty.current?.open();
-              }}
-            />
-            <div className="sm:col-span-2">
-              <TextAreaField label="Notes" name="notes" defaultValue={bill?.notes ?? ""} />
+          {/* On a desktop the lines sit beside the bill's details, not below them. */}
+          <div className="grid gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] xl:gap-6">
+            <div className="grid grid-cols-1 content-start items-start gap-4 sm:grid-cols-2">
+              <Field
+                label="Challan No"
+                required
+                autoComplete="off"
+                value={paperNumber}
+                onChange={(event) => setPaperNumber(event.target.value)}
+              />
+              <BillDateField startDate={startDate} value={date} onChange={setDate} />
+              <div className="xl:col-span-2">
+                <PartyPicker
+                  type="customer"
+                  chosen={customer}
+                  onChoose={setCustomer}
+                  onNew={(typed) => {
+                    setNewName(typed);
+                    newParty.current?.open();
+                  }}
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <TextAreaField label="Notes" name="notes" defaultValue={bill?.notes ?? ""} />
+              </div>
             </div>
+            <fieldset className="min-w-0 space-y-3 border-t border-slate-100 pt-4 xl:border-t-0 xl:border-l xl:pt-0 xl:pl-6">
+              <legend className="float-left w-full font-semibold">Lines</legend>
+              {lines.some((line) => line.optional) && (
+                <p className="clear-left text-sm text-slate-500">
+                  Leave both quantities blank for a gas that is not on the paper.
+                </p>
+              )}
+              <DispatchLineList lines={lines} onChange={setLines} gases={gases}>
+                <button type="button" onClick={addEveryGas} className={buttonStyles.secondary}>
+                  + One line per gas
+                </button>
+              </DispatchLineList>
+              <DispatchTotals lines={lines} />
+            </fieldset>
           </div>
-          <fieldset className="min-w-0 space-y-3 border-t border-slate-100 pt-4">
-            <legend className="float-left w-full font-semibold">Lines</legend>
-            {lines.some((line) => line.optional) && (
-              <p className="clear-left text-sm text-slate-500">
-                Leave both quantities blank for a gas that is not on the paper.
-              </p>
-            )}
-            <DispatchLineList lines={lines} onChange={setLines} gases={gases}>
-              <button type="button" onClick={addEveryGas} className={buttonStyles.secondary}>
-                + One line per gas
-              </button>
-            </DispatchLineList>
-            <DispatchTotals lines={lines} />
-          </fieldset>
         </ActionForm>
       </section>
       {/* Outside the bill's form, since one form cannot sit inside another. */}
