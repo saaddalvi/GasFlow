@@ -13,7 +13,7 @@ import {
   type StockCardLine,
   type StockCardMonth,
 } from "@gasflow/shared";
-import Link from "next/link";
+import { Link } from "@/components/link";
 import { Fragment, useState } from "react";
 import { CountCell, ReportTable } from "@/components/report-table";
 import { Tag } from "@/components/tag";

@@ -1,5 +1,5 @@
 import type { ListedBill, ReturnCounts } from "@gasflow/shared";
-import Link from "next/link";
+import { Link } from "@/components/link";
 import { describeBillType, quantitiesByGas } from "@/lib/bill-names";
 import { formatDate } from "@/lib/dates";
 import { billPath } from "@/lib/routes";

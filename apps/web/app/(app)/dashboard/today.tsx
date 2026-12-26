@@ -1,5 +1,5 @@
 import type { Dashboard } from "@gasflow/shared";
-import Link from "next/link";
+import { Link } from "@/components/link";
 import { formatTime } from "@/lib/dates";
 import { BelowZero } from "./below-zero";
 import { DispatchedCard } from "./dispatched-card";

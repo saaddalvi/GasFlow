@@ -8,8 +8,10 @@ import {
   BILL_STATUS_NAMES,
 } from "@gasflow/shared";
 import type { Metadata } from "next";
-import Form from "next/form";
-import Link from "next/link";
+import { InCompany } from "@/components/current-company";
+import { loadCompany } from "../load-company";
+import { SearchForm } from "@/components/search-form";
+import { Link } from "@/components/link";
 import { BillTable } from "@/components/bill-table";
 import { buttonStyles } from "@/components/button-styles";
 import { EmptyState } from "@/components/empty-state";
@@ -17,7 +19,7 @@ import { CheckboxField, Field, SelectField } from "@/components/fields";
 import { LoadError } from "@/components/load-error";
 import { PageHeading } from "@/components/page-heading";
 import { EmptyPage, Pagination } from "@/components/pagination";
-import { fetchBills, fetchCurrentCompany, fetchMe, orNull } from "@/lib/api";
+import { fetchBills, fetchMe, orNull } from "@/lib/api";
 import { billListSearch, type BillFilters } from "@/lib/bill-list-search";
 import { ADD_OR_WRITE_OFF_PATH, BILLS_PATH, NEW_BILL_PATH, OPENING_STOCK_PATH } from "@/lib/routes";
 
@@ -37,44 +39,53 @@ export default async function BillsPage({
   // An address typed by hand that asks for nonsense gets the first page.
   const asked = filtersSchema.safeParse(await searchParams);
   const query = asked.data ?? filtersSchema.parse({});
-  const [company, me] = await Promise.all([orNull(fetchCurrentCompany()), orNull(fetchMe())]);
-  const list = company && (await orNull(fetchBills({ ...query, companyId: company.id })));
+  const [inCompany, me] = await Promise.all([
+    loadCompany(BILLS_PATH, searchParams),
+    orNull(fetchMe()),
+  ]);
+  if (!inCompany.companyId) {
+    return inCompany.instead;
+  }
+  const { companyId } = inCompany;
+  const list = await orNull(fetchBills({ ...query, companyId }));
 
   return (
-    <div className="space-y-6">
-      <PageHeading title="Bills" subtitle="The newest date first.">
-        <div className="flex flex-wrap gap-2">
-          <Link href={OPENING_STOCK_PATH} className={buttonStyles.secondary}>
-            Opening stock
-          </Link>
-          {/* Only admins are offered it. The page and the API refuse everyone else. */}
-          {me?.isAdmin && (
-            <Link href={ADD_OR_WRITE_OFF_PATH} className={buttonStyles.secondary}>
-              Add or write off cylinders
+    <InCompany {...inCompany}>
+      <div className="space-y-6">
+        <PageHeading title="Bills" subtitle="The newest date first.">
+          <div className="flex flex-wrap gap-2">
+            <Link href={OPENING_STOCK_PATH} className={buttonStyles.secondary}>
+              Opening stock
             </Link>
-          )}
-          <Link href={NEW_BILL_PATH} className={buttonStyles.primary}>
-            + New bill
-          </Link>
-        </div>
-      </PageHeading>
-      {/* Starts afresh when the address changes, so that the box matches it. */}
-      <Filters key={billListSearch(query)} query={query} />
-      {list ? (
-        <Results list={list} query={query} />
-      ) : (
-        <LoadError>
-          The bills could not be loaded. Check that the API is running, then reload the page.
-        </LoadError>
-      )}
-    </div>
+            {/* Only admins are offered it. The page and the API refuse everyone else. */}
+            {me?.isAdmin && (
+              <Link href={ADD_OR_WRITE_OFF_PATH} className={buttonStyles.secondary}>
+                Add or write off cylinders
+              </Link>
+            )}
+            <Link href={NEW_BILL_PATH} className={buttonStyles.primary}>
+              + New bill
+            </Link>
+          </div>
+        </PageHeading>
+        {/* Starts afresh when the address changes, so that the box matches it. */}
+        <Filters key={`${companyId} ${billListSearch(query)}`} query={query} />
+        {list ? (
+          <Results list={list} query={query} />
+        ) : (
+          <LoadError>
+            The bills could not be loaded. Check that the API is running, then reload the page.
+          </LoadError>
+        )}
+      </div>
+    </InCompany>
   );
 }
 
 /** Narrows the list. What is chosen goes into the address. */
 function Filters({ query }: { query: BillFilters }) {
   return (
-    <Form action={BILLS_PATH} className="rounded-xl border border-slate-200 bg-white p-5">
+    <SearchForm action={BILLS_PATH} className="rounded-xl border border-slate-200 bg-white p-5">
       <div className="grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Field
           label="Challan No"
@@ -132,7 +143,7 @@ function Filters({ query }: { query: BillFilters }) {
           </Link>
         </div>
       </div>
-    </Form>
+    </SearchForm>
   );
 }
 

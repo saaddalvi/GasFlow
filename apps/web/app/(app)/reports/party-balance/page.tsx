@@ -7,8 +7,10 @@ import {
   type RegisterParty,
 } from "@gasflow/shared";
 import type { Metadata } from "next";
-import Form from "next/form";
-import Link from "next/link";
+import { InCompany } from "@/components/current-company";
+import { loadCompany } from "../../load-company";
+import { SearchForm } from "@/components/search-form";
+import { Link } from "@/components/link";
 import { buttonStyles } from "@/components/button-styles";
 import { CylinderCount } from "@/components/cylinder-count";
 import { EmptyState } from "@/components/empty-state";
@@ -18,7 +20,7 @@ import { PageHeading } from "@/components/page-heading";
 import { EmptyPage, Pagination } from "@/components/pagination";
 import { NoRecords } from "@/components/report-day";
 import { Tag } from "@/components/tag";
-import { fetchBalanceRegister, fetchCurrentCompany, orNull } from "@/lib/api";
+import { fetchBalanceRegister, orNull } from "@/lib/api";
 import { balanceRegisterSearch, type RegisterFilters } from "@/lib/balance-register-search";
 import { formatDate } from "@/lib/dates";
 import { BALANCE_REGISTER_PATH, partyPath } from "@/lib/routes";
@@ -41,48 +43,53 @@ export default async function BalanceRegisterPage({
   // An address typed by hand that asks for nonsense gets today's register.
   const asked = filtersSchema.safeParse(await searchParams);
   const query = asked.data ?? filtersSchema.parse({});
-  const company = await orNull(fetchCurrentCompany());
-  const register =
-    company && (await orNull(fetchBalanceRegister({ ...query, companyId: company.id })));
+  const inCompany = await loadCompany(BALANCE_REGISTER_PATH, searchParams);
+  if (!inCompany.companyId) {
+    return inCompany.instead;
+  }
+  const { companyId } = inCompany;
+  const register = await orNull(fetchBalanceRegister({ ...query, companyId }));
 
   return (
-    <div className="space-y-6">
-      <PageHeading
-        title="Balance register"
-        subtitle={
-          register
-            ? `What customers held at the end of ${formatDate(register.date)}.`
-            : "What customers held."
-        }
-      />
-      {/* Starts afresh when the address changes, so that the boxes match it. */}
-      <Filters
-        key={balanceRegisterSearch(query)}
-        query={{ ...query, date: register?.date ?? query.date }}
-      />
-      {register ? (
-        <Results
-          register={register}
-          pageHref={(page) =>
-            `${BALANCE_REGISTER_PATH}?${balanceRegisterSearch({ ...query, page })}`
+    <InCompany {...inCompany}>
+      <div className="space-y-6">
+        <PageHeading
+          title="Balance register"
+          subtitle={
+            register
+              ? `What customers held at the end of ${formatDate(register.date)}.`
+              : "What customers held."
           }
-          narrowed={Boolean(query.search)}
-          show={query.show}
         />
-      ) : (
-        <LoadError>
-          The balance register could not be loaded. Check that the API is running, then reload the
-          page.
-        </LoadError>
-      )}
-    </div>
+        {/* Starts afresh when the address changes, so that the boxes match it. */}
+        <Filters
+          key={`${companyId} ${balanceRegisterSearch(query)}`}
+          query={{ ...query, date: register?.date ?? query.date }}
+        />
+        {register ? (
+          <Results
+            register={register}
+            pageHref={(page) =>
+              `${BALANCE_REGISTER_PATH}?${balanceRegisterSearch({ ...query, page })}`
+            }
+            narrowed={Boolean(query.search)}
+            show={query.show}
+          />
+        ) : (
+          <LoadError>
+            The balance register could not be loaded. Check that the API is running, then reload the
+            page.
+          </LoadError>
+        )}
+      </div>
+    </InCompany>
   );
 }
 
 /** Chooses the day and narrows the list. What is chosen goes into the address. */
 function Filters({ query }: { query: RegisterFilters }) {
   return (
-    <Form
+    <SearchForm
       action={BALANCE_REGISTER_PATH}
       className="rounded-xl border border-slate-200 bg-white p-5"
     >
@@ -106,7 +113,7 @@ function Filters({ query }: { query: RegisterFilters }) {
           </Link>
         </div>
       </div>
-    </Form>
+    </SearchForm>
   );
 }
 

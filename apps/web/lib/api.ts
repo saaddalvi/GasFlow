@@ -33,7 +33,6 @@ import {
   type BillList,
   type BillListQuery,
   type BlockingBill,
-  type Company,
   type DailySummary,
   type DailySummaryQuery,
   type Dashboard,
@@ -85,20 +84,8 @@ export async function fetchDashboard({ companyId }: DashboardQuery): Promise<Das
 }
 
 /** Every company, by name. */
-async function fetchCompanies(): Promise<ListedCompany[]> {
+export async function fetchCompanies(): Promise<ListedCompany[]> {
   return companyListSchema.parse(await getJson("/api/companies")).companies;
-}
-
-/**
- * The company a page works in, for the page to hand to its forms. It is the first
- * by name until staff can choose one. There is always at least one.
- */
-export async function fetchCurrentCompany(): Promise<Company> {
-  const [first] = await fetchCompanies();
-  if (!first) {
-    throw new Error("There is no company. Run the seed.");
-  }
-  return first;
 }
 
 /** Whether there is more than one company, and so other companies sharing the shop. */

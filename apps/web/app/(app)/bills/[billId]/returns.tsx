@@ -1,5 +1,5 @@
 import { billName, type BillReturns, type ClearingType } from "@gasflow/shared";
-import Link from "next/link";
+import { Link } from "@/components/link";
 import { ReturnStatusTag } from "@/components/return-status-tag";
 import { quantitiesByGas } from "@/lib/bill-names";
 import { formatDate } from "@/lib/dates";

@@ -1,6 +1,6 @@
 import type { BillList, DailySummary, MovementDay } from "@gasflow/shared";
-import Form from "next/form";
-import Link from "next/link";
+import { SearchForm } from "@/components/search-form";
+import { Link } from "@/components/link";
 import { BillTable } from "@/components/bill-table";
 import { buttonStyles } from "@/components/button-styles";
 import { EmptyState } from "@/components/empty-state";
@@ -93,7 +93,7 @@ function Filters({
   resetHref: string;
 }) {
   return (
-    <Form
+    <SearchForm
       action={`${partyPath(partyId)}#activity`}
       className="rounded-xl border border-slate-200 bg-white p-5"
     >
@@ -135,7 +135,7 @@ function Filters({
           </Link>
         </div>
       </div>
-    </Form>
+    </SearchForm>
   );
 }
 

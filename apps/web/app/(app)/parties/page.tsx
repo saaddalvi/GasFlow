@@ -8,8 +8,10 @@ import {
   type ReportedParty,
 } from "@gasflow/shared";
 import type { Metadata } from "next";
-import Form from "next/form";
-import Link from "next/link";
+import { InCompany } from "@/components/current-company";
+import { loadCompany } from "../load-company";
+import { SearchForm } from "@/components/search-form";
+import { Link } from "@/components/link";
 import { buttonStyles } from "@/components/button-styles";
 import { CylinderCount } from "@/components/cylinder-count";
 import { EmptyState } from "@/components/empty-state";
@@ -18,10 +20,10 @@ import { LoadError } from "@/components/load-error";
 import { PageHeading } from "@/components/page-heading";
 import { EmptyPage, Pagination } from "@/components/pagination";
 import { Tag } from "@/components/tag";
-import { fetchCurrentCompany, fetchPartyReport, orNull } from "@/lib/api";
+import { fetchPartyReport, orNull } from "@/lib/api";
 import { formatDate } from "@/lib/dates";
 import { partyListSearch, type PartyFilters } from "@/lib/party-list-search";
-import { billPath, partyPath, PARTIES_PATH } from "@/lib/routes";
+import { billPath, partyPath, NEW_PARTY_PATH, PARTIES_PATH } from "@/lib/routes";
 import { Summary } from "./summary";
 
 export const metadata: Metadata = {
@@ -39,46 +41,52 @@ export default async function PartiesPage({
   // An address typed by hand that asks for nonsense gets the whole list.
   const asked = filtersSchema.safeParse(await searchParams);
   const query = asked.data ?? filtersSchema.parse({});
-  const company = await orNull(fetchCurrentCompany());
-  const list = company && (await orNull(fetchPartyReport({ ...query, companyId: company.id })));
+  const inCompany = await loadCompany(PARTIES_PATH, searchParams);
+  if (!inCompany.companyId) {
+    return inCompany.instead;
+  }
+  const { companyId } = inCompany;
+  const list = await orNull(fetchPartyReport({ ...query, companyId }));
   const queryString = partyListSearch(query);
   const narrowed = Boolean(query.search);
 
   return (
-    <div className="space-y-6">
-      <PageHeading title="Parties" subtitle="Customers.">
-        <Link href={`${PARTIES_PATH}/new`} className={buttonStyles.primary}>
-          + Add party
-        </Link>
-      </PageHeading>
-      {list && <Summary summary={list.summary} />}
-      {/* Starts afresh when the address changes, so that the boxes match it. */}
-      <Filters key={queryString} query={query} />
-      {list ? (
-        <Results
-          list={list}
-          pageHref={(page) => `${PARTIES_PATH}?${partyListSearch({ ...query, page })}`}
-          emptyText={
-            narrowed
-              ? "No parties match."
-              : query.inactive
-                ? "There are no parties yet."
-                : "There are no active parties."
-          }
-        />
-      ) : (
-        <LoadError>
-          The parties could not be loaded. Check that the API is running, then reload the page.
-        </LoadError>
-      )}
-    </div>
+    <InCompany {...inCompany}>
+      <div className="space-y-6">
+        <PageHeading title="Parties" subtitle="Customers.">
+          <Link href={NEW_PARTY_PATH} className={buttonStyles.primary}>
+            + Add party
+          </Link>
+        </PageHeading>
+        {list && <Summary summary={list.summary} />}
+        {/* Starts afresh when the address changes, so that the boxes match it. */}
+        <Filters key={`${companyId} ${queryString}`} query={query} />
+        {list ? (
+          <Results
+            list={list}
+            pageHref={(page) => `${PARTIES_PATH}?${partyListSearch({ ...query, page })}`}
+            emptyText={
+              narrowed
+                ? "No parties match."
+                : query.inactive
+                  ? "There are no parties yet."
+                  : "There are no active parties."
+            }
+          />
+        ) : (
+          <LoadError>
+            The parties could not be loaded. Check that the API is running, then reload the page.
+          </LoadError>
+        )}
+      </div>
+    </InCompany>
   );
 }
 
 /** Narrows the list. What is chosen goes into the address. */
 function Filters({ query }: { query: PartyFilters }) {
   return (
-    <Form action={PARTIES_PATH} className="rounded-xl border border-slate-200 bg-white p-5">
+    <SearchForm action={PARTIES_PATH} className="rounded-xl border border-slate-200 bg-white p-5">
       <div className="grid items-end gap-4 md:grid-cols-[2fr_auto_auto]">
         <Field label="Name" name="search" type="search" defaultValue={query.search} />
         <div className="md:pb-1">
@@ -98,7 +106,7 @@ function Filters({ query }: { query: PartyFilters }) {
           </Link>
         </div>
       </div>
-    </Form>
+    </SearchForm>
   );
 }
 

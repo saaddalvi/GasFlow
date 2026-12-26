@@ -5,19 +5,15 @@ import {
   type PendingReturnList,
 } from "@gasflow/shared";
 import type { Metadata } from "next";
-import Link from "next/link";
+import { InCompany } from "@/components/current-company";
+import { loadCompany } from "../../load-company";
+import { Link } from "@/components/link";
 import { EmptyState } from "@/components/empty-state";
 import { LoadError } from "@/components/load-error";
 import { PageHeading } from "@/components/page-heading";
 import { EmptyPage, Pagination } from "@/components/pagination";
 import { PendingItem } from "@/components/pending-item";
-import {
-  fetchCurrentCompany,
-  fetchMe,
-  fetchOverdueLimit,
-  fetchPendingReturns,
-  orNull,
-} from "@/lib/api";
+import { fetchMe, fetchOverdueLimit, fetchPendingReturns, orNull } from "@/lib/api";
 import { partyPath, PENDING_RETURNS_PATH } from "@/lib/routes";
 import { OverdueLimitDialog } from "./overdue-limit-dialog";
 
@@ -37,31 +33,37 @@ export default async function PendingReturnsPage({
   // Every customer's of the company, whatever else it asks for.
   const asked = pageSchema.safeParse(await searchParams);
   const { page } = asked.data ?? pageSchema.parse({});
-  const [company, limit, me] = await Promise.all([
-    orNull(fetchCurrentCompany()),
+  const [inCompany, limit, me] = await Promise.all([
+    loadCompany(PENDING_RETURNS_PATH, searchParams),
     orNull(fetchOverdueLimit()),
     orNull(fetchMe()),
   ]);
-  const list = company && (await orNull(fetchPendingReturns({ companyId: company.id, page })));
+  if (!inCompany.companyId) {
+    return inCompany.instead;
+  }
+  const { companyId } = inCompany;
+  const list = await orNull(fetchPendingReturns({ companyId, page }));
 
   return (
-    <div className="space-y-6">
-      <PageHeading
-        title="Pending returns"
-        subtitle="Cylinders customers have yet to return, the longest out first."
-      />
-      {/* Only an admin changes the limit. The API refuses everyone else whatever
+    <InCompany {...inCompany}>
+      <div className="space-y-6">
+        <PageHeading
+          title="Pending returns"
+          subtitle="Cylinders customers have yet to return, the longest out first."
+        />
+        {/* Only an admin changes the limit. The API refuses everyone else whatever
           is shown here. */}
-      {limit && <Limit days={limit.days} isAdmin={me?.isAdmin ?? false} />}
-      {list ? (
-        <Rows list={list} />
-      ) : (
-        <LoadError>
-          The pending returns could not be loaded. Check that the API is running, then reload the
-          page.
-        </LoadError>
-      )}
-    </div>
+        {limit && <Limit days={limit.days} isAdmin={me?.isAdmin ?? false} />}
+        {list ? (
+          <Rows list={list} />
+        ) : (
+          <LoadError>
+            The pending returns could not be loaded. Check that the API is running, then reload the
+            page.
+          </LoadError>
+        )}
+      </div>
+    </InCompany>
   );
 }
 

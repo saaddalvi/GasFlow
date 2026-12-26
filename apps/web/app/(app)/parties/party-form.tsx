@@ -5,25 +5,11 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ActionForm } from "@/components/action-form";
 import { CheckboxField, Field, TextAreaField } from "@/components/fields";
-import { LoadError } from "@/components/load-error";
 import type { Outcome } from "@/lib/api";
+import { inCompany } from "@/lib/company-address";
 import { changedOnly } from "@/lib/changed-only";
 import { addParty, saveParty } from "./actions";
 import { PARTIES_PATH, partyPath } from "@/lib/routes";
-import { useLastGiven } from "@/lib/use-last-given";
-
-/** Adds a party to the company given, or says that the page could not load it. */
-export function NewPartyForm({ companyId }: { companyId: string | null }) {
-  const company = useLastGiven(companyId);
-
-  return company ? (
-    <PartyForm companyId={company} />
-  ) : (
-    <LoadError>
-      The form could not be loaded. Check that the API is running, then reload the page.
-    </LoadError>
-  );
-}
 
 /** Adds a party to a company, or changes the one given. */
 export function PartyForm({
@@ -57,7 +43,9 @@ export function PartyForm({
       <ActionForm
         action={submit}
         submitLabel={opened ? "Save changes" : "Create party"}
-        onCancel={() => router.push(opened ? partyPath(opened.id) : PARTIES_PATH)}
+        onCancel={() =>
+          router.push(opened ? partyPath(opened.id) : inCompany(PARTIES_PATH, companyId))
+        }
       >
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Name" name="name" required defaultValue={opened?.name} autoComplete="off" />

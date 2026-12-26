@@ -7,7 +7,8 @@ import {
   type Bill,
 } from "@gasflow/shared";
 import type { Metadata } from "next";
-import Link from "next/link";
+import { InCompany } from "@/components/current-company";
+import { Link } from "@/components/link";
 import { notFound } from "next/navigation";
 import { EmptyState } from "@/components/empty-state";
 import { LoadError } from "@/components/load-error";
@@ -55,29 +56,31 @@ export default async function CorrectBillPage({ params }: { params: Promise<{ bi
       : null;
 
   return (
-    <div className="space-y-6">
-      <PageHeading
-        title={bill ? `Correct ${nameOf(bill)}` : "Correct bill"}
-        subtitle={
-          bill
-            ? `${BILL_TYPE_NAMES[bill.type]}${bill.type === "opening_stock" ? ` · ${bill.to?.name}` : ""}. What it says now is kept as an earlier version.`
-            : "What it says now is kept as an earlier version."
-        }
-      >
-        <Link href={billPath(billId)} className="text-sm text-brand-700 hover:underline">
-          Back to the bill
-        </Link>
-      </PageHeading>
-      <CorrectionForm key={billId} correctable={correctable}>
-        {refusal ? (
-          <EmptyState>{refusal}</EmptyState>
-        ) : (
-          <LoadError>
-            The form could not be loaded. Check that the API is running, then reload the page.
-          </LoadError>
-        )}
-      </CorrectionForm>
-    </div>
+    <InCompany company={bill?.company ?? null} record={billId}>
+      <div className="space-y-6">
+        <PageHeading
+          title={bill ? `Correct ${nameOf(bill)}` : "Correct bill"}
+          subtitle={
+            bill
+              ? `${BILL_TYPE_NAMES[bill.type]}${bill.type === "opening_stock" ? ` · ${bill.to?.name}` : ""}. What it says now is kept as an earlier version.`
+              : "What it says now is kept as an earlier version."
+          }
+        >
+          <Link href={billPath(billId)} className="text-sm text-brand-700 hover:underline">
+            Back to the bill
+          </Link>
+        </PageHeading>
+        <CorrectionForm key={billId} correctable={correctable}>
+          {refusal ? (
+            <EmptyState>{refusal}</EmptyState>
+          ) : (
+            <LoadError>
+              The form could not be loaded. Check that the API is running, then reload the page.
+            </LoadError>
+          )}
+        </CorrectionForm>
+      </div>
+    </InCompany>
   );
 }
 

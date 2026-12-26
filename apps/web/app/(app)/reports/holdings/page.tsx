@@ -6,17 +6,19 @@ import {
   type StockCard,
 } from "@gasflow/shared";
 import type { Metadata } from "next";
-import Link from "next/link";
+import { InCompany } from "@/components/current-company";
+import { Link } from "@/components/link";
 import { buttonStyles } from "@/components/button-styles";
 import { EmptyState } from "@/components/empty-state";
 import { LoadError } from "@/components/load-error";
 import { LogoMark } from "@/components/logo-mark";
 import { PageHeading } from "@/components/page-heading";
 import { NoRecords } from "@/components/report-day";
-import { fetchCurrentCompany, fetchParty, fetchStockCard, orNull } from "@/lib/api";
+import { fetchParty, fetchStockCard, orNull } from "@/lib/api";
 import { formatDate } from "@/lib/dates";
 import { partyPath, STOCK_CARD_PATH, stockCardPath } from "@/lib/routes";
 import { stockCardSearch } from "@/lib/stock-card-search";
+import { loadCompany } from "../../load-company";
 import { CardFilters } from "./card-filters";
 import { CardTables } from "./card-tables";
 import { PrintButton } from "./print-button";
@@ -44,81 +46,95 @@ export default async function StockCardPage({
   const recorded = Boolean(card?.startDate && card.to >= card.startDate);
   // The picker keeps whoever was asked about, even when there is no card to show.
   const party = card?.party ?? asksAbout;
-  // A card is of its party's company, whichever is current.
-  const company =
-    asksAbout === undefined ? await orNull(fetchCurrentCompany()) : (asksAbout?.company ?? null);
+  // A card is of its party's company, whichever the address names. Without one, the
+  // address says whose customers are offered.
+  const inCompany =
+    asksAbout === undefined
+      ? await loadCompany(STOCK_CARD_PATH, searchParams)
+      : {
+          companyId: asksAbout?.company.id,
+          company: asksAbout?.company ?? null,
+          instead: undefined,
+        };
+  if (inCompany.instead) {
+    return inCompany.instead;
+  }
+  const { companyId, company } = inCompany;
 
   return (
-    <div className="space-y-6">
-      {/* A card is wider than it is tall. */}
-      <style>{"@page { size: landscape; margin: 12mm; }"}</style>
-      <div className="print:hidden">
-        <PageHeading
-          title="Stock card"
-          subtitle={card ? <Described card={card} /> : "One party's cylinders over time."}
-        >
-          {query && card && (
-            <div className="flex flex-wrap gap-2">
-              <Link
-                href={
-                  query.full
-                    ? stockCardPath(card.party.id)
-                    : `${STOCK_CARD_PATH}?${stockCardSearch({
-                        partyId: card.party.id,
-                        full: true,
-                      })}`
-                }
-                className={buttonStyles.secondary}
-              >
-                {query.full ? "This financial year" : "Full history"}
-              </Link>
-              {recorded && (
-                <>
-                  {/* A plain link, so that nothing fetches the file before it is asked for. */}
-                  <a
-                    href={`${STOCK_CARD_PATH}/csv?${stockCardSearch(query)}`}
-                    download
-                    className={buttonStyles.secondary}
-                  >
-                    Download CSV
-                  </a>
-                  <PrintButton />
-                </>
-              )}
-            </div>
-          )}
-        </PageHeading>
-      </div>
-      {company ? (
-        <CardFilters
-          key={query ? stockCardSearch(query) : ""}
-          companyId={company.id}
-          party={party ? { id: party.id, name: party.name } : null}
-          // Left blank unless asked for, so that a new last date brings its own year.
-          from={query?.full ? card?.from : query?.from}
-          to={card?.to ?? query?.to}
-        />
-      ) : (
+    <InCompany companyId={companyId} company={company} record={asksAbout?.id}>
+      <div className="space-y-6">
+        {/* A card is wider than it is tall. */}
+        <style>{"@page { size: landscape; margin: 12mm; }"}</style>
         <div className="print:hidden">
-          <LoadError>
-            The customers could not be loaded. Check that the API is running, then reload the page.
-          </LoadError>
+          <PageHeading
+            title="Stock card"
+            subtitle={card ? <Described card={card} /> : "One party's cylinders over time."}
+          >
+            {query && card && (
+              <div className="flex flex-wrap gap-2">
+                <Link
+                  href={
+                    query.full
+                      ? stockCardPath(card.party.id)
+                      : `${STOCK_CARD_PATH}?${stockCardSearch({
+                          partyId: card.party.id,
+                          full: true,
+                        })}`
+                  }
+                  className={buttonStyles.secondary}
+                >
+                  {query.full ? "This financial year" : "Full history"}
+                </Link>
+                {recorded && (
+                  <>
+                    {/* A plain link, so that nothing fetches the file before it is asked for. */}
+                    <a
+                      href={`${STOCK_CARD_PATH}/csv?${stockCardSearch(query)}`}
+                      download
+                      className={buttonStyles.secondary}
+                    >
+                      Download CSV
+                    </a>
+                    <PrintButton />
+                  </>
+                )}
+              </div>
+            )}
+          </PageHeading>
         </div>
-      )}
-      {params.partyId === undefined ? (
-        <EmptyState>Choose a customer to see their stock card.</EmptyState>
-      ) : asked.problem !== undefined ? (
-        <EmptyState>{asked.problem}</EmptyState>
-      ) : !answer ? (
-        <LoadError>
-          The stock card could not be loaded. Check that the API is running, then reload the page.
-        </LoadError>
-      ) : !answer.card ? (
-        <EmptyState>{answer.refusal}</EmptyState>
-      ) : (
-        <Statement card={answer.card} />
-      )}
-    </div>
+        {companyId ? (
+          <CardFilters
+            key={`${companyId} ${query ? stockCardSearch(query) : ""}`}
+            companyId={companyId}
+            party={party ? { id: party.id, name: party.name } : null}
+            // Left blank unless asked for, so that a new last date brings its own year.
+            from={query?.full ? card?.from : query?.from}
+            to={card?.to ?? query?.to}
+          />
+        ) : (
+          <div className="print:hidden">
+            <LoadError>
+              The customers could not be loaded. Check that the API is running, then reload the
+              page.
+            </LoadError>
+          </div>
+        )}
+        {params.partyId === undefined ? (
+          <EmptyState>Choose a customer to see their stock card.</EmptyState>
+        ) : asked.problem !== undefined ? (
+          <EmptyState>{asked.problem}</EmptyState>
+        ) : !answer ? (
+          <LoadError>
+            The stock card could not be loaded. Check that the API is running, then reload the page.
+          </LoadError>
+        ) : !answer.card ? (
+          <EmptyState>{answer.refusal}</EmptyState>
+        ) : (
+          <Statement card={answer.card} />
+        )}
+      </div>
+    </InCompany>
   );
 }
 

@@ -1,8 +1,11 @@
 import { auth } from "@clerk/nextjs/server";
 import { unmatchedListQuerySchema } from "@gasflow/shared";
 import type { Metadata } from "next";
+import { InCompany } from "@/components/current-company";
+import { loadCompany } from "../../load-company";
 import { PageHeading } from "@/components/page-heading";
-import { fetchCurrentCompany, fetchUnmatched, orNull } from "@/lib/api";
+import { fetchUnmatched, orNull } from "@/lib/api";
+import { UNMATCHED_RETURNS_PATH } from "@/lib/routes";
 import { UnmatchedRows } from "./unmatched-rows";
 
 export const metadata: Metadata = {
@@ -21,17 +24,23 @@ export default async function UnmatchedReturnsPage({
   // Every customer's of the company, whatever else it asks for.
   const asked = pageSchema.safeParse(await searchParams);
   const { page } = asked.data ?? pageSchema.parse({});
-  const company = await orNull(fetchCurrentCompany());
-  const list = company && (await orNull(fetchUnmatched({ companyId: company.id, page })));
+  const inCompany = await loadCompany(UNMATCHED_RETURNS_PATH, searchParams);
+  if (!inCompany.companyId) {
+    return inCompany.instead;
+  }
+  const { companyId } = inCompany;
+  const list = await orNull(fetchUnmatched({ companyId, page }));
 
   return (
-    <div className="space-y-6">
-      <PageHeading
-        title="Unmatched returns"
-        subtitle="Cylinders that came back beyond everything pending, and are not yet on a bill. The oldest first."
-      />
-      {/* Kept through a failed load, so that an open box is not lost. */}
-      <UnmatchedRows list={list} />
-    </div>
+    <InCompany {...inCompany}>
+      <div className="space-y-6">
+        <PageHeading
+          title="Unmatched returns"
+          subtitle="Cylinders that came back beyond everything pending, and are not yet on a bill. The oldest first."
+        />
+        {/* Kept through a failed load, so that an open box is not lost. */}
+        <UnmatchedRows key={companyId} list={list} />
+      </div>
+    </InCompany>
   );
 }

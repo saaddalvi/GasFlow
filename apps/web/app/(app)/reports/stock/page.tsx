@@ -1,18 +1,14 @@
 import { auth } from "@clerk/nextjs/server";
 import { stockReportQuerySchema, type StockReport, type StockReportRow } from "@gasflow/shared";
 import type { Metadata } from "next";
-import Link from "next/link";
+import { InCompany } from "@/components/current-company";
+import { loadCompany } from "../../load-company";
+import { Link } from "@/components/link";
 import { LoadError } from "@/components/load-error";
 import { PageHeading } from "@/components/page-heading";
 import { NoRecords, ReportDayPicker, reportDayHref } from "@/components/report-day";
 import { CountCell, ReportTable, ROW_HEADING_CELL } from "@/components/report-table";
-import {
-  fetchCurrentCompany,
-  fetchShopIsShared,
-  fetchStockReport,
-  fetchToday,
-  orNull,
-} from "@/lib/api";
+import { fetchShopIsShared, fetchStockReport, fetchToday, orNull } from "@/lib/api";
 import { formatDate, monthEnds } from "@/lib/dates";
 import { STOCK_REPORT_PATH } from "@/lib/routes";
 
@@ -32,38 +28,44 @@ export default async function StockPage({
   await auth.protect();
   // An address typed by hand that asks for nonsense gets today.
   const asked = daySchema.safeParse(await searchParams);
-  const [company, shopIsShared, today] = await Promise.all([
-    orNull(fetchCurrentCompany()),
+  const [inCompany, shopIsShared, today] = await Promise.all([
+    loadCompany(STOCK_REPORT_PATH, searchParams),
     orNull(fetchShopIsShared()),
     orNull(fetchToday()),
   ]);
-  const report =
-    company && (await orNull(fetchStockReport({ ...asked.data, companyId: company.id })));
+  if (!inCompany.companyId) {
+    return inCompany.instead;
+  }
+  const { companyId } = inCompany;
+  const report = await orNull(fetchStockReport({ ...asked.data, companyId }));
 
   return (
-    <div className="space-y-6">
-      <PageHeading
-        title="Stock"
-        subtitle={[
-          report
-            ? `Where the cylinders were at the end of ${formatDate(report.date)}.`
-            : "Where the cylinders are.",
-          shopIsShared && "Every company shares the one shop.",
-        ]
-          .filter(Boolean)
-          .join(" ")}
-      />
-      {report && today && shopIsShared !== null ? (
-        <>
-          <DatePicker report={report} today={today} />
-          <Figures report={report} shopIsShared={shopIsShared} />
-        </>
-      ) : (
-        <LoadError>
-          The stock report could not be loaded. Check that the API is running, then reload the page.
-        </LoadError>
-      )}
-    </div>
+    <InCompany {...inCompany}>
+      <div className="space-y-6">
+        <PageHeading
+          title="Stock"
+          subtitle={[
+            report
+              ? `Where the cylinders were at the end of ${formatDate(report.date)}.`
+              : "Where the cylinders are.",
+            shopIsShared && "Every company shares the one shop.",
+          ]
+            .filter(Boolean)
+            .join(" ")}
+        />
+        {report && today && shopIsShared !== null ? (
+          <>
+            <DatePicker key={companyId} report={report} today={today} />
+            <Figures report={report} shopIsShared={shopIsShared} />
+          </>
+        ) : (
+          <LoadError>
+            The stock report could not be loaded. Check that the API is running, then reload the
+            page.
+          </LoadError>
+        )}
+      </div>
+    </InCompany>
   );
 }
 

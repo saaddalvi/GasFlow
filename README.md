@@ -108,10 +108,14 @@ With Postgres running (`pnpm db:up`):
 pnpm test
 ```
 
-The tests send requests to the API in process, against the real Postgres database
+The API's tests send requests to it in process, against the real Postgres database
 named in `TEST_DATABASE_URL`. It is created if missing and **emptied before every
 test**, then seeded, so each test starts from the same data. Its name must end in
 `_test`, which protects your development data.
+
+The web app has tests of its own, in `apps/web/test`, for how it works out which company
+a page is for and where a switch leads. They need no database. Its screens are checked by
+hand.
 
 To run one file, or to rerun on changes:
 
@@ -211,10 +215,18 @@ In the API:
   bills, unless the list is narrowed to a party. A shop bill is one with no customer on
   either side: the shop being on one side is not enough, as it is on every dispatch.
 - A correction cannot move a bill to another company's customer, whatever is matched to it.
-- Until staff can choose a company, the web app works in the first by name, from
-  `fetchCurrentCompany` in `apps/web/lib/api.ts`. A page asks for it once and hands its
-  id to the page's forms and pickers, which never work one out themselves. A page about
-  one record, such as a stock card or a correction, takes the record's company instead.
+- In the web app, the address says which company a page is for, as `companyId`, so a tab
+  stays in its company whatever another tab does. `lib/company-address.ts` lists the pages
+  that carry one. Such a page starts with `loadCompany`, which sends an address without a
+  company on to the one that has it, or asks staff to choose. The page then hands the id to
+  its forms and pickers, which never work one out themselves, and keys them by it, so that
+  they start afresh in another company. A page about one record takes the record's company
+  instead.
+- The `company` cookie holds only the company chosen last, for an address that names none.
+  Switching sets it, and so does opening a bill, party or stock card, once.
+- Wrap a page of a company, or of a record, in `InCompany`, which shows the company in the
+  top bar. Link with `components/link.tsx` and `components/search-form.tsx`, never with
+  `next/link` or `next/form`, which lint refuses: theirs would leave the page's company.
 - Tests replace the clock and the identity provider, and nothing else, with the
   stand-ins in `test/support`.
 - `src/auth.ts` requires sign-in for every request and puts the person in

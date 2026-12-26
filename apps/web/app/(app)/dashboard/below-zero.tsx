@@ -1,5 +1,5 @@
 import { balanceRegisterQuerySchema, type Dashboard } from "@gasflow/shared";
-import Link from "next/link";
+import { Link } from "@/components/link";
 import { balanceRegisterSearch } from "@/lib/balance-register-search";
 import { BALANCE_REGISTER_PATH, STOCK_REPORT_PATH } from "@/lib/routes";
 import { Card, CardLabel } from "./parts";

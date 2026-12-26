@@ -19,6 +19,7 @@ import {
 } from "@/components/dispatch-line-fields";
 import { LoadError } from "@/components/load-error";
 import type { Outcome } from "@/lib/api";
+import { inCompany } from "@/lib/company-address";
 import { holdEnter } from "@/lib/hold-enter";
 import { billPath, BILLS_PATH } from "@/lib/routes";
 import { useLastGiven } from "@/lib/use-last-given";
@@ -117,7 +118,7 @@ function Form({
         <ActionForm
           action={submit}
           submitLabel={bill ? "Save correction" : "Save bill"}
-          onCancel={() => router.push(bill ? billPath(bill.id) : BILLS_PATH)}
+          onCancel={() => router.push(bill ? billPath(bill.id) : inCompany(BILLS_PATH, companyId))}
         >
           <div className="grid gap-4">
             <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,2fr)]">

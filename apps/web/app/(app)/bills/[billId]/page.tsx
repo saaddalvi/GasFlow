@@ -11,7 +11,8 @@ import {
   CANCEL_REASON_NAMES,
 } from "@gasflow/shared";
 import type { Metadata } from "next";
-import Link from "next/link";
+import { InCompany } from "@/components/current-company";
+import { Link } from "@/components/link";
 import { notFound } from "next/navigation";
 import { BillStatusTag } from "@/components/bill-status-tag";
 import { buttonStyles } from "@/components/button-styles";
@@ -64,53 +65,55 @@ export default async function BillPage({ params }: { params: Promise<{ billId: s
   );
 
   return (
-    <div className="space-y-8">
-      <PageHeading
-        title={bill.number}
-        subtitle={
-          <span className="flex flex-wrap items-center gap-2">
-            {BILL_TYPE_NAMES[bill.type]} · {formatDate(bill.date)}
-            <BillStatusTag status={bill.status} />
-            {bill.lastCorrection && <Tag colour="amber">Edited</Tag>}
-          </span>
-        }
-      >
-        <div className="flex flex-wrap items-center gap-4">
-          {bill.type === "opening_stock" && (
-            <Link href={OPENING_STOCK_PATH} className="text-sm text-brand-700 hover:underline">
-              All opening stock
+    <InCompany company={bill.company} record={bill.id}>
+      <div className="space-y-8">
+        <PageHeading
+          title={bill.number}
+          subtitle={
+            <span className="flex flex-wrap items-center gap-2">
+              {BILL_TYPE_NAMES[bill.type]} · {formatDate(bill.date)}
+              <BillStatusTag status={bill.status} />
+              {bill.lastCorrection && <Tag colour="amber">Edited</Tag>}
+            </span>
+          }
+        >
+          <div className="flex flex-wrap items-center gap-4">
+            {bill.type === "opening_stock" && (
+              <Link href={OPENING_STOCK_PATH} className="text-sm text-brand-700 hover:underline">
+                All opening stock
+              </Link>
+            )}
+            <Link href={BILLS_PATH} className="text-sm text-brand-700 hover:underline">
+              All bills
             </Link>
-          )}
-          <Link href={BILLS_PATH} className="text-sm text-brand-700 hover:underline">
-            All bills
-          </Link>
-          {offerCorrect && (
-            <Link href={correctBillPath(bill.id)} className={buttonStyles.secondary}>
-              Correct bill
+            {offerCorrect && (
+              <Link href={correctBillPath(bill.id)} className={buttonStyles.secondary}>
+                Correct bill
+              </Link>
+            )}
+            <Link href={NEW_BILL_PATH} className={buttonStyles.secondary}>
+              + New bill
             </Link>
-          )}
-          <Link href={NEW_BILL_PATH} className={buttonStyles.secondary}>
-            + New bill
-          </Link>
-        </div>
-      </PageHeading>
-      {bill.cancellation && <Cancelled cancellation={bill.cancellation} />}
-      <Details bill={bill} />
-      {/* A challan written only to take empties back sent nothing. */}
-      {(bill.lines.length > 0 || !bill.empties) && <Lines lines={bill.lines} />}
-      {bill.empties && <Empties empties={bill.empties} />}
-      {bill.returns && <Returns returns={bill.returns} />}
-      {bill.lastCorrection && (
-        <Versions
-          type={bill.type}
-          earlier={bill.earlierVersions}
-          lastCorrection={bill.lastCorrection}
-        />
-      )}
-      {/* Always here, so that a refusal stays up when it is no longer offered. Keyed,
+          </div>
+        </PageHeading>
+        {bill.cancellation && <Cancelled cancellation={bill.cancellation} />}
+        <Details bill={bill} />
+        {/* A challan written only to take empties back sent nothing. */}
+        {(bill.lines.length > 0 || !bill.empties) && <Lines lines={bill.lines} />}
+        {bill.empties && <Empties empties={bill.empties} />}
+        {bill.returns && <Returns returns={bill.returns} />}
+        {bill.lastCorrection && (
+          <Versions
+            type={bill.type}
+            earlier={bill.earlierVersions}
+            lastCorrection={bill.lastCorrection}
+          />
+        )}
+        {/* Always here, so that a refusal stays up when it is no longer offered. Keyed,
           so that nothing typed on one bill is left on the next. */}
-      <CancelBill key={bill.id} billId={bill.id} name={billName(bill)} offered={offerCancel} />
-    </div>
+        <CancelBill key={bill.id} billId={bill.id} name={billName(bill)} offered={offerCancel} />
+      </div>
+    </InCompany>
   );
 }
 

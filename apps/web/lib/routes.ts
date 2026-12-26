@@ -29,6 +29,9 @@ export function correctBillPath(billId: string): string {
 /** Customers. */
 export const PARTIES_PATH = "/parties";
 
+/** Where a party is added. */
+export const NEW_PARTY_PATH = "/parties/new";
+
 /** The page of one party. */
 export function partyPath(partyId: string): string {
   return `${PARTIES_PATH}/${encodeURIComponent(partyId)}`;

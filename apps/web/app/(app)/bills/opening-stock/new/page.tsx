@@ -1,13 +1,14 @@
 import { auth } from "@clerk/nextjs/server";
 import { openingStockListQuerySchema, type OpeningStockList } from "@gasflow/shared";
 import type { Metadata } from "next";
-import Link from "next/link";
+import { InCompany } from "@/components/current-company";
+import { loadCompany } from "../../../load-company";
+import { Link } from "@/components/link";
 import { EmptyState } from "@/components/empty-state";
 import { LoadError } from "@/components/load-error";
 import { PageHeading } from "@/components/page-heading";
 import { EmptyPage, Pagination } from "@/components/pagination";
 import {
-  fetchCurrentCompany,
   fetchGases,
   fetchMe,
   fetchOpeningStock,
@@ -36,38 +37,44 @@ export default async function OpeningStockPage({
   // An address typed by hand that asks for nonsense gets the first page.
   const asked = pageSchema.safeParse(await searchParams);
   const query = asked.data ?? pageSchema.parse({});
-  const [company, setup, me] = await Promise.all([
-    orNull(fetchCurrentCompany()),
+  const [inCompany, setup, me] = await Promise.all([
+    loadCompany(OPENING_STOCK_PATH, searchParams),
     orNull(fetchStartDate()),
     orNull(fetchMe()),
   ]);
+  if (!inCompany.companyId) {
+    return inCompany.instead;
+  }
+  const { companyId } = inCompany;
   // Only admins set the date and enter stock. The API refuses everyone else
   // whatever is shown here.
   const isAdmin = me?.isAdmin ?? false;
 
   return (
-    <div className="space-y-8">
-      <PageHeading
-        title="Opening stock"
-        subtitle={
-          setup?.startDate
-            ? `What each party held on the start date, ${formatDate(setup.startDate)}.`
-            : "What each party held on the start date."
-        }
-      />
-      {!company || !setup || !me ? (
-        <LoadError>
-          Opening stock could not be loaded. Check that the API is running, then reload the page.
-        </LoadError>
-      ) : !setup.startDate ? (
-        <NoStartDate isAdmin={isAdmin} />
-      ) : (
-        <>
-          {isAdmin && <EntryForm companyId={company.id} />}
-          <Entries companyId={company.id} page={query.page} />
-        </>
-      )}
-    </div>
+    <InCompany {...inCompany}>
+      <div className="space-y-8">
+        <PageHeading
+          title="Opening stock"
+          subtitle={
+            setup?.startDate
+              ? `What each party held on the start date, ${formatDate(setup.startDate)}.`
+              : "What each party held on the start date."
+          }
+        />
+        {!setup || !me ? (
+          <LoadError>
+            Opening stock could not be loaded. Check that the API is running, then reload the page.
+          </LoadError>
+        ) : !setup.startDate ? (
+          <NoStartDate isAdmin={isAdmin} />
+        ) : (
+          <>
+            {isAdmin && <EntryForm companyId={companyId} />}
+            <Entries companyId={companyId} page={query.page} />
+          </>
+        )}
+      </div>
+    </InCompany>
   );
 }
 
@@ -105,7 +112,7 @@ async function EntryForm({ companyId }: { companyId: string }) {
         Do one for the shop, then one for each customer already holding cylinders. A party has only
         one.
       </p>
-      <OpeningStockForm parties={offered.parties} gases={gases.gases} />
+      <OpeningStockForm key={companyId} parties={offered.parties} gases={gases.gases} />
     </section>
   );
 }

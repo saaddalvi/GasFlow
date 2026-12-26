@@ -1,6 +1,6 @@
 import { WRITE_OFF_REASON_NAMES } from "@gasflow/shared";
 import type { Bill, BillParty } from "@gasflow/shared";
-import Link from "next/link";
+import { Link } from "@/components/link";
 import { BILL_PARTY_TYPE_NAMES } from "@/lib/party-types";
 import { partyPath } from "@/lib/routes";
 

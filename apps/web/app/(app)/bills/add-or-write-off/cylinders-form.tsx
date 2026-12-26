@@ -25,6 +25,7 @@ import {
 } from "@/components/line-fields";
 import { LoadError } from "@/components/load-error";
 import type { Outcome } from "@/lib/api";
+import { inCompany } from "@/lib/company-address";
 import { holdEnter } from "@/lib/hold-enter";
 import { billPath, BILLS_PATH } from "@/lib/routes";
 import { useLastGiven } from "@/lib/use-last-given";
@@ -149,7 +150,9 @@ function Form({
         <ActionForm
           action={submit}
           submitLabel={bill ? "Save correction" : "Save bill"}
-          onCancel={() => router.push(bill ? billPath(bill.id) : BILLS_PATH)}
+          onCancel={() =>
+            router.push(bill ? billPath(bill.id) : inCompany(BILLS_PATH, companyId ?? undefined))
+          }
         >
           <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2">
             {/* A saved bill keeps its type. */}

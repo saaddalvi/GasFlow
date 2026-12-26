@@ -11,3 +11,7 @@
 - [ ] A form that is untouched, or has just been saved, doesn't ask.
 - [ ] A form in an open dialog counts too.
 - [ ] Other ways of leaving a page behave as they do today.
+
+## Comments
+
+- From the review of ticket 07: switching while a save is still being sent may be lost, as going to the saved record can discard the switch. Nothing is mislabelled, since the top bar then shows that record's company. Not seen happening, only read in Next.js's code. The switcher could wait for the save, or ask.

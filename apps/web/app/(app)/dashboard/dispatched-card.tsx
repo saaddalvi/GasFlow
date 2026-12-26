@@ -1,5 +1,5 @@
 import type { Dashboard, DispatchedDay } from "@gasflow/shared";
-import Link from "next/link";
+import { Link } from "@/components/link";
 import { formatDate, formatDayAndMonth, formatShortWeekday, formatWeekday } from "@/lib/dates";
 import { billsOfDayHref, called, counted, GasChips, postedBillsHref } from "./parts";
 

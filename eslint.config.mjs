@@ -25,6 +25,18 @@ export default defineConfig(
     files: ["apps/web/**/*.{ts,tsx}"],
     extends: [nextPlugin.configs["core-web-vitals"], reactHooks.configs.flat.recommended],
     settings: { next: { rootDir: "apps/web/" } },
+    rules: {
+      // Those from Next.js would leave the company of the page.
+      "no-restricted-imports": [
+        "error",
+        { name: "next/link", message: "Use Link from @/components/link." },
+        { name: "next/form", message: "Use SearchForm from @/components/search-form." },
+      ],
+    },
+  },
+  {
+    files: ["apps/web/components/{link,search-form}.tsx"],
+    rules: { "no-restricted-imports": "off" },
   },
   {
     files: ["**/*.{js,mjs}"],

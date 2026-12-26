@@ -17,3 +17,7 @@
 - [ ] A moved party appears in the new company's lists and pickers, and not in the old one's.
 - [ ] With several companies, the edit page offers the company when it can be changed, and otherwise says why it can't. With one, it shows nothing about companies.
 - [ ] The whole feature is checked by hand in the browser, as staff and as admin, with one company and with two.
+
+## Comments
+
+- From the review of ticket 07: when another tab deletes the company this tab is in, the page asks for a company, but the top bar still shows the deleted one and lists it as current until another is chosen or the page is reloaded. A tab opened while there was one company also shows no menu for a second until it is reloaded.

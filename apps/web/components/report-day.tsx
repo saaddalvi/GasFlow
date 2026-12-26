@@ -1,6 +1,6 @@
 import { addDays } from "@gasflow/shared";
-import Form from "next/form";
-import Link from "next/link";
+import { SearchForm } from "@/components/search-form";
+import { Link } from "@/components/link";
 import { buttonStyles } from "@/components/button-styles";
 import { EmptyState } from "@/components/empty-state";
 import { Field } from "@/components/fields";
@@ -29,12 +29,12 @@ export function ReportDayPicker({
     <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         {/* Starts afresh when the date changes, so that the box matches it. */}
-        <Form key={date} action={path} className="flex items-end gap-3">
+        <SearchForm key={date} action={path} className="flex items-end gap-3">
           <Field label="Date" name="date" type="date" defaultValue={date} required />
           <button type="submit" className={buttonStyles.secondary}>
             Apply
           </button>
-        </Form>
+        </SearchForm>
         <nav aria-label="Days" className="flex gap-2">
           <Link href={reportDayHref(path, addDays(date, -1))} className={buttonStyles.secondary}>
             Previous day

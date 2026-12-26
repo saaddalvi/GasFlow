@@ -1,5 +1,5 @@
 import { pendingBillName, type PendingReturn } from "@gasflow/shared";
-import Link from "next/link";
+import { Link } from "@/components/link";
 import { formatDate } from "@/lib/dates";
 import { billPath } from "@/lib/routes";
 import { DaysOut, OVERDUE_ROW } from "./days-out";

@@ -1,0 +1,77 @@
+import type { Company } from "@gasflow/shared";
+import { redirect } from "next/navigation";
+import { LoadError } from "@/components/load-error";
+import { fetchCompanies, orNull } from "@/lib/api";
+import { COMPANY_PARAM, withCompany } from "@/lib/company-address";
+import { rememberedCompanyId } from "@/lib/remembered-company";
+import { whichCompany } from "@/lib/which-company";
+import { ChooseCompany } from "./choose-company";
+
+/** The company of a page, as its address says. */
+interface PageCompany {
+  companyId: string;
+  /** Null when the companies could not be loaded, though the address names one. */
+  company: Company | null;
+  instead?: undefined;
+}
+
+interface NoPageCompany {
+  companyId?: undefined;
+  company?: undefined;
+  /** What to show in place of the page. */
+  instead: React.JSX.Element;
+}
+
+/**
+ * The company of a page that needs one, or what to show in place of the page. An address
+ * that names no company there is gets sent on to the one that does, once it is known.
+ */
+export async function loadCompany(
+  path: string,
+  searchParams: Promise<Record<string, string | string[] | undefined>>,
+): Promise<PageCompany | NoPageCompany> {
+  const [params, companies, remembered] = await Promise.all([
+    searchParams,
+    orNull(fetchCompanies()),
+    rememberedCompanyId(),
+  ]);
+  const named = params[COMPANY_PARAM];
+  const asked = typeof named === "string" ? named : undefined;
+  if (!companies) {
+    // A page that names one still tries, so that a part-filled form stays up.
+    return asked
+      ? { companyId: asked, company: null }
+      : {
+          instead: (
+            <LoadError>
+              The page could not be loaded. Check that the API is running, then reload the page.
+            </LoadError>
+          ),
+        };
+  }
+  const { company, sendOnTo } = whichCompany(companies, { asked, remembered });
+  if (company) {
+    return { companyId: company.id, company };
+  }
+  const address = addressOf(path, params);
+  if (sendOnTo) {
+    redirect(withCompany(address, sendOnTo.id));
+  }
+  return {
+    instead: (
+      <ChooseCompany
+        companies={companies.map(({ id, name }) => ({ id, name }))}
+        address={address}
+      />
+    ),
+  };
+}
+
+function addressOf(path: string, params: Record<string, string | string[] | undefined>): string {
+  const query = new URLSearchParams(
+    Object.entries(params).flatMap(([name, value]) =>
+      [value ?? []].flat().map((one) => [name, one]),
+    ),
+  );
+  return `${path}?${query}`;
+}

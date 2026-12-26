@@ -1,10 +1,9 @@
 "use client";
 
 import { SignOutButton } from "@clerk/nextjs";
-import { BACKUP_DAYS_OF_BILLS } from "@gasflow/shared";
-import Link from "next/link";
+import { BACKUP_DAYS_OF_BILLS, type Company } from "@gasflow/shared";
 import { usePathname } from "next/navigation";
-import { useEffect, useId, useRef } from "react";
+import { useId } from "react";
 import {
   BACKUP_PATH,
   BALANCE_REGISTER_PATH,
@@ -18,7 +17,10 @@ import {
   STOCK_CARD_PATH,
   STOCK_REPORT_PATH,
 } from "@/lib/routes";
+import { CompanyMenu } from "./company-menu";
+import { Link } from "./link";
 import { LogoMark } from "./logo-mark";
+import { Chevron, useMenu } from "./menu";
 
 interface NavLink {
   href: string;
@@ -43,20 +45,28 @@ const REPORT_LINKS: NavLink[] = [
 
 export function NavBar({
   shopName,
+  companies,
   staffName,
   isAdmin = false,
 }: {
   shopName: string;
+  /** Null when they could not be loaded. */
+  companies: Company[] | null;
   staffName?: string;
   isAdmin?: boolean;
 }) {
   return (
     <header className="sticky top-0 z-30 border-b border-slate-200 bg-white print:hidden">
-      <div className="mx-auto flex h-14 max-w-6xl items-center gap-6 px-4">
-        <Link href={DASHBOARD_PATH} className="flex min-w-0 items-center gap-2">
+      <div className="mx-auto flex h-14 max-w-6xl items-center gap-3 px-4 lg:gap-6">
+        <Link
+          href={DASHBOARD_PATH}
+          className="flex shrink-0 items-center gap-2 lg:min-w-0 lg:shrink"
+        >
           <LogoMark />
-          <span className="truncate font-semibold">{shopName}</span>
+          {/* A narrow screen has room for the company alone. */}
+          <span className="truncate font-semibold max-sm:sr-only">{shopName}</span>
         </Link>
+        <CompanyMenu companies={companies} />
         <nav aria-label="Main" className="hidden gap-1 lg:flex">
           <RowOfLinks isAdmin={isAdmin} />
         </nav>
@@ -171,14 +181,6 @@ function LinkGroup({
   );
 }
 
-function Chevron() {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden="true" className="size-4 fill-none stroke-current">
-      <path d="m6 9 6 6 6-6" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
-
 /** The backup and sign out, behind the staff member's name, on a wider screen. */
 function AccountMenu({ staffName }: { staffName?: string }) {
   const { ref, closeOnLink } = useMenu();
@@ -260,38 +262,4 @@ function SignOut() {
       </button>
     </SignOutButton>
   );
-}
-
-/**
- * For a `<details>` menu: closes it on Escape or a click elsewhere, and gives the
- * means to close it when one of its links is chosen.
- */
-function useMenu() {
-  const ref = useRef<HTMLDetailsElement>(null);
-
-  function close() {
-    ref.current?.removeAttribute("open");
-  }
-
-  /** A click on anything else in the menu, such as a heading, leaves it open. */
-  function closeOnLink({ target }: React.MouseEvent) {
-    if ((target as Element).closest("a")) close();
-  }
-
-  useEffect(() => {
-    function closeOnOutsideClick(event: PointerEvent) {
-      if (!ref.current?.contains(event.target as Node)) close();
-    }
-    function closeOnEscape(event: KeyboardEvent) {
-      if (event.key === "Escape") close();
-    }
-    document.addEventListener("pointerdown", closeOnOutsideClick);
-    document.addEventListener("keydown", closeOnEscape);
-    return () => {
-      document.removeEventListener("pointerdown", closeOnOutsideClick);
-      document.removeEventListener("keydown", closeOnEscape);
-    };
-  }, []);
-
-  return { ref, closeOnLink };
 }

@@ -1,5 +1,5 @@
 import { pendingBillName, type ChallanEmpties } from "@gasflow/shared";
-import Link from "next/link";
+import { Link } from "@/components/link";
 import { billPath, UNMATCHED_RETURNS_PATH } from "@/lib/routes";
 
 /**

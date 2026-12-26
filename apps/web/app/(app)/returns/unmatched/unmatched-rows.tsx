@@ -7,7 +7,7 @@ import {
   type UnmatchedList,
   type UnmatchedRow,
 } from "@gasflow/shared";
-import Link from "next/link";
+import { Link } from "@/components/link";
 import { useRef, useState } from "react";
 import { ActionDialog, type ActionDialogHandle } from "@/components/action-dialog";
 import { buttonStyles } from "@/components/button-styles";

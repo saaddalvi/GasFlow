@@ -1,5 +1,5 @@
 import { billListQuerySchema, type BillListQuery, type GasHeld } from "@gasflow/shared";
-import Link from "next/link";
+import { Link } from "@/components/link";
 import { useId } from "react";
 import { billListSearch } from "@/lib/bill-list-search";
 import { BILLS_PATH } from "@/lib/routes";

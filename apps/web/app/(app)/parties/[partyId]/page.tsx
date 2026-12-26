@@ -6,7 +6,8 @@ import {
   type Party,
 } from "@gasflow/shared";
 import type { Metadata } from "next";
-import Link from "next/link";
+import { InCompany } from "@/components/current-company";
+import { Link } from "@/components/link";
 import { ActionDialog } from "@/components/action-dialog";
 import { buttonStyles } from "@/components/button-styles";
 import { LoadError } from "@/components/load-error";
@@ -61,31 +62,33 @@ export default async function PartyPage({
   const query = readPartyPageQuery(await searchParams);
 
   return (
-    <div className="space-y-8">
-      <PageHeading
-        title={party.name}
-        subtitle={
-          <span className="flex items-center gap-2">
-            {PARTY_TYPE_NAMES[party.type]}
-            {!party.active && <Tag>Inactive</Tag>}
-          </span>
-        }
-      >
-        <div className="flex flex-wrap gap-2">
-          <Link href={stockCardPath(party.id)} className={buttonStyles.secondary}>
-            Stock card
-          </Link>
-          <Link href={`${partyPath(party.id)}/edit`} className={buttonStyles.secondary}>
-            Edit
-          </Link>
-          <ActiveDialog party={party} />
-        </div>
-      </PageHeading>
-      <Holdings partyId={party.id} />
-      {party.type === "customer" && <Returns customer={party} query={query} />}
-      <History party={party} query={query} />
-      <Details party={party} />
-    </div>
+    <InCompany company={party.company} record={party.id}>
+      <div className="space-y-8">
+        <PageHeading
+          title={party.name}
+          subtitle={
+            <span className="flex items-center gap-2">
+              {PARTY_TYPE_NAMES[party.type]}
+              {!party.active && <Tag>Inactive</Tag>}
+            </span>
+          }
+        >
+          <div className="flex flex-wrap gap-2">
+            <Link href={stockCardPath(party.id)} className={buttonStyles.secondary}>
+              Stock card
+            </Link>
+            <Link href={`${partyPath(party.id)}/edit`} className={buttonStyles.secondary}>
+              Edit
+            </Link>
+            <ActiveDialog party={party} />
+          </div>
+        </PageHeading>
+        <Holdings partyId={party.id} />
+        {party.type === "customer" && <Returns customer={party} query={query} />}
+        <History party={party} query={query} />
+        <Details party={party} />
+      </div>
+    </InCompany>
   );
 }
 

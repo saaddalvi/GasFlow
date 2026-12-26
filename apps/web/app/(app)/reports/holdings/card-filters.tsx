@@ -1,7 +1,7 @@
 "use client";
 
 import { PARTY_TYPE_NAMES, partyListSchema, type Party } from "@gasflow/shared";
-import Form from "next/form";
+import { SearchForm } from "@/components/search-form";
 import { useState } from "react";
 import { buttonStyles } from "@/components/button-styles";
 import { Field } from "@/components/fields";
@@ -27,7 +27,7 @@ export function CardFilters({
   const [chosen, setChosen] = useState(party);
 
   return (
-    <Form
+    <SearchForm
       action={STOCK_CARD_PATH}
       className="rounded-xl border border-slate-200 bg-white p-5 print:hidden"
     >
@@ -64,6 +64,6 @@ export function CardFilters({
           Apply
         </button>
       </div>
-    </Form>
+    </SearchForm>
   );
 }

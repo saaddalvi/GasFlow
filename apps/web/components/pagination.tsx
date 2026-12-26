@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { Link } from "@/components/link";
 import { buttonStyles } from "./button-styles";
 import { EmptyState } from "./empty-state";
 

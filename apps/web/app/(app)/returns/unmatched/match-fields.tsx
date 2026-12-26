@@ -1,7 +1,7 @@
 "use client";
 
 import { pendingBillName, pendingListSchema, type UnmatchedRow } from "@gasflow/shared";
-import Link from "next/link";
+import { Link } from "@/components/link";
 import { useState } from "react";
 import { Field, SelectField } from "@/components/fields";
 import { LoadState } from "@/components/load-state";
