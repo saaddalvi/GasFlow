@@ -6,9 +6,14 @@
 
 **Blocked by:** 01, deployed and running live
 
-**Status:** needs-info
+**Status:** done
 
-- [ ] The project owner has confirmed that the API from ticket 01 is live.
-- [ ] A migration drops the default from the party's company and changes nothing else.
-- [ ] A party inserted with no company is refused by the database.
-- [ ] The seed and all tests pass on a new database.
+- [x] The project owner has confirmed that the API from ticket 01 is live.
+- [x] A migration drops the default from the party's company and changes nothing else.
+- [x] A party inserted with no company is refused by the database.
+- [x] The seed and all tests pass on a new database.
+
+## Comments
+
+- The project owner confirmed on 27 December 2026 that the API is live on Render, at `fba0b54`, which includes ticket 01.
+- Checked on a copy of the development database too: the migration changes only the default, and no rows.

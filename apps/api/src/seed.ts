@@ -28,7 +28,7 @@ export async function seedDatabase(db: Database): Promise<void> {
       await tx.company.create({ data: FIRST_COMPANY });
     }
     await tx.party.createMany({
-      // The shop belongs to no company. Left out, it would get the database's default.
+      // The shop belongs to no company.
       data: [{ type: "shop", name: SHOP_NAME, companyId: null }],
       skipDuplicates: true,
     });

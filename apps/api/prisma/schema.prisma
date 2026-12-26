@@ -37,9 +37,8 @@ model Party {
   address       String?
   notes         String?
   active        Boolean   @default(true)
-  /// Null for the shop, and only for it, by a check in the migration. The default
-  /// is the first company, for an API that adds parties without naming one.
-  companyId     String?   @default(dbgenerated("'5c3e9a70-2b1d-4f6e-8a47-000000000001'::uuid")) @map("company_id") @db.Uuid
+  /// Null for the shop, and only for it, by a check in the migration.
+  companyId     String?   @map("company_id") @db.Uuid
   company       Company?  @relation(fields: [companyId], references: [id], onDelete: Restrict)
   billsFrom     Bill[]    @relation("bills_from")
   billsTo       Bill[]    @relation("bills_to")

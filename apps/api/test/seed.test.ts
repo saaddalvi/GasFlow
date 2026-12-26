@@ -67,3 +67,14 @@ test("seeding again after the first company is renamed changes nothing", async (
 
   expect(await list()).toEqual([{ ...first, name: "Deccan Gases" }]);
 });
+
+test("the database refuses a customer with no company", async () => {
+  const { db } = await startTestApp();
+
+  // In SQL, since what matters is what the database does when nobody names a company.
+  const insert = db.$executeRaw`
+    INSERT INTO parties (type, name, abbreviation) VALUES ('customer', 'City Hospital', 'CH')
+  `;
+
+  await expect(insert).rejects.toThrow(/parties_company_unless_shop/);
+});
