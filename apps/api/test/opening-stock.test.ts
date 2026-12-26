@@ -10,15 +10,17 @@ async function start(options?: { startDate: string | null }) {
 
   const enter = (partyId: string, lines: Line[] = SOME_STOCK) => agency.enter(partyId, lines);
 
-  async function list(query = "") {
-    const response = await agency.get(`/api/opening-stock?${query}`);
+  /** The first company's list, or that of the one given. */
+  async function list(query = "", { id: companyId } = agency.company) {
+    const response = await agency.get(`/api/opening-stock?companyId=${companyId}&${query}`);
     expect(response.statusCode).toBe(200);
     return openingStockListSchema.parse(response.json());
   }
 
-  /** The names of the parties the entry form offers. */
-  async function offered() {
-    const response = await agency.get("/api/opening-stock/parties", agency.admin);
+  /** The names of the parties the entry form offers in the first company, or in the one given. */
+  async function offered({ id: companyId } = agency.company) {
+    const url = `/api/opening-stock/parties?companyId=${companyId}`;
+    const response = await agency.get(url, agency.admin);
     expect(response.statusCode).toBe(200);
     return openingStockPartiesSchema.parse(response.json()).parties.map((party) => party.name);
   }
@@ -377,4 +379,51 @@ test("the form no longer offers a party once it has opening stock, or while inac
   });
 
   expect(await offered()).toEqual(["Sharma Traders"]);
+});
+
+test("the opening stock list has the asked company's customers and the shop", async () => {
+  const { shop, company, addCompany, addParty, enter, list } = await start();
+  const deccan = await addCompany("Deccan Gases");
+  await enter(shop.id);
+  await enter((await addParty("customer", "City Hospital")).id);
+  await enter((await addParty("customer", "City Clinic", deccan)).id);
+
+  for (const [asked, customer] of [
+    [company, "City Hospital"],
+    [deccan, "City Clinic"],
+  ] as const) {
+    const { entries, total } = await list("", asked);
+    expect(entries.map((entry) => entry.party.name).sort()).toEqual([customer, shop.name].sort());
+    expect(total).toBe(2);
+  }
+});
+
+test("another company's opening stock fills no page of the list", async () => {
+  const { addCompany, addParty, enter, list } = await start();
+  const deccan = await addCompany("Deccan Gases");
+  await enter((await addParty("customer", "Aarogya Clinic", deccan)).id);
+  for (let count = 1; count <= 51; count += 1) {
+    const name = `Customer ${String(count).padStart(2, "0")}`;
+    await enter((await addParty("customer", name)).id);
+  }
+
+  expect(await list("page=2")).toMatchObject({
+    total: 51,
+    entries: [{ party: { name: "Customer 51" } }],
+  });
+});
+
+test("every company is offered the shop until its opening stock is entered, then none is", async () => {
+  const { shop, company, addCompany, addParty, enter, offered } = await start();
+  const deccan = await addCompany("Deccan Gases");
+  await addParty("customer", "City Hospital");
+  await addParty("customer", "City Clinic", deccan);
+
+  expect(await offered(company)).toEqual([shop.name, "City Hospital"]);
+  expect(await offered(deccan)).toEqual([shop.name, "City Clinic"]);
+
+  await enter(shop.id);
+
+  expect(await offered(company)).toEqual(["City Hospital"]);
+  expect(await offered(deccan)).toEqual(["City Clinic"]);
 });

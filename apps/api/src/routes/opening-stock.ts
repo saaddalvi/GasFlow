@@ -3,6 +3,7 @@ import {
   newOpeningStockSchema,
   openingStockListQuerySchema,
   openingStockListSchema,
+  openingStockPartiesQuerySchema,
   openingStockPartiesSchema,
 } from "@gasflow/shared";
 import type { FastifyInstance } from "fastify";
@@ -22,9 +23,10 @@ export function openingStockRoutes(app: FastifyInstance, { db, clock }: AppDepen
   });
 
   // What the entry form offers.
-  app.get("/api/opening-stock/parties", admin, async () =>
-    openingStockPartiesSchema.parse({ parties: await listOpeningStockParties(db) }),
-  );
+  app.get("/api/opening-stock/parties", admin, async (request) => {
+    const query = parseRequest(openingStockPartiesQuerySchema, request.query);
+    return openingStockPartiesSchema.parse({ parties: await listOpeningStockParties(db, query) });
+  });
 
   app.post("/api/opening-stock", admin, async (request, reply) => {
     const openingStock = parseRequest(newOpeningStockSchema, request.body);

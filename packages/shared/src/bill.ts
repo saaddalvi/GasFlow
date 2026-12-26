@@ -317,6 +317,8 @@ export const billSchema = billContentSchema.omit({ emptiesReturned: true }).exte
 export type Bill = z.infer<typeof billSchema>;
 
 export const billListQuerySchema = z.object({
+  /** The company whose bills they are. Every shop bill is listed with them. */
+  companyId: z.uuid("Choose a company."),
   /** Narrows the list to the bills whose number contains this. */
   number: querySearch,
   /** Narrows the list to the returns whose paper slip number contains this. */
@@ -352,6 +354,7 @@ export const listedBillSchema = billSchema
     to: true,
     writeOffReason: true,
     lines: true,
+    company: true,
   })
   .extend({
     /** Set on posted dispatch bills, and only on those. */

@@ -5,7 +5,6 @@ import {
   billTypeSchema,
   BILL_TYPE_NAMES,
   type BillList,
-  type BillListQuery,
   BILL_STATUS_NAMES,
 } from "@gasflow/shared";
 import type { Metadata } from "next";
@@ -18,13 +17,16 @@ import { CheckboxField, Field, SelectField } from "@/components/fields";
 import { LoadError } from "@/components/load-error";
 import { PageHeading } from "@/components/page-heading";
 import { EmptyPage, Pagination } from "@/components/pagination";
-import { fetchBills, fetchMe, orNull } from "@/lib/api";
-import { billListSearch } from "@/lib/bill-list-search";
+import { fetchBills, fetchCurrentCompany, fetchMe, orNull } from "@/lib/api";
+import { billListSearch, type BillFilters } from "@/lib/bill-list-search";
 import { ADD_OR_WRITE_OFF_PATH, BILLS_PATH, NEW_BILL_PATH, OPENING_STOCK_PATH } from "@/lib/routes";
 
 export const metadata: Metadata = {
   title: "Bills · GasFlow",
 };
+
+// One party's bills are listed on its own page, as nothing here shows that choice.
+const filtersSchema = billListQuerySchema.omit({ companyId: true, partyId: true });
 
 export default async function BillsPage({
   searchParams,
@@ -33,10 +35,10 @@ export default async function BillsPage({
 }) {
   await auth.protect();
   // An address typed by hand that asks for nonsense gets the first page.
-  // One party's bills are listed on its own page, as nothing here shows that choice.
-  const asked = billListQuerySchema.omit({ partyId: true }).safeParse(await searchParams);
-  const query = asked.data ?? billListQuerySchema.parse({});
-  const [list, me] = await Promise.all([orNull(fetchBills(query)), orNull(fetchMe())]);
+  const asked = filtersSchema.safeParse(await searchParams);
+  const query = asked.data ?? filtersSchema.parse({});
+  const [company, me] = await Promise.all([orNull(fetchCurrentCompany()), orNull(fetchMe())]);
+  const list = company && (await orNull(fetchBills({ ...query, companyId: company.id })));
 
   return (
     <div className="space-y-6">
@@ -70,7 +72,7 @@ export default async function BillsPage({
 }
 
 /** Narrows the list. What is chosen goes into the address. */
-function Filters({ query }: { query: BillListQuery }) {
+function Filters({ query }: { query: BillFilters }) {
   return (
     <Form action={BILLS_PATH} className="rounded-xl border border-slate-200 bg-white p-5">
       <div className="grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -144,7 +146,7 @@ function Results({
   query,
 }: {
   list: BillList;
-  query: BillListQuery;
+  query: BillFilters;
 }) {
   const pageHref = (to: number) => `${BILLS_PATH}?${billListSearch({ ...query, page: to })}`;
   if (total === 0) {

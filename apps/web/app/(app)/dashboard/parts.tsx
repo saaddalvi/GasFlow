@@ -10,8 +10,8 @@ import { BILLS_PATH } from "@/lib/routes";
 export function postedBillsHref(
   filters: Partial<Pick<BillListQuery, "type" | "from" | "to" | "enteredOn">>,
 ): string {
-  const query = { ...billListQuerySchema.parse({}), status: "posted" as const, ...filters };
-  return `${BILLS_PATH}?${billListSearch(query)}`;
+  const unfiltered = billListQuerySchema.omit({ companyId: true }).parse({});
+  return `${BILLS_PATH}?${billListSearch({ ...unfiltered, status: "posted", ...filters })}`;
 }
 
 /** The list of the posted bills of one type dated on one day. */

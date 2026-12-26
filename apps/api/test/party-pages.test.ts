@@ -329,9 +329,9 @@ test("a party's bills are those that name it, active, cancelled or all", async (
 });
 
 test("a bill list asked for something that is no party is refused", async () => {
-  const { get } = await start();
+  const { get, company } = await start();
 
-  const response = await get("/api/bills?partyId=not-an-id");
+  const response = await get(`/api/bills?companyId=${company.id}&partyId=not-an-id`);
 
   expect(response.statusCode).toBe(400);
   expect(response.json()).toMatchObject({ message: "Choose a party." });

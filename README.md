@@ -197,6 +197,10 @@ In the API:
   "Company A", is made by the migration, and by the seed if there is none.
 - A list or report of one company requires `companyId`: without it the answer is a 400,
   never every company's records, and an unknown one is a 404 (`refuseUnknownCompany`).
+- The bill list and opening stock also cover the shop, so every company lists the shop
+  bills, unless the list is narrowed to a party. A shop bill is one with no customer on
+  either side: the shop being on one side is not enough, as it is on every dispatch.
+- A correction cannot move a bill to another company's customer, whatever is matched to it.
 - Until staff can choose a company, the web app works in the first by name, from
   `fetchCurrentCompany` in `apps/web/lib/api.ts`. A page asks for it once and hands its
   id to the page's forms and pickers, which never work one out themselves. A page about

@@ -93,7 +93,7 @@ export async function lockParty(tx: Transaction, partyId: string) {
   await tx.$queryRaw`SELECT 1 FROM parties WHERE id = ${partyId}::uuid FOR NO KEY UPDATE`;
   const party = await tx.party.findUnique({
     where: { id: partyId },
-    select: { name: true, type: true, active: true },
+    select: { name: true, type: true, active: true, companyId: true },
   });
   if (!party) {
     throw noSuchParty();

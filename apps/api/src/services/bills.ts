@@ -6,13 +6,15 @@ import {
   type Bill,
   type BillContent,
   type BillListQuery,
+  type Company,
   type OpeningStockListQuery,
+  type OpeningStockPartiesQuery,
 } from "@gasflow/shared";
 import { containing, type Database, type Transaction } from "../database";
 import { fromDatabaseDate, toDatabaseDate } from "../database-date";
 import type { Prisma } from "../generated/prisma/client";
 import { Refusal } from "../refusal";
-import { COMPANY } from "./companies";
+import { COMPANY, refuseUnknownCompany } from "./companies";
 import {
   countChallanEmpties,
   countDispatchReturns,
@@ -35,8 +37,7 @@ export async function getBill(db: Database, billId: string): Promise<Bill> {
     select: {
       ...SUMMARY,
       ...CONTENT,
-      fromParty: { select: PARTY_AND_COMPANY },
-      toParty: { select: PARTY_AND_COMPANY },
+      ...SIDES_AND_COMPANY,
       slipNumber: true,
       challan: { select: { id: true, number: true } },
       enteredBy: { select: STAFF },
@@ -59,8 +60,7 @@ export async function getBill(db: Database, billId: string): Promise<Bill> {
   const last = revisions.at(-1);
   return {
     ...asReported(rest),
-    // Only a customer has a company, and a bill names one customer at most.
-    company: bill.fromParty?.company ?? bill.toParty?.company ?? null,
+    company: companyOf(bill),
     enteredAt: enteredAt.toISOString(),
     lastCorrection: last
       ? { correctedBy: last.replacedBy, correctedAt: last.replacedAt.toISOString() }
@@ -114,9 +114,13 @@ export async function readContent(tx: Transaction, billId: string): Promise<Bill
   return billContentSchema.parse({ ...asReported(bill), emptiesReturned: returned?.lines ?? [] });
 }
 
-/** One page of the bills, of either status unless one is asked for, the newest first. */
+/**
+ * One page of a company's bills and every shop bill, of either status unless one is
+ * asked for, the newest first.
+ */
 export async function listBills(db: Database, query: BillListQuery) {
   const { page } = query;
+  await refuseUnknownCompany(db, query.companyId);
   const where = await whereAsked(db, query);
   // Not in a transaction, whose one connection cannot run the queries for a
   // bill's parties and lines side by side.
@@ -137,6 +141,7 @@ export async function listBills(db: Database, query: BillListQuery) {
   return {
     bills: bills.map((bill) => ({
       ...asReported(bill),
+      company: companyOf(bill),
       returns: counts.get(bill.id) ?? null,
       emptiesReturned: bill.type === "dispatch" ? (empties.get(bill.id) ?? 0) : null,
     })),
@@ -149,7 +154,19 @@ export async function listBills(db: Database, query: BillListQuery) {
 /** The bills that meet everything asked of them. */
 async function whereAsked(
   db: Database,
-  { number, slipNumber, type, party, partyId, from, to, enteredOn, status, pending }: BillListQuery,
+  {
+    companyId,
+    number,
+    slipNumber,
+    type,
+    party,
+    partyId,
+    from,
+    to,
+    enteredOn,
+    status,
+    pending,
+  }: BillListQuery,
 ): Promise<Prisma.BillWhereInput> {
   // The shop is on nearly every bill, so its name finds none of them.
   const partyNamed = party
@@ -168,12 +185,29 @@ async function whereAsked(
       lte: to && toDatabaseDate(to),
     },
     enteredAt: enteredOn ? enteredDuring(enteredOn) : undefined,
-    // Each of these is met by either side of a bill.
+    // Each of these is met by either side of a bill, or by both.
     AND: [
+      { OR: [{ fromParty: { companyId } }, { toParty: { companyId } }, SHOP_BILL] },
       partyNamed ? { OR: [{ fromParty: partyNamed }, { toParty: partyNamed }] } : {},
       partyId ? { OR: [{ fromPartyId: partyId }, { toPartyId: partyId }] } : {},
     ],
   };
+}
+
+/**
+ * What makes a bill a shop bill: neither side is a customer. The shop being on one
+ * side is not enough, as it is on every dispatch too.
+ */
+const SHOP_BILL = {
+  AND: [
+    { OR: [{ fromPartyId: null }, { fromParty: { type: "shop" } }] },
+    { OR: [{ toPartyId: null }, { toParty: { type: "shop" } }] },
+  ],
+} satisfies Prisma.BillWhereInput;
+
+/** A company's customers, and the shop that every company shares. */
+function customersAndShop(companyId: string) {
+  return { OR: [{ companyId }, { type: "shop" }] } satisfies Prisma.PartyWhereInput;
 }
 
 /** The moments of the date in India, for narrowing bills by when they were entered. */
@@ -181,9 +215,10 @@ export function enteredDuring(date: string): Prisma.DateTimeFilter<"Bill"> {
   return { gte: indianDayStart(date), lt: indianDayStart(addDays(date, 1)) };
 }
 
-/** One page of the parties' posted opening stock, by party name. */
-export async function listOpeningStock(db: Database, { page }: OpeningStockListQuery) {
-  const where = POSTED_OPENING_STOCK;
+/** One page of the posted opening stock of a company's customers and the shop, by party name. */
+export async function listOpeningStock(db: Database, { companyId, page }: OpeningStockListQuery) {
+  await refuseUnknownCompany(db, companyId);
+  const where = { ...POSTED_OPENING_STOCK, toParty: customersAndShop(companyId) };
   // Not in a transaction, whose one connection cannot run the queries for a
   // bill's party, lines and staff side by side.
   const [bills, total] = await Promise.all([
@@ -217,11 +252,16 @@ export async function listOpeningStock(db: Database, { page }: OpeningStockListQ
 
 /**
  * The parties whose opening stock can still be entered: the shop first, then the
- * active customers by name.
+ * company's active customers by name.
  */
-export async function listOpeningStockParties(db: Database) {
+export async function listOpeningStockParties(
+  db: Database,
+  { companyId }: OpeningStockPartiesQuery,
+) {
+  await refuseUnknownCompany(db, companyId);
   const parties = await db.party.findMany({
     where: {
+      ...customersAndShop(companyId),
       active: true,
       billsTo: { none: POSTED_OPENING_STOCK },
     },
@@ -236,6 +276,24 @@ export async function listOpeningStockParties(db: Database) {
 
 export function noSuchBill(): Refusal {
   return new Refusal(404, "There is no such bill.");
+}
+
+interface OfCompany {
+  company: Company | null;
+}
+
+/**
+ * The company of the customer a bill names, or null for a shop bill. Only a customer
+ * has a company, and a bill names one customer at most.
+ */
+function companyOf({
+  fromParty,
+  toParty,
+}: {
+  fromParty: OfCompany | null;
+  toParty: OfCompany | null;
+}): Company | null {
+  return fromParty?.company ?? toParty?.company ?? null;
 }
 
 /** A bill's own columns as the API names them: a plain date, and who is on each side. */
@@ -256,8 +314,11 @@ function asReported<Row extends { date: Date; fromParty: unknown; toParty: unkno
 /** The columns the API reports for a party named on a bill. */
 const PARTY = { id: true, name: true, type: true } as const;
 
-/** Those columns, with the company that a bill takes from its customer. */
-const PARTY_AND_COMPANY = { ...PARTY, company: { select: COMPANY } } as const;
+/** Both sides of a bill in those columns, with the company it takes from its customer. */
+const SIDES_AND_COMPANY = {
+  fromParty: { select: { ...PARTY, company: { select: COMPANY } } },
+  toParty: { select: { ...PARTY, company: { select: COMPANY } } },
+} as const;
 
 /** The columns the API reports for whoever entered a bill. */
 const STAFF = { id: true, displayName: true } as const;
@@ -287,8 +348,7 @@ const SUMMARY = {
   number: true,
   date: true,
   status: true,
-  fromParty: CONTENT.fromParty,
-  toParty: CONTENT.toParty,
+  ...SIDES_AND_COMPANY,
   writeOffReason: true,
   lines: CONTENT.lines,
 } as const;

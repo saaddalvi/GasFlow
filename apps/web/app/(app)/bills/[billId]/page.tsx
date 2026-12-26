@@ -115,11 +115,12 @@ export default async function BillPage({ params }: { params: Promise<{ billId: s
 }
 
 function Details({ bill }: { bill: Bill }) {
-  const { type, number, slipNumber, challan, enteredBy, enteredAt } = bill;
+  const { type, company, number, slipNumber, challan, enteredBy, enteredAt } = bill;
 
   return (
     <DetailList
       details={[
+        ["Company", company ? company.name : "None. This is a shop bill, shared by every company."],
         [billNumberLabel(type), number],
         [
           "Written on",

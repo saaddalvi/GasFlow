@@ -200,7 +200,16 @@ export function correctBill(
     if (entry) {
       await refuseUnrecordedDate(tx, entry.date);
       if (entry.partyId && entry.named && entry.partyId !== alreadyNamed) {
-        refuseUnusableParty(parties.get(entry.partyId)!, entry.named);
+        const party = parties.get(entry.partyId)!;
+        refuseUnusableParty(party, entry.named);
+        // Before what is matched to the bill, as cancelling that would not help.
+        if (party.companyId !== parties.get(namedBefore)!.companyId) {
+          throw new Refusal(
+            409,
+            `${party.name} is a customer of another company, so this bill cannot be moved to ` +
+              "it. Cancel it and enter it again.",
+          );
+        }
       }
     }
     const lines = filledLines(correction);

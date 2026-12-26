@@ -14,7 +14,10 @@ export const newOpeningStockSchema = z.object({
 
 export type NewOpeningStock = z.infer<typeof newOpeningStockSchema>;
 
+/** Which opening stock to list. */
 export const openingStockListQuerySchema = z.object({
+  /** The company whose customers' it is. The shop's is listed with it. */
+  companyId: z.uuid("Choose a company."),
   page: queryPage,
 });
 
@@ -41,6 +44,13 @@ export const openingStockListSchema = z.object({
 });
 
 export type OpeningStockList = z.infer<typeof openingStockListSchema>;
+
+/** Which parties to offer for opening stock: a company's customers, and the shop. */
+export const openingStockPartiesQuerySchema = openingStockListQuerySchema.pick({
+  companyId: true,
+});
+
+export type OpeningStockPartiesQuery = z.infer<typeof openingStockPartiesQuerySchema>;
 
 /** The parties whose opening stock can still be entered, the shop first. */
 export const openingStockPartiesSchema = z.object({

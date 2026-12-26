@@ -435,9 +435,12 @@ export async function startAgency({ startDate = START_DATE }: { startDate?: stri
     return counts;
   }
 
-  /** One page of the bill list for a query such as "page=2". */
-  async function bills(query = "") {
-    const response = await get(`/api/bills?${query}`);
+  /**
+   * One page of the bill list for a query such as "page=2", in the first company or
+   * in the one given.
+   */
+  async function bills(query = "", { id: companyId } = company) {
+    const response = await get(`/api/bills?companyId=${companyId}&${query}`);
     expect(response.statusCode).toBe(200);
     return billListSchema.parse(response.json());
   }

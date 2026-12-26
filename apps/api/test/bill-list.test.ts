@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import { START_DATE, startAgency } from "./support/agency";
 
 test("the list shows each bill's number, date, type, from and to, lines and status", async () => {
-  const { shop, addParty, enter, dispatch, asLines, bills } = await startAgency();
+  const { shop, company, addParty, enter, dispatch, asLines, bills } = await startAgency();
   const customer = await addParty("customer", "City Hospital");
   const opening = await enter(shop.id, [{ gas: "Argon", quantity: 4 }]);
   const sent = await dispatch(customer.id, {
@@ -25,6 +25,7 @@ test("the list shows each bill's number, date, type, from and to, lines and stat
         to: sent.to,
         writeOffReason: null,
         lines: sent.lines,
+        company,
         returns: { sent: 7, returned: 0, writtenOff: 0, pending: 7 },
         emptiesReturned: 0,
       },
@@ -38,6 +39,7 @@ test("the list shows each bill's number, date, type, from and to, lines and stat
         to: opening.to,
         writeOffReason: null,
         lines: opening.lines,
+        company: null,
         returns: null,
         emptiesReturned: null,
       },
@@ -86,9 +88,9 @@ test("the list comes a page at a time", async () => {
 });
 
 test.each(["0", "-1", "two", "1.5"])("there is no page %s", async (page) => {
-  const { get } = await startAgency();
+  const { get, company } = await startAgency();
 
-  const response = await get(`/api/bills?page=${page}`);
+  const response = await get(`/api/bills?companyId=${company.id}&page=${page}`);
 
   expect(response.statusCode).toBe(400);
   expect(response.json()).toMatchObject({ message: "There is no such page." });
@@ -216,9 +218,9 @@ test("staff narrow the list to a range of dates, which includes both ends", asyn
 test.each(["from=yesterday", "to=2026-02-30", "from=0000-01-01", "enteredOn=today"])(
   "a date such as %s is refused",
   async (query) => {
-    const { get } = await startAgency();
+    const { get, company } = await startAgency();
 
-    const response = await get(`/api/bills?${query}`);
+    const response = await get(`/api/bills?companyId=${company.id}&${query}`);
 
     expect(response.statusCode).toBe(400);
     expect(response.json()).toMatchObject({ message: "Choose a date." });
@@ -391,10 +393,10 @@ test("a bill leaves the pending returns filter once everything on it is back", a
 });
 
 test("the pending returns filter is on or off", async () => {
-  const { get, bills } = await startWithReturns();
+  const { get, company, bills } = await startWithReturns();
 
   expect((await bills("pending=false")).total).toBe((await bills()).total);
-  const response = await get("/api/bills?pending=some");
+  const response = await get(`/api/bills?companyId=${company.id}&pending=some`);
   expect(response.statusCode).toBe(400);
   expect(response.json()).toMatchObject({ message: "Use true or false." });
 });

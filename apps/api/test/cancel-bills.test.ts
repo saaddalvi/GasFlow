@@ -228,16 +228,16 @@ test("a cancelled dispatch bill has nothing pending and takes no part in any fig
 });
 
 test("cancelled opening stock leaves the list and every figure, and can be entered again", async () => {
-  const { shop, customer, enter, cancel, figures, get, admin, viewBill } = await start();
+  const { company, shop, customer, enter, cancel, figures, get, admin, viewBill } = await start();
   for (const party of [shop, customer]) {
     const wrong = await enter(party.id, [{ gas: "Argon", quantity: 7 }]);
 
     await cancel(wrong);
 
     expect(await figures("Argon")).toMatchObject({ customers: 0, total: 0 });
-    const list = await get("/api/opening-stock");
+    const list = await get(`/api/opening-stock?companyId=${company.id}`);
     expect(list.json()).toMatchObject({ total: 0 });
-    const offered = await get("/api/opening-stock/parties", admin);
+    const offered = await get(`/api/opening-stock/parties?companyId=${company.id}`, admin);
     expect(offered.json<{ parties: { id: string }[] }>().parties).toContainEqual(
       expect.objectContaining({ id: party.id }),
     );
@@ -280,9 +280,9 @@ test("the bill list can show only posted bills, or only cancelled ones", async (
 });
 
 test("the bill list refuses a status that no bill has", async () => {
-  const { get } = await start();
+  const { get, company } = await start();
 
-  const response = await get("/api/bills?status=draft");
+  const response = await get(`/api/bills?companyId=${company.id}&status=draft`);
 
   expect(response.statusCode).toBe(400);
   expect(response.json()).toMatchObject({ message: "Choose posted or cancelled." });

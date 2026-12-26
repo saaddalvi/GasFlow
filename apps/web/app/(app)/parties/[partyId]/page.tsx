@@ -83,7 +83,7 @@ export default async function PartyPage({
       </PageHeading>
       <Holdings partyId={party.id} />
       {party.type === "customer" && <Returns customerId={party.id} query={query} />}
-      <History partyId={party.id} query={query} />
+      <History party={party} query={query} />
       <Details party={party} />
     </div>
   );
@@ -149,7 +149,13 @@ async function Returns({ customerId, query }: { customerId: string; query: Party
   );
 }
 
-async function History({ partyId, query }: { partyId: string; query: PartyPageQuery }) {
+async function History({
+  party: { id: partyId, company },
+  query,
+}: {
+  party: Party;
+  query: PartyPageQuery;
+}) {
   const { view, bills, from, to, page } = query;
   const shown: Shown =
     view === "daily"
@@ -157,7 +163,14 @@ async function History({ partyId, query }: { partyId: string; query: PartyPageQu
       : {
           bills: await orNull(
             fetchBills(
-              billListQuerySchema.parse({ partyId, status: STATUSES[bills], from, to, page }),
+              billListQuerySchema.parse({
+                companyId: company.id,
+                partyId,
+                status: STATUSES[bills],
+                from,
+                to,
+                page,
+              }),
             ),
           ),
         };

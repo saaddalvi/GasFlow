@@ -43,6 +43,7 @@ import {
   type OpeningStockList,
   type OpeningStockListQuery,
   type OpeningStockParties,
+  type OpeningStockPartiesQuery,
   type OverdueLimit,
   type Party,
   type PartyHolding,
@@ -141,8 +142,10 @@ export async function fetchBill(billId: string): Promise<Bill | undefined> {
   return found === undefined ? undefined : billSchema.parse(found);
 }
 
-export async function fetchBills(query: BillListQuery): Promise<BillList> {
-  return billListSchema.parse(await getJson(`/api/bills?${billListSearch(query)}`));
+/** The company's bills asked for, with the shop bills that every company lists. */
+export async function fetchBills({ companyId, ...filters }: BillListQuery): Promise<BillList> {
+  const path = `/api/bills?${new URLSearchParams({ companyId })}&${billListSearch(filters)}`;
+  return billListSchema.parse(await getJson(path));
 }
 
 /** The company's customers the picker offers, with what each has pending. */
@@ -189,15 +192,24 @@ export async function fetchStartDate(): Promise<StartDate> {
   return startDateSchema.parse(await getJson("/api/start-date"));
 }
 
+/** One page of the opening stock of the company's customers and the shop. */
 export async function fetchOpeningStock({
+  companyId,
   page,
 }: OpeningStockListQuery): Promise<OpeningStockList> {
-  return openingStockListSchema.parse(await getJson(`/api/opening-stock?page=${page}`));
+  const query = new URLSearchParams({ companyId, page: String(page) });
+  return openingStockListSchema.parse(await getJson(`/api/opening-stock?${query}`));
 }
 
-/** The parties whose opening stock can still be entered. Only for admins. */
-export async function fetchOpeningStockParties(): Promise<OpeningStockParties> {
-  return openingStockPartiesSchema.parse(await getJson("/api/opening-stock/parties"));
+/**
+ * The shop and the company's customers, those whose opening stock can still be
+ * entered. Only for admins.
+ */
+export async function fetchOpeningStockParties({
+  companyId,
+}: OpeningStockPartiesQuery): Promise<OpeningStockParties> {
+  const path = `/api/opening-stock/parties?${new URLSearchParams({ companyId })}`;
+  return openingStockPartiesSchema.parse(await getJson(path));
 }
 
 /** The stock report for the date, or for today if none is given. */

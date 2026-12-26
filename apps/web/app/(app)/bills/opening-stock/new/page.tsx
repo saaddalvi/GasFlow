@@ -7,6 +7,7 @@ import { LoadError } from "@/components/load-error";
 import { PageHeading } from "@/components/page-heading";
 import { EmptyPage, Pagination } from "@/components/pagination";
 import {
+  fetchCurrentCompany,
   fetchGases,
   fetchMe,
   fetchOpeningStock,
@@ -24,6 +25,8 @@ export const metadata: Metadata = {
   title: "Opening stock · GasFlow",
 };
 
+const pageSchema = openingStockListQuerySchema.omit({ companyId: true });
+
 export default async function OpeningStockPage({
   searchParams,
 }: {
@@ -31,9 +34,13 @@ export default async function OpeningStockPage({
 }) {
   await auth.protect();
   // An address typed by hand that asks for nonsense gets the first page.
-  const asked = openingStockListQuerySchema.safeParse(await searchParams);
-  const query = asked.data ?? openingStockListQuerySchema.parse({});
-  const [setup, me] = await Promise.all([orNull(fetchStartDate()), orNull(fetchMe())]);
+  const asked = pageSchema.safeParse(await searchParams);
+  const query = asked.data ?? pageSchema.parse({});
+  const [company, setup, me] = await Promise.all([
+    orNull(fetchCurrentCompany()),
+    orNull(fetchStartDate()),
+    orNull(fetchMe()),
+  ]);
   // Only admins set the date and enter stock. The API refuses everyone else
   // whatever is shown here.
   const isAdmin = me?.isAdmin ?? false;
@@ -48,7 +55,7 @@ export default async function OpeningStockPage({
             : "What each party held on the start date."
         }
       />
-      {!setup || !me ? (
+      {!company || !setup || !me ? (
         <LoadError>
           Opening stock could not be loaded. Check that the API is running, then reload the page.
         </LoadError>
@@ -56,8 +63,8 @@ export default async function OpeningStockPage({
         <NoStartDate isAdmin={isAdmin} />
       ) : (
         <>
-          {isAdmin && <EntryForm />}
-          <Entries page={query.page} />
+          {isAdmin && <EntryForm companyId={company.id} />}
+          <Entries companyId={company.id} page={query.page} />
         </>
       )}
     </div>
@@ -78,10 +85,10 @@ function NoStartDate({ isAdmin }: { isAdmin: boolean }) {
   );
 }
 
-/** The form for one party's opening stock. */
-async function EntryForm() {
+/** The form for the opening stock of the shop or one of the company's customers. */
+async function EntryForm({ companyId }: { companyId: string }) {
   const [offered, gases] = await Promise.all([
-    orNull(fetchOpeningStockParties()),
+    orNull(fetchOpeningStockParties({ companyId })),
     orNull(fetchGases()),
   ]);
   if (!offered || !gases) {
@@ -103,8 +110,8 @@ async function EntryForm() {
   );
 }
 
-async function Entries({ page }: { page: number }) {
-  const list = await orNull(fetchOpeningStock({ page }));
+async function Entries({ companyId, page }: { companyId: string; page: number }) {
+  const list = await orNull(fetchOpeningStock({ companyId, page }));
   if (!list) {
     return (
       <LoadError>

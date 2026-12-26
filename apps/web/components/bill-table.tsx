@@ -4,6 +4,7 @@ import { describeBillType, quantitiesByGas } from "@/lib/bill-names";
 import { formatDate } from "@/lib/dates";
 import { billPath } from "@/lib/routes";
 import { BillStatusTag } from "./bill-status-tag";
+import { Tag } from "./tag";
 
 /** A page of bills, each with its number linking to it. */
 export function BillTable({ bills }: { bills: ListedBill[] }) {
@@ -48,7 +49,7 @@ export function BillTable({ bills }: { bills: ListedBill[] }) {
 
 /** One bill. On a narrow screen, what has no column of its own sits under another. */
 function Row({ bill }: { bill: ListedBill }) {
-  const { id, number, date, from, to, lines, status, returns, emptiesReturned } = bill;
+  const { id, company, number, date, from, to, lines, status, returns, emptiesReturned } = bill;
   // A dispatch bill sends the cylinders on its lines and takes back its empties.
   const quantities =
     emptiesReturned === null
@@ -69,6 +70,12 @@ function Row({ bill }: { bill: ListedBill }) {
         >
           {number}
         </Link>
+        {/* Listed in every company, as the shop is shared. */}
+        {!company && (
+          <span className="mt-1 block">
+            <Tag>Shop bill</Tag>
+          </span>
+        )}
         <span className="block text-slate-500 md:hidden">{formatDate(date)}</span>
         <span className="block text-slate-500 md:hidden">{describeBillType(bill)}</span>
         <span className="mt-1 block sm:hidden">

@@ -1061,3 +1061,42 @@ test("an earlier version saved when lines had a fill state reads as a gas and a 
   expect(earlier?.lines).toMatchObject([{ quantity: 5 }]);
   expect(Object.keys(earlier!.lines[0]!)).not.toContain("fillState");
 });
+
+test("a bill cannot be corrected to a customer of another company", async () => {
+  const { admin, customer, addCompany, addParty, dispatch, receive, ...agency } = await start();
+  const { against, correctionFor, postCorrection, viewBill } = agency;
+  const clinic = await addParty("customer", "City Clinic", await addCompany("Deccan Gases"));
+  const plain = await dispatch(customer.id, { date: "2026-11-21" });
+  // Cancelling its returns first would not help, so that is not what is asked for.
+  const matched = await dispatch(customer.id, { date: "2026-11-20" });
+  await receive(customer.id, [against(matched, "Medical oxygen", 2)]);
+
+  for (const { id } of [plain, matched]) {
+    const before = await viewBill(id);
+
+    const response = await postCorrection(
+      before,
+      correctionFor(before, { customerId: clinic.id, notes: "Wrong customer." }),
+      admin,
+    );
+
+    expect(response.statusCode).toBe(409);
+    expect(response.json()).toMatchObject({
+      message:
+        "City Clinic is a customer of another company, so this bill cannot be moved to it. " +
+        "Cancel it and enter it again.",
+    });
+    expect(await viewBill(id)).toEqual(before);
+  }
+});
+
+test("a bill of a second company can be corrected to another of its customers", async () => {
+  const { addCompany, addParty, dispatch, correct } = await start();
+  const deccan = await addCompany("Deccan Gases");
+  const clinic = await addParty("customer", "City Clinic", deccan);
+  const labs = await addParty("customer", "Zed Labs", deccan);
+
+  const corrected = await correct(await dispatch(clinic.id), { customerId: labs.id });
+
+  expect(corrected).toMatchObject({ company: deccan, to: { id: labs.id } });
+});
