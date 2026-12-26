@@ -87,7 +87,7 @@ A person who works for the agency and signs in to record bills and view stock. S
 _Avoid_: User, operator
 
 **Admin**:
-A staff member who may also change opening stock, add or write off cylinders, correct or cancel anyone's bills, set the overdue limit, and manage gases and staff.
+A staff member who may also change opening stock, add or write off cylinders, correct or cancel anyone's bills, set the overdue limit, and manage gases, companies and staff.
 _Avoid_: Owner, manager
 
 ### Parties

@@ -14,10 +14,10 @@ import { useLastGiven } from "@/lib/use-last-given";
 
 /** Adds a party to the company given, or says that the page could not load it. */
 export function NewPartyForm({ companyId }: { companyId: string | null }) {
-  const joins = useLastGiven(companyId);
+  const company = useLastGiven(companyId);
 
-  return joins ? (
-    <PartyForm companyId={joins} />
+  return company ? (
+    <PartyForm companyId={company} />
   ) : (
     <LoadError>
       The form could not be loaded. Check that the API is running, then reload the page.

@@ -1,4 +1,4 @@
-import { companyListSchema, companySchema, newCompanySchema } from "@gasflow/shared";
+import { companyDetailsSchema, companyListSchema, companySchema } from "@gasflow/shared";
 import type { FastifyInstance } from "fastify";
 import type { AppDependencies } from "../app";
 import { adminOnly } from "../auth";
@@ -21,15 +21,15 @@ export function companyRoutes(app: FastifyInstance, { db }: AppDependencies): vo
   );
 
   app.post("/api/companies", admin, async (request, reply) => {
-    const company = parseRequest(newCompanySchema, request.body);
+    const details = parseRequest(companyDetailsSchema, request.body);
     reply.code(201);
-    return companySchema.parse(await createCompany(db, company));
+    return companySchema.parse(await createCompany(db, details));
   });
 
   app.patch("/api/companies/:companyId", admin, async (request) => {
     const companyId = idParam(request, "companyId", noSuchCompany);
-    const changes = parseRequest(newCompanySchema, request.body);
-    return companySchema.parse(await renameCompany(db, companyId, changes));
+    const details = parseRequest(companyDetailsSchema, request.body);
+    return companySchema.parse(await renameCompany(db, companyId, details));
   });
 
   app.delete("/api/companies/:companyId", admin, async (request, reply) => {

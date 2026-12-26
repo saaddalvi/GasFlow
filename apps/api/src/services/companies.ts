@@ -1,4 +1,4 @@
-import type { Company, ListedCompany, NewCompany } from "@gasflow/shared";
+import type { Company, CompanyDetails, ListedCompany } from "@gasflow/shared";
 import { isMissing, isRepeat, type Database } from "../database";
 import { Refusal } from "../refusal";
 
@@ -14,16 +14,16 @@ export async function listCompanies(db: Database): Promise<ListedCompany[]> {
   return companies.map(({ _count, ...company }) => ({ ...company, parties: _count.parties }));
 }
 
-export function createCompany(db: Database, { name }: NewCompany): Promise<Company> {
-  return refusingBadSave(db.company.create({ data: { name }, select: COMPANY }));
+export function createCompany(db: Database, { name }: CompanyDetails): Promise<Company> {
+  return refusingNameTakenOrMissing(db.company.create({ data: { name }, select: COMPANY }));
 }
 
 export function renameCompany(
   db: Database,
   companyId: string,
-  { name }: NewCompany,
+  { name }: CompanyDetails,
 ): Promise<Company> {
-  return refusingBadSave(
+  return refusingNameTakenOrMissing(
     db.company.update({ where: { id: companyId }, data: { name }, select: COMPANY }),
   );
 }
@@ -55,8 +55,11 @@ export function noSuchCompany(): Refusal {
   return new Refusal(404, "There is no such company.");
 }
 
-/** The database keeps names apart, whatever their capitals, even between saves at once. */
-async function refusingBadSave<T>(save: PromiseLike<T>): Promise<T> {
+/**
+ * Refuses a name that another company has, which the database keeps apart whatever
+ * the capitals, even between saves at once, and a company that is no longer there.
+ */
+async function refusingNameTakenOrMissing<T>(save: PromiseLike<T>): Promise<T> {
   try {
     return await save;
   } catch (error) {

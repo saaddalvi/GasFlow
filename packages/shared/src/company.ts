@@ -24,8 +24,8 @@ export const companyListSchema = z.object({
 
 export type CompanyList = z.infer<typeof companyListSchema>;
 
-/** A company's name as it is added or changed. It has no other details. */
-export const newCompanySchema = z.object({
+/** What is filled in about a company, new or renamed. Its name is all there is. */
+export const companyDetailsSchema = z.object({
   name: requiredText({
     missing: "Enter the company's name.",
     max: 100,
@@ -33,4 +33,4 @@ export const newCompanySchema = z.object({
   }),
 });
 
-export type NewCompany = z.infer<typeof newCompanySchema>;
+export type CompanyDetails = z.infer<typeof companyDetailsSchema>;
