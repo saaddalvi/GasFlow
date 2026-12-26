@@ -39,7 +39,8 @@ async function start() {
 
   /** One page of the customer's pending rows, for a query such as "page=2". */
   async function pendingOf(party: { id: string }, query = "") {
-    const response = await get(`/api/reports/pending-returns?customerId=${party.id}&${query}`);
+    const asked = `companyId=${agency.company.id}&customerId=${party.id}&${query}`;
+    const response = await get(`/api/reports/pending-returns?${asked}`);
     expect(response.statusCode).toBe(200);
     return pendingReturnListSchema.parse(response.json());
   }
@@ -413,10 +414,10 @@ test("a customer's unmatched returns are listed alone", async () => {
 test.each(["pending-returns", "unmatched"])(
   "the %s list cannot be narrowed to something that is no customer",
   async (list) => {
-    const { get } = await start();
+    const { get, company } = await start();
     const path = list === "unmatched" ? "returns/unmatched" : "reports/pending-returns";
 
-    const response = await get(`/api/${path}?customerId=not-an-id`);
+    const response = await get(`/api/${path}?companyId=${company.id}&customerId=not-an-id`);
 
     expect(response.statusCode).toBe(400);
     expect(response.json()).toMatchObject({ message: "Choose a customer." });

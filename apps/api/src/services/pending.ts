@@ -18,6 +18,7 @@ import { today, type Clock } from "../clock";
 import type { Database, Transaction } from "../database";
 import { fromDatabaseDate } from "../database-date";
 import { Prisma } from "../generated/prisma/client";
+import { refuseUnknownCompany } from "./companies";
 import { getOverdueLimit } from "./overdue-limit";
 import { listParties, noSuchParty } from "./parties";
 
@@ -36,7 +37,7 @@ const PAGE_SIZE = 50;
 const CLEARABLE_LINES = Prisma.sql`
   SELECT l.id AS line_id, l.line_no, l.gas_id, l.quantity AS sent,
          b.id AS bill_id, b.to_party_id AS customer_id, p.name AS customer_name,
-         p.active AS customer_active, b.type, b.number, b.date, b.entered_at,
+         p.active AS customer_active, p.company_id, b.type, b.number, b.date, b.entered_at,
          cleared.returned, cleared.written_off,
          l.quantity - cleared.returned - cleared.written_off AS pending
     FROM bills b
@@ -242,16 +243,17 @@ export async function listPending(
 }
 
 /**
- * One page of the rows with cylinders pending, from the customer named or from any,
- * the longest out first.
+ * One page of the rows with cylinders pending, from the company's customer named or
+ * from any of its customers, the longest out first.
  */
 export async function listPendingReturns(
   db: Database,
   clock: Clock,
-  { customerId, page }: PendingReturnListQuery,
+  { companyId, customerId, page }: PendingReturnListQuery,
 ): Promise<PendingReturnList> {
+  await refuseUnknownCompany(db, companyId);
   const asked = customerId ? Prisma.sql`c.customer_id = ${customerId}::uuid` : Prisma.sql`TRUE`;
-  const pending = pendingRowsWhere(asked);
+  const pending = pendingRowsWhere(Prisma.sql`c.company_id = ${companyId}::uuid AND ${asked}`);
   const daysOutSince = await countingDaysOut(db, clock);
   const { rows, total } = await pageOfRows(db, pending, OLDEST_FIRST, page);
   return {

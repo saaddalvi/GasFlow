@@ -10,7 +10,7 @@ import { BigCount, CardLabel, counted, GasChips, LinkCard, Section } from "./par
 
 /** The register narrowed to the holdings of one type of party. */
 function registerHref(type: RegisterParty["type"]): string {
-  const query = { ...balanceRegisterQuerySchema.parse({}), type };
+  const query = { ...balanceRegisterQuerySchema.omit({ companyId: true }).parse({}), type };
   return `${BALANCE_REGISTER_PATH}?${balanceRegisterSearch(query)}`;
 }
 

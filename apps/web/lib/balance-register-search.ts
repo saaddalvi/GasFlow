@@ -1,13 +1,10 @@
 import type { BalanceRegisterQuery } from "@gasflow/shared";
 
-/** The query string that asks for this register, on the web app and the API alike. */
-export function balanceRegisterSearch({
-  date,
-  type,
-  show,
-  search,
-  page,
-}: BalanceRegisterQuery): string {
+/** What narrows a company's balance register. */
+export type RegisterFilters = Omit<BalanceRegisterQuery, "companyId">;
+
+/** The part of a query string that narrows the register, on the web app and the API alike. */
+export function balanceRegisterSearch({ date, type, show, search, page }: RegisterFilters): string {
   const query = new URLSearchParams();
   if (date) query.set("date", date);
   if (type) query.set("type", type);

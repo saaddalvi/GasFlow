@@ -82,7 +82,7 @@ export default async function PartyPage({
         </div>
       </PageHeading>
       <Holdings partyId={party.id} />
-      {party.type === "customer" && <Returns customerId={party.id} query={query} />}
+      {party.type === "customer" && <Returns customer={party} query={query} />}
       <History party={party} query={query} />
       <Details party={party} />
     </div>
@@ -108,10 +108,17 @@ async function Holdings({ partyId }: { partyId: string }) {
 }
 
 /** What a customer has yet to bring back, and what came back that is on no bill. */
-async function Returns({ customerId, query }: { customerId: string; query: PartyPageQuery }) {
+async function Returns({
+  customer: { id: customerId, company },
+  query,
+}: {
+  customer: Party;
+  query: PartyPageQuery;
+}) {
+  const companyId = company.id;
   const [pending, unmatched] = await Promise.all([
-    orNull(fetchPendingReturns({ customerId, page: query.pendingPage })),
-    orNull(fetchUnmatched({ customerId, page: query.unmatchedPage })),
+    orNull(fetchPendingReturns({ companyId, customerId, page: query.pendingPage })),
+    orNull(fetchUnmatched({ companyId, customerId, page: query.unmatchedPage })),
   ]);
 
   return (

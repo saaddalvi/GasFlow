@@ -197,6 +197,9 @@ In the API:
   "Company A", is made by the migration, and by the seed if there is none.
 - A list or report of one company requires `companyId`: without it the answer is a 400,
   never every company's records, and an unknown one is a 404 (`refuseUnknownCompany`).
+- Pending returns, unmatched returns and the balance register cover one company. A stock
+  card is asked for by party, so it takes no company: it carries the customer's, whose
+  name heads the printed card and the CSV file. The overdue limit is one for all.
 - The bill list and opening stock also cover the shop, so every company lists the shop
   bills, unless the list is narrowed to a party. A shop bill is one with no customer on
   either side: the shop being on one side is not enough, as it is on every dispatch.

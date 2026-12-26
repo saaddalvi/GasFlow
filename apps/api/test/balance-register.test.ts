@@ -8,11 +8,11 @@ import { START_DATE, startAgency } from "./support/agency";
 /** The agency, with the means to read the balance register as its screen does. */
 async function start(options?: Parameters<typeof startAgency>[0]) {
   const agency = await startAgency(options);
-  const { get } = agency;
+  const { get, company } = agency;
 
   /** The register for a query such as "type=customer". */
   async function register(query = "") {
-    const response = await get(`/api/reports/party-balance?${query}`);
+    const response = await get(`/api/reports/party-balance?companyId=${company.id}&${query}`);
     expect(response.statusCode).toBe(200);
     return balanceRegisterSchema.parse(response.json());
   }
@@ -248,9 +248,9 @@ test.each([
   "search=a&search=b",
   "page=0",
 ])("a query of '%s' is refused", async (query) => {
-  const { get } = await start();
+  const { get, company } = await start();
 
-  const response = await get(`/api/reports/party-balance?${query}`);
+  const response = await get(`/api/reports/party-balance?companyId=${company.id}&${query}`);
 
   expect(response.statusCode).toBe(400);
 });

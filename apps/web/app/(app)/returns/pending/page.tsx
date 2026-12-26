@@ -11,13 +11,21 @@ import { LoadError } from "@/components/load-error";
 import { PageHeading } from "@/components/page-heading";
 import { EmptyPage, Pagination } from "@/components/pagination";
 import { PendingItem } from "@/components/pending-item";
-import { fetchMe, fetchOverdueLimit, fetchPendingReturns, orNull } from "@/lib/api";
+import {
+  fetchCurrentCompany,
+  fetchMe,
+  fetchOverdueLimit,
+  fetchPendingReturns,
+  orNull,
+} from "@/lib/api";
 import { partyPath, PENDING_RETURNS_PATH } from "@/lib/routes";
 import { OverdueLimitDialog } from "./overdue-limit-dialog";
 
 export const metadata: Metadata = {
   title: "Pending returns · GasFlow",
 };
+
+const pageSchema = pendingReturnListQuerySchema.pick({ page: true });
 
 export default async function PendingReturnsPage({
   searchParams,
@@ -26,13 +34,15 @@ export default async function PendingReturnsPage({
 }) {
   await auth.protect();
   // An address typed by hand that asks for nonsense gets the first page.
-  // Every customer's, whatever else it asks for.
-  const asked = pendingReturnListQuerySchema.pick({ page: true }).safeParse(await searchParams);
-  const [list, limit, me] = await Promise.all([
-    orNull(fetchPendingReturns(asked.data ?? pendingReturnListQuerySchema.parse({}))),
+  // Every customer's of the company, whatever else it asks for.
+  const asked = pageSchema.safeParse(await searchParams);
+  const { page } = asked.data ?? pageSchema.parse({});
+  const [company, limit, me] = await Promise.all([
+    orNull(fetchCurrentCompany()),
     orNull(fetchOverdueLimit()),
     orNull(fetchMe()),
   ]);
+  const list = company && (await orNull(fetchPendingReturns({ companyId: company.id, page })));
 
   return (
     <div className="space-y-6">

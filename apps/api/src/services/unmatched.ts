@@ -3,6 +3,7 @@ import type { Database, Transaction } from "../database";
 import { fromDatabaseDate } from "../database-date";
 import { Prisma } from "../generated/prisma/client";
 import { Refusal } from "../refusal";
+import { refuseUnknownCompany } from "./companies";
 
 // Cylinders that came back beyond everything pending, and have yet to be matched
 // to a bill. They are what the lines of posted returns hold beyond their
@@ -63,13 +64,14 @@ export function noSuchReturn(): Refusal {
 }
 
 /**
- * One page of the unmatched cylinders of each return and gas, from the customer
- * named or from any, the oldest return first.
+ * One page of the unmatched cylinders of each return and gas, from the company's
+ * customer named or from any of its customers, the oldest return first.
  */
 export async function listUnmatched(
   db: Database,
-  { customerId, page }: UnmatchedListQuery,
+  { companyId, customerId, page }: UnmatchedListQuery,
 ): Promise<UnmatchedList> {
+  await refuseUnknownCompany(db, companyId);
   const asked = customerId ? Prisma.sql`r.customer_id = ${customerId}::uuid` : Prisma.sql`TRUE`;
   const unmatched = Prisma.sql`
     WITH lines AS (${RETURN_LINES})
@@ -81,7 +83,7 @@ export async function listUnmatched(
       FROM lines r
       JOIN parties p ON p.id = r.customer_id
       JOIN gases g ON g.id = r.gas_id
-     WHERE ${asked}
+     WHERE p.company_id = ${companyId}::uuid AND ${asked}
      GROUP BY r.return_id, r.number, r.date, r.entered_at, r.challan_id, r.challan_number, p.id, p.name, g.id, g.name
     HAVING SUM(r.unmatched) > 0
   `;

@@ -12,7 +12,9 @@ async function start() {
 
   /** One page of the pending returns, for a query such as "page=2". */
   async function pendingReturns(query = "") {
-    const response = await agency.get(`/api/reports/pending-returns?${query}`);
+    const response = await agency.get(
+      `/api/reports/pending-returns?companyId=${agency.company.id}&${query}`,
+    );
     expect(response.statusCode).toBe(200);
     return pendingReturnListSchema.parse(response.json());
   }
@@ -249,9 +251,9 @@ test("the list comes a page of 50 rows at a time", async () => {
 test.each(["page=0", "page=one", "page=1.5"])(
   "a page that cannot be is refused: %s",
   async (query) => {
-    const { get } = await start();
+    const { get, company } = await start();
 
-    const response = await get(`/api/reports/pending-returns?${query}`);
+    const response = await get(`/api/reports/pending-returns?companyId=${company.id}&${query}`);
 
     expect(response.statusCode).toBe(400);
     expect(response.json()).toMatchObject({ message: "There is no such page." });

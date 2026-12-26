@@ -6,7 +6,7 @@ import { Card, CardLabel } from "./parts";
 
 /** The register narrowed to the parties with a count below zero. */
 const partiesBelowZeroHref = `${BALANCE_REGISTER_PATH}?${balanceRegisterSearch({
-  ...balanceRegisterQuerySchema.parse({}),
+  ...balanceRegisterQuerySchema.omit({ companyId: true }).parse({}),
   show: "below_zero",
 })}`;
 

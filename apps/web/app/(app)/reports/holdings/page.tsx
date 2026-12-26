@@ -13,7 +13,7 @@ import { LoadError } from "@/components/load-error";
 import { LogoMark } from "@/components/logo-mark";
 import { PageHeading } from "@/components/page-heading";
 import { NoRecords } from "@/components/report-day";
-import { fetchCurrentCompany, fetchParty, fetchShop, fetchStockCard, orNull } from "@/lib/api";
+import { fetchCurrentCompany, fetchParty, fetchStockCard, orNull } from "@/lib/api";
 import { formatDate } from "@/lib/dates";
 import { partyPath, STOCK_CARD_PATH, stockCardPath } from "@/lib/routes";
 import { stockCardSearch } from "@/lib/stock-card-search";
@@ -34,9 +34,8 @@ export default async function StockCardPage({
   const params = await searchParams;
   const asked = checkInput(stockCardQuerySchema, params);
   const query = asked.data;
-  const [answer, shop, asksAbout] = await Promise.all([
+  const [answer, asksAbout] = await Promise.all([
     query ? orNull(fetchStockCard(query)) : null,
-    orNull(fetchShop()),
     // Undefined when nobody is asked about, or there is no such party.
     typeof params.partyId === "string" ? orNull(fetchParty(params.partyId)) : undefined,
   ]);
@@ -117,7 +116,7 @@ export default async function StockCardPage({
       ) : !answer.card ? (
         <EmptyState>{answer.refusal}</EmptyState>
       ) : (
-        <Statement card={answer.card} shopName={shop?.name ?? "GasFlow"} />
+        <Statement card={answer.card} />
       )}
     </div>
   );
@@ -135,8 +134,8 @@ function Described({ card: { party, from, to } }: { card: StockCard }) {
   );
 }
 
-/** The card itself, which is all that is printed, under the shop's name and mark. */
-function Statement({ card, shopName }: { card: StockCard; shopName: string }) {
+/** The card itself, which is all that is printed, under the company's name and the app's mark. */
+function Statement({ card }: { card: StockCard }) {
   const { startDate, from, to, party, gases } = card;
   if (!startDate || to < startDate) {
     return <NoRecords startDate={startDate} />;
@@ -146,7 +145,7 @@ function Statement({ card, shopName }: { card: StockCard; shopName: string }) {
       <header className="hidden space-y-2 print:block">
         <p className="flex items-center gap-2">
           <LogoMark />
-          <span className="text-lg font-semibold">{shopName}</span>
+          <span className="text-lg font-semibold">{party.company.name}</span>
         </p>
         <h1 className="text-xl font-semibold">Stock card: {party.name}</h1>
         <p className="text-sm">

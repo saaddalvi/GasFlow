@@ -69,8 +69,9 @@ export type PendingList = z.infer<typeof pendingListSchema>;
 /** One customer to narrow a list to, as a query string may name them. */
 const onlyCustomer = optionalChoice(z.uuid("Choose a customer.").toLowerCase());
 
-/** Asks for pending cylinders, every customer's or one's, a page at a time. */
+/** Asks for a company's pending cylinders, every customer's or one's, a page at a time. */
 export const pendingReturnListQuerySchema = z.object({
+  companyId: z.uuid("Choose a company."),
   customerId: onlyCustomer,
   page: queryPage,
 });
@@ -85,7 +86,7 @@ export const pendingReturnSchema = daysOutRowSchema.extend({
 
 export type PendingReturn = z.infer<typeof pendingReturnSchema>;
 
-/** One page of what customers have yet to return, the longest out first. */
+/** One page of what a company's customers have yet to return, the longest out first. */
 export const pendingReturnListSchema = z.object({
   rows: z.array(pendingReturnSchema),
   /** How many such rows there are, on every page together. */
@@ -121,8 +122,12 @@ export const returnCustomerListSchema = z.object({
 
 export type ReturnCustomerList = z.infer<typeof returnCustomerListSchema>;
 
-/** Asks for the unmatched returns, every customer's or one's, a page at a time. */
-export const unmatchedListQuerySchema = z.object({ customerId: onlyCustomer, page: queryPage });
+/** Asks for a company's unmatched returns, every customer's or one's, a page at a time. */
+export const unmatchedListQuerySchema = z.object({
+  companyId: z.uuid("Choose a company."),
+  customerId: onlyCustomer,
+  page: queryPage,
+});
 
 export type UnmatchedListQuery = z.infer<typeof unmatchedListQuerySchema>;
 

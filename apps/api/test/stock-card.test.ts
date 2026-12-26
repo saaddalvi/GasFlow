@@ -381,7 +381,7 @@ test("a card holds only its own party's bills", async () => {
 test("the closing holding matches the balance register for the last date", async () => {
   const agency = await start();
   const { addParty, enter, dispatch, receive, against, unmatchedRow } = agency;
-  const { customerWriteOff, card, get } = agency;
+  const { customerWriteOff, card, get, company } = agency;
   const hospital = await addParty("customer", "City Hospital");
   await enter(hospital.id, [{ gas: "Argon", quantity: 4 }]);
   const sent = await dispatch(hospital.id, { date: "2026-11-05" });
@@ -390,7 +390,9 @@ test("the closing holding matches the balance register for the last date", async
   await receive(hospital.id, [], { date: "2026-11-10", unmatched: [unmatchedRow("Nitrogen", 3)] });
 
   for (const date of ["2026-11-01", "2026-11-07", "2026-11-09", "2026-11-11", "2026-11-26"]) {
-    const response = await get(`/api/reports/party-balance?date=${date}&show=all`);
+    const response = await get(
+      `/api/reports/party-balance?companyId=${company.id}&date=${date}&show=all`,
+    );
     const { parties } = balanceRegisterSchema.parse(response.json());
     for (const party of parties) {
       // From the records' start, and from part of the way through them.
@@ -465,7 +467,7 @@ test("the card downloads as CSV with the figures the screen shows", async () => 
   expect(response.body).toBe(
     "\uFEFF" +
       [
-        "Shop,GasFlow",
+        "Company,Company A",
         "Stock card,City Hospital",
         "Type,Customer",
         "From,2026-11-01",
@@ -504,6 +506,24 @@ test("the CSV keeps typed text in its own cell, and never as a formula", async (
   expect(named.headers["content-disposition"]).toBe(
     'attachment; filename="stock-card-2026-11-01-to-2026-11-26.csv"',
   );
+});
+
+test("a card is headed with its customer's own company, on screen and as CSV", async () => {
+  const { company, addCompany, addParty, card, csv } = await start();
+  const deccan = await addCompany("Deccan Gases");
+  const hospital = await addParty("customer", "City Hospital");
+  const clinic = await addParty("customer", "City Clinic", deccan);
+
+  expect((await card(hospital)).party.company).toEqual(company);
+  expect((await card(clinic)).party.company).toEqual(deccan);
+  expect((await csv(clinic)).body).toMatch(/^\uFEFFCompany,Deccan Gases\r\n/);
+});
+
+test("a company's name is never a formula in the CSV", async () => {
+  const { addCompany, addParty, csv } = await start();
+  const customer = await addParty("customer", "City Clinic", await addCompany("=1+1, Gases"));
+
+  expect((await csv(customer)).body).toMatch(/^\uFEFFCompany,"'=1\+1, Gases"\r\n/);
 });
 
 test("a CSV of a holding below zero keeps it a number", async () => {

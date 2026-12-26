@@ -7,6 +7,7 @@ import {
 } from "@gasflow/shared";
 import { today, type Clock } from "../clock";
 import { containing, type Database } from "../database";
+import { refuseUnknownCompany } from "./companies";
 import { withHoldings } from "./holdings";
 import { getStartDate } from "./setup";
 
@@ -21,7 +22,7 @@ const SHOWN: Record<BalanceRegisterQuery["show"], (party: RegisterParty) => bool
 };
 
 /**
- * What each customer held at the end of a day, worked out from the
+ * What each of a company's customers held at the end of a day, worked out from the
  * posted bills. No count is stored anywhere.
  */
 export async function reportBalanceRegister(
@@ -29,7 +30,8 @@ export async function reportBalanceRegister(
   clock: Clock,
   query: BalanceRegisterQuery,
 ): Promise<BalanceRegister> {
-  const { date = today(clock), show, page } = query;
+  const { companyId, date = today(clock), show, page } = query;
+  await refuseUnknownCompany(db, companyId);
   const startDate = await getStartDate(db);
   // There are no records of a day before the start date.
   const listed =
@@ -51,17 +53,18 @@ export async function reportBalanceRegister(
 }
 
 /**
- * Every customer of the name asked for, by name, with what
- * it held. All of them are read, because the header adds up every page.
+ * Every customer of the company, of the name asked for, by name, with what it
+ * held. All of them are read, because the header adds up every page.
  */
 async function findRegisterParties(
   db: Database,
   date: string,
-  { type, search }: BalanceRegisterQuery,
+  { companyId, type, search }: BalanceRegisterQuery,
 ): Promise<RegisterParty[]> {
   const parties = await db.party.findMany({
     // Inactive ones too, which may have held cylinders on the day.
     where: {
+      companyId,
       type: type ?? { in: [...REGISTER_PARTY_TYPES] },
       name: search ? containing(search) : undefined,
     },

@@ -2,12 +2,14 @@ import { auth } from "@clerk/nextjs/server";
 import { unmatchedListQuerySchema } from "@gasflow/shared";
 import type { Metadata } from "next";
 import { PageHeading } from "@/components/page-heading";
-import { fetchUnmatched, orNull } from "@/lib/api";
+import { fetchCurrentCompany, fetchUnmatched, orNull } from "@/lib/api";
 import { UnmatchedRows } from "./unmatched-rows";
 
 export const metadata: Metadata = {
   title: "Unmatched returns · GasFlow",
 };
+
+const pageSchema = unmatchedListQuerySchema.pick({ page: true });
 
 export default async function UnmatchedReturnsPage({
   searchParams,
@@ -16,9 +18,11 @@ export default async function UnmatchedReturnsPage({
 }) {
   await auth.protect();
   // An address typed by hand that asks for nonsense gets the first page.
-  // Every customer's, whatever else it asks for.
-  const asked = unmatchedListQuerySchema.pick({ page: true }).safeParse(await searchParams);
-  const list = await orNull(fetchUnmatched(asked.data ?? { page: 1 }));
+  // Every customer's of the company, whatever else it asks for.
+  const asked = pageSchema.safeParse(await searchParams);
+  const { page } = asked.data ?? pageSchema.parse({});
+  const company = await orNull(fetchCurrentCompany());
+  const list = company && (await orNull(fetchUnmatched({ companyId: company.id, page })));
 
   return (
     <div className="space-y-6">

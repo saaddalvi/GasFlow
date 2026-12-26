@@ -27,7 +27,7 @@ export async function reportStockCard(
   clock: Clock,
   { partyId, from: first, to = today(clock), full }: StockCardQuery,
 ): Promise<StockCard> {
-  const { id, type, name, active } = await getParty(db, partyId);
+  const { id, type, name, active, company } = await getParty(db, partyId);
   const startDate = await getStartDate(db);
   if (!full && first && first > to) {
     throw new Refusal(400, "The first date cannot be after the last.");
@@ -71,8 +71,8 @@ export async function reportStockCard(
   });
 
   return {
-    // Only customers have a card.
-    party: { id, name, active, type: type as StockCard["party"]["type"] },
+    // Only customers have a card, and every customer has a company.
+    party: { id, name, active, company: company!, type: type as StockCard["party"]["type"] },
     startDate,
     from,
     to,

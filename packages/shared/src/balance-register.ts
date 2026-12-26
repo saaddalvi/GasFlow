@@ -16,6 +16,8 @@ const registerPartyTypeSchema = z.enum(REGISTER_PARTY_TYPES, "Choose customer.")
 export const REGISTER_SHOWS = ["non_zero", "below_zero", "all"] as const;
 
 export const balanceRegisterQuerySchema = z.object({
+  /** The company whose customers are registered. */
+  companyId: z.uuid("Choose a company."),
   /** The day to report as it ended. Left out, it is today. */
   date: queryDate,
   type: optionalChoice(registerPartyTypeSchema),
@@ -40,7 +42,7 @@ export const registerPartySchema = partySchema.pick({ id: true, name: true, acti
 
 export type RegisterParty = z.infer<typeof registerPartySchema>;
 
-/** What customers held as one day ended. */
+/** What a company's customers held as one day ended. */
 export const balanceRegisterSchema = z.object({
   date: dateSchema,
   startDate: dateSchema.nullable(),

@@ -403,9 +403,12 @@ export async function startAgency({ startDate = START_DATE }: { startDate?: stri
     return returnCustomerListSchema.parse(response.json());
   }
 
-  /** One page of the unmatched returns, for a query such as "page=2". */
-  async function unmatchedList(query = "") {
-    const response = await get(`/api/returns/unmatched?${query}`);
+  /**
+   * One page of the unmatched returns for a query such as "page=2", in the first
+   * company or in the one given.
+   */
+  async function unmatchedList(query = "", { id: companyId } = company) {
+    const response = await get(`/api/returns/unmatched?companyId=${companyId}&${query}`);
     expect(response.statusCode).toBe(200);
     return unmatchedListSchema.parse(response.json());
   }

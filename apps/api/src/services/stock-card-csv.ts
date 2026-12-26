@@ -6,7 +6,6 @@ import {
   PARTY_TYPE_NAMES,
   pendingBillName,
   WRITE_OFF_REASON_NAMES,
-  type Shop,
   type StockCard,
   type StockCardBill,
   type StockCardFigures,
@@ -15,11 +14,11 @@ import {
 import { fileName, type DownloadedFile } from "./downloaded-file";
 
 /** A stock card as a file for a spreadsheet, with what the card on screen shows. */
-export function stockCardCsv(shop: Pick<Shop, "name">, card: StockCard): DownloadedFile {
+export function stockCardCsv(card: StockCard): DownloadedFile {
   const { party, from, to } = card;
   const headings = CARD_FIGURE_NAMES[party.type];
   const rows: Cell[][] = [
-    ["Shop", shop.name],
+    ["Company", party.company.name],
     ["Stock card", party.name],
     ["Type", PARTY_TYPE_NAMES[party.type]],
     ["From", from],

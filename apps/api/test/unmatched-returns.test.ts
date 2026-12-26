@@ -126,9 +126,9 @@ test("unmatched returns come a page at a time", async () => {
 });
 
 test("a page of unmatched returns that cannot exist is refused", async () => {
-  const { get } = await start();
+  const { get, company } = await start();
 
-  const response = await get("/api/returns/unmatched?page=0");
+  const response = await get(`/api/returns/unmatched?companyId=${company.id}&page=0`);
 
   expect(response.statusCode).toBe(400);
   expect(response.json()).toMatchObject({ message: "There is no such page." });

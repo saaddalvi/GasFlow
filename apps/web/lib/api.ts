@@ -165,12 +165,13 @@ export async function fetchPending(query: PendingQuery): Promise<PendingList> {
   );
 }
 
-/** One page of what customers, or the one named, have yet to return. */
+/** One page of what the company's customers, or the one named, have yet to return. */
 export async function fetchPendingReturns({
+  companyId,
   customerId = "",
   page,
 }: PendingReturnListQuery): Promise<PendingReturnList> {
-  const query = new URLSearchParams({ customerId, page: String(page) });
+  const query = new URLSearchParams({ companyId, customerId, page: String(page) });
   return pendingReturnListSchema.parse(await getJson(`/api/reports/pending-returns?${query}`));
 }
 
@@ -179,12 +180,13 @@ export async function fetchOverdueLimit(): Promise<OverdueLimit> {
   return overdueLimitSchema.parse(await getJson("/api/overdue-limit"));
 }
 
-/** One page of the unmatched returns, from every customer or the one named. */
+/** One page of the unmatched returns, from every customer of the company or the one named. */
 export async function fetchUnmatched({
+  companyId,
   customerId = "",
   page,
 }: UnmatchedListQuery): Promise<UnmatchedList> {
-  const query = new URLSearchParams({ customerId, page: String(page) });
+  const query = new URLSearchParams({ companyId, customerId, page: String(page) });
   return unmatchedListSchema.parse(await getJson(`/api/returns/unmatched?${query}`));
 }
 
@@ -224,9 +226,13 @@ export async function fetchDayLedger({ date }: DayLedgerQuery): Promise<DayLedge
   return dayLedgerSchema.parse(await getJson(`/api/reports/ledger?${query}`));
 }
 
-/** What customers held on the date asked for, or today if none is given. */
-export async function fetchBalanceRegister(query: BalanceRegisterQuery): Promise<BalanceRegister> {
-  const path = `/api/reports/party-balance?${balanceRegisterSearch(query)}`;
+/** What the company's customers held on the date asked for, or today if none is given. */
+export async function fetchBalanceRegister({
+  companyId,
+  ...filters
+}: BalanceRegisterQuery): Promise<BalanceRegister> {
+  const search = `${new URLSearchParams({ companyId })}&${balanceRegisterSearch(filters)}`;
+  const path = `/api/reports/party-balance?${search}`;
   return balanceRegisterSchema.parse(await getJson(path));
 }
 

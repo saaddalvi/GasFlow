@@ -4,15 +4,20 @@
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] With pending and unmatched cylinders in two companies, each list returns only the asked company's rows, total and page counts.
-- [ ] The balance register's parties and its summary (held, below zero) cover only that company, for any date and any choice of what to show.
-- [ ] Each of those three answers 400 without `companyId`.
-- [ ] Pending returns and unmatched returns can still be narrowed to one customer.
-- [ ] The overdue limit is still one setting. Changing it changes what is overdue in every company.
-- [ ] Matching an unmatched return offers and accepts only that customer's bills, as today.
-- [ ] The stock card's response carries the customer's company.
-- [ ] The printed card is headed with the company's name.
-- [ ] The CSV file's first row reads "Company" and the company's name, in place of "Shop" and the shop's. A name that a spreadsheet would take for a formula is made safe, as other text is.
-- [ ] The figures on the card are unchanged.
+- [x] With pending and unmatched cylinders in two companies, each list returns only the asked company's rows, total and page counts.
+- [x] The balance register's parties and its summary (held, below zero) cover only that company, for any date and any choice of what to show.
+- [x] Each of those three answers 400 without `companyId`.
+- [x] Pending returns and unmatched returns can still be narrowed to one customer.
+- [x] The overdue limit is still one setting. Changing it changes what is overdue in every company.
+- [x] Matching an unmatched return offers and accepts only that customer's bills, as today.
+- [x] The stock card's response carries the customer's company.
+- [x] The printed card is headed with the company's name.
+- [x] The CSV file's first row reads "Company" and the company's name, in place of "Shop" and the shop's. A name that a spreadsheet would take for a formula is made safe, as other text is.
+- [x] The figures on the card are unchanged.
+
+## Comments
+
+- The dashboard's pending returns and parties below zero still cover every company, so once there is a second company they can differ from the lists they link to. Ticket 05 scopes them.
+- Narrowing either list to another company's customer gives an empty list, as the bill list does.

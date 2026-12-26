@@ -4,7 +4,6 @@ import {
   isBelowZero,
   PARTY_TYPE_NAMES,
   type BalanceRegister,
-  type BalanceRegisterQuery,
   type RegisterParty,
 } from "@gasflow/shared";
 import type { Metadata } from "next";
@@ -19,14 +18,16 @@ import { PageHeading } from "@/components/page-heading";
 import { EmptyPage, Pagination } from "@/components/pagination";
 import { NoRecords } from "@/components/report-day";
 import { Tag } from "@/components/tag";
-import { fetchBalanceRegister, orNull } from "@/lib/api";
-import { balanceRegisterSearch } from "@/lib/balance-register-search";
+import { fetchBalanceRegister, fetchCurrentCompany, orNull } from "@/lib/api";
+import { balanceRegisterSearch, type RegisterFilters } from "@/lib/balance-register-search";
 import { formatDate } from "@/lib/dates";
 import { BALANCE_REGISTER_PATH, partyPath } from "@/lib/routes";
 
 export const metadata: Metadata = {
   title: "Balance register · GasFlow",
 };
+
+const filtersSchema = balanceRegisterQuerySchema.omit({ companyId: true });
 
 /** How many gases a row names before it is opened. */
 const GASES_IN_BRIEF = 2;
@@ -38,9 +39,11 @@ export default async function BalanceRegisterPage({
 }) {
   await auth.protect();
   // An address typed by hand that asks for nonsense gets today's register.
-  const asked = balanceRegisterQuerySchema.safeParse(await searchParams);
-  const query = asked.data ?? balanceRegisterQuerySchema.parse({});
-  const register = await orNull(fetchBalanceRegister(query));
+  const asked = filtersSchema.safeParse(await searchParams);
+  const query = asked.data ?? filtersSchema.parse({});
+  const company = await orNull(fetchCurrentCompany());
+  const register =
+    company && (await orNull(fetchBalanceRegister({ ...query, companyId: company.id })));
 
   return (
     <div className="space-y-6">
@@ -77,7 +80,7 @@ export default async function BalanceRegisterPage({
 }
 
 /** Chooses the day and narrows the list. What is chosen goes into the address. */
-function Filters({ query }: { query: BalanceRegisterQuery }) {
+function Filters({ query }: { query: RegisterFilters }) {
   return (
     <Form
       action={BALANCE_REGISTER_PATH}
@@ -117,7 +120,7 @@ function Results({
   pageHref: (page: number) => string;
   /** Whether a type or name was asked for. */
   narrowed: boolean;
-  show: BalanceRegisterQuery["show"];
+  show: RegisterFilters["show"];
 }) {
   if (!startDate || date < startDate) {
     return <NoRecords startDate={startDate} />;
@@ -171,7 +174,7 @@ function Results({
 }
 
 /** Why no party is listed. */
-function nothingListed(narrowed: boolean, show: BalanceRegisterQuery["show"]): string {
+function nothingListed(narrowed: boolean, show: RegisterFilters["show"]): string {
   if (show === "all") {
     return narrowed ? "No parties match." : "There are no customers yet.";
   }

@@ -115,7 +115,7 @@ export type StockCardMonth = z.infer<typeof stockCardMonthSchema>;
 
 /** A statement of one customer's cylinders over a range of dates. */
 export const stockCardSchema = z.object({
-  party: partySchema.pick({ id: true, name: true, active: true }).extend({
+  party: partySchema.pick({ id: true, name: true, active: true, company: true }).extend({
     type: z.enum(REGISTER_PARTY_TYPES),
   }),
   startDate: dateSchema.nullable(),

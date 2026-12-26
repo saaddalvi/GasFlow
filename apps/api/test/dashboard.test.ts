@@ -289,7 +289,9 @@ test("pending returns counts the cylinders, their customers and the cylinders ov
 
   expect((await dashboard()).pendingReturns).toEqual({ quantity: 13, customers: 2, overdue: 6 });
   // The list it links to has those cylinders.
-  const list = pendingReturnListSchema.parse((await get("/api/reports/pending-returns")).json());
+  const list = pendingReturnListSchema.parse(
+    (await get(`/api/reports/pending-returns?companyId=${agency.company.id}`)).json(),
+  );
   expect(list.rows.map((row) => [row.pending, row.overdue])).toEqual([
     [2, true],
     [4, true],
@@ -336,7 +338,7 @@ test("counts below zero are counted at the shop and with parties", async () => {
   expect(belowZero).toEqual({ shop: 1, parties: 2 });
   // The list it links to has those parties.
   const listed = balanceRegisterSchema.parse(
-    (await get("/api/reports/party-balance?show=below_zero")).json(),
+    (await get(`/api/reports/party-balance?companyId=${agency.company.id}&show=below_zero`)).json(),
   );
   expect(listed.parties.map((party) => party.name)).toEqual(["City Hospital"]);
 });

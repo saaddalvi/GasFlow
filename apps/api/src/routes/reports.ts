@@ -24,7 +24,6 @@ import { reportDashboard } from "../services/dashboard";
 import { reportDayLedger } from "../services/day-ledger";
 import { reportParties } from "../services/party-report";
 import { listPendingReturns } from "../services/pending";
-import { getShop } from "../services/shop";
 import { reportStockCard } from "../services/stock-card";
 import { stockCardCsv } from "../services/stock-card-csv";
 import { reportStock } from "../services/stock-report";
@@ -58,10 +57,9 @@ export function reportRoutes(app: FastifyInstance, { db, clock }: AppDependencie
 
   app.get("/api/reports/holdings", readStockCard);
 
-  app.get("/api/reports/holdings.csv", async (request, reply) => {
-    const [shop, card] = await Promise.all([getShop(db), readStockCard(request)]);
-    return sendFile(reply, "text/csv", stockCardCsv(shop, card));
-  });
+  app.get("/api/reports/holdings.csv", async (request, reply) =>
+    sendFile(reply, "text/csv", stockCardCsv(await readStockCard(request))),
+  );
 
   app.get("/api/reports/ledger", async (request) => {
     const { date } = parseRequest(dayLedgerQuerySchema, request.query);
