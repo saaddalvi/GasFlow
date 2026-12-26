@@ -88,10 +88,11 @@ test("an add cylinders or write-off number does not trigger the refusal", async 
 });
 
 test("a return written on one of two same-numbered challans counts against that dispatch only", async () => {
-  const { customer, dispatch, asDispatchLines, viewBill, pending, cancel } = await start();
+  const { clock, customer, dispatch, asDispatchLines, viewBill, pending, cancel } = await start();
   const oxygen = (filled: number, empty: number) =>
     asDispatchLines([{ gas: "Medical oxygen", filled, empty }]);
   const first = await dispatch(customer.id, { number: "9", lines: oxygen(5, 0) });
+  clock.set("2026-11-26T07:00:00.000Z");
   const second = await dispatch(customer.id, {
     number: "9",
     lines: oxygen(5, 3),
