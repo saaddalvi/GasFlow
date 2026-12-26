@@ -1,4 +1,5 @@
-import { partyListSchema, partySchema, shopSchema } from "@gasflow/shared";
+import { companyListSchema, partyListSchema, partySchema, shopSchema } from "@gasflow/shared";
+import type { FastifyInstance } from "fastify";
 import { expect, test } from "vitest";
 import { startTestApp } from "./support/test-app";
 
@@ -12,14 +13,28 @@ const CUSTOMER = {
   notes: "Collect empties on Fridays.",
 };
 
+/** The company the seed makes. */
+async function firstCompany(app: FastifyInstance, headers: Record<string, string>) {
+  const response = await app.inject({ method: "GET", url: "/api/companies", headers });
+  const { id, name } = companyListSchema.parse(response.json()).companies[0]!;
+  return { id, name };
+}
+
 /** The app with a staff member signed in, who is not an admin. */
 async function startAsStaff() {
   const testApp = await startTestApp();
   const { app } = testApp;
   const { headers } = await testApp.signIn();
+  const company = await firstCompany(app, headers);
 
+  /** Asks to add a party, to the first company unless told otherwise. */
   const postParty = (payload: object) =>
-    app.inject({ method: "POST", url: "/api/parties", headers, payload });
+    app.inject({
+      method: "POST",
+      url: "/api/parties",
+      headers,
+      payload: { companyId: company.id, ...payload },
+    });
 
   const getParty = (partyId: string) =>
     app.inject({ method: "GET", url: `/api/parties/${partyId}`, headers });
@@ -60,6 +75,7 @@ async function startAsStaff() {
   return {
     ...testApp,
     headers,
+    company,
     postParty,
     getParty,
     changeParty,
@@ -72,13 +88,13 @@ async function startAsStaff() {
 }
 
 test("staff add a customer with their contact details and view them", async () => {
-  const { postParty, getParty } = await startAsStaff();
+  const { company, postParty, getParty } = await startAsStaff();
 
   const response = await postParty(CUSTOMER);
 
   expect(response.statusCode).toBe(201);
   const added = partySchema.parse(response.json());
-  expect(added).toEqual({ ...CUSTOMER, id: added.id, active: true });
+  expect(added).toEqual({ ...CUSTOMER, id: added.id, company, active: true });
   expect((await getParty(added.id)).json()).toEqual(added);
 });
 
@@ -98,8 +114,8 @@ test.each([
   expect(added.abbreviation).toBe(abbreviation);
 });
 
-test("a party needs only a name, is a customer, and starts active", async () => {
-  const { addParty } = await startAsStaff();
+test("a party needs only a company and a name, is a customer, and starts active", async () => {
+  const { company, addParty } = await startAsStaff();
 
   const added = await addParty({
     type: undefined,
@@ -118,6 +134,7 @@ test("a party needs only a name, is a customer, and starts active", async () => 
     contactPerson: null,
     address: null,
     notes: null,
+    company,
     active: true,
   });
 });
@@ -125,6 +142,8 @@ test("a party needs only a name, is a customer, and starts active", async () => 
 const BAD_TYPE = "Parties are customers.";
 
 test.each([
+  ["no company", { companyId: undefined }, "Choose a company."],
+  ["a company that is no id", { companyId: "Company A" }, "Choose a company."],
   ["no name", { name: undefined }, "Enter the party's name."],
   ["a blank name", { name: "   " }, "Enter the party's name."],
   ["a name too long", { name: "a".repeat(101) }, "Use a name of at most 100 characters."],
@@ -145,6 +164,19 @@ test.each([
 
   expect(response.statusCode).toBe(400);
   expect(response.json()).toMatchObject({ message });
+});
+
+test("a party cannot be added to a company there is none of", async () => {
+  const { postParty, listNames } = await startAsStaff();
+
+  const response = await postParty({
+    ...CUSTOMER,
+    companyId: "0b8f2c6e-1f4a-4d0b-9c55-999999999999",
+  });
+
+  expect(response.statusCode).toBe(404);
+  expect(response.json()).toMatchObject({ message: "There is no such company." });
+  expect(await listNames()).toEqual([]);
 });
 
 test("staff change a party's details", async () => {
@@ -362,12 +394,13 @@ test.each(["page=0", "page=two", "page=1.5"])(
 test("an admin can add and change a party too", async () => {
   const { app, signIn } = await startTestApp();
   const { headers } = await signIn({ isAdmin: true });
+  const company = await firstCompany(app, headers);
 
   const added = await app.inject({
     method: "POST",
     url: "/api/parties",
     headers,
-    payload: CUSTOMER,
+    payload: { ...CUSTOMER, companyId: company.id },
   });
   const changed = await app.inject({
     method: "PATCH",

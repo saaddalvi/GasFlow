@@ -3,6 +3,7 @@ import {
   balanceRegisterSchema,
   billListSchema,
   billSchema,
+  companyListSchema,
   dailySummarySchema,
   dashboardSchema,
   dayLedgerSchema,
@@ -32,6 +33,7 @@ import {
   type BillList,
   type BillListQuery,
   type BlockingBill,
+  type Company,
   type DailySummary,
   type DailySummaryQuery,
   type Dashboard,
@@ -76,6 +78,19 @@ import { stockCardSearch } from "./stock-card-search";
 /** Today's activity and where the cylinders are. */
 export async function fetchDashboard(): Promise<Dashboard> {
   return dashboardSchema.parse(await getJson("/api/dashboard"));
+}
+
+/**
+ * The company a page works in, for the page to hand to its forms. It is the first
+ * by name until staff can choose one. There is always at least one.
+ */
+export async function fetchCurrentCompany(): Promise<Company> {
+  const { companies } = companyListSchema.parse(await getJson("/api/companies"));
+  const [first] = companies;
+  if (!first) {
+    throw new Error("There is no company. Run the seed.");
+  }
+  return first;
 }
 
 /** The gases in use, and the retired ones too if asked for. */

@@ -5,9 +5,10 @@ import {
   type PartyChanges,
   type PartyListQuery,
 } from "@gasflow/shared";
-import { containing, type Database, type Transaction } from "../database";
+import { containing, isUnknownReference, type Database, type Transaction } from "../database";
 import { Refusal } from "../refusal";
 import { abbreviate } from "./abbreviation";
+import { COMPANY, noSuchCompany } from "./companies";
 import { findHoldings } from "./holdings";
 import { countUnmatchedOf } from "./unmatched";
 
@@ -37,7 +38,15 @@ export async function listParties(db: Database, query: PartyListQuery) {
 
 export async function createParty(db: Database, party: NewParty) {
   const abbreviation = party.abbreviation ?? abbreviate(party.name);
-  return db.party.create({ data: { ...party, abbreviation }, select: PARTY });
+  try {
+    return await db.party.create({ data: { ...party, abbreviation }, select: PARTY });
+  } catch (error) {
+    // The company is the one thing a new party names.
+    if (isUnknownReference(error)) {
+      throw noSuchCompany();
+    }
+    throw error;
+  }
 }
 
 /** A customer. The shop is not one of these. */
@@ -139,5 +148,6 @@ const PARTY = {
   contactPerson: true,
   address: true,
   notes: true,
+  company: { select: COMPANY },
   active: true,
-} as const satisfies Record<keyof typeof partySchema.shape, true>;
+} as const satisfies Record<keyof typeof partySchema.shape, true | object>;

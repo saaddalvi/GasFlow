@@ -9,11 +9,14 @@ import { addParty } from "./actions";
 /** Adds a party from a bill, leaving what has been entered on the bill as it is. */
 export function NewPartyDialog({
   ref,
+  companyId,
   type,
   name,
   onAdded,
 }: {
   ref: React.Ref<ActionDialogHandle>;
+  /** The company the party joins. */
+  companyId: string;
   type: PartyType;
   /** What was typed in the picker, to begin the name with. */
   name: string;
@@ -21,6 +24,7 @@ export function NewPartyDialog({
 }) {
   async function submit(form: FormData): Promise<Outcome> {
     const { data, problem } = checkInput(newPartySchema, {
+      companyId,
       type,
       name: form.get("name"),
       mobile: form.get("mobile"),

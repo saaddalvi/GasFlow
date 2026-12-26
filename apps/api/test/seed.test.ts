@@ -1,4 +1,4 @@
-import { gasListSchema } from "@gasflow/shared";
+import { companyListSchema, gasListSchema } from "@gasflow/shared";
 import { expect, test } from "vitest";
 import { seedDatabase } from "../src/seed";
 import { startTestApp } from "./support/test-app";
@@ -45,4 +45,25 @@ test("seeding again keeps what an admin did to the starting gases", async () => 
   await seedDatabase(db);
 
   expect(await list()).toEqual(before);
+});
+
+test("seeding again after the first company is renamed changes nothing", async () => {
+  const { app, db, signIn } = await startTestApp();
+  const { headers } = await signIn({ isAdmin: true });
+  const list = async () =>
+    companyListSchema.parse(
+      (await app.inject({ method: "GET", url: "/api/companies", headers })).json(),
+    ).companies;
+  const [first] = await list();
+  const renamed = await app.inject({
+    method: "PATCH",
+    url: `/api/companies/${first?.id}`,
+    headers,
+    payload: { name: "Deccan Gases" },
+  });
+  expect(renamed.statusCode).toBe(200);
+
+  await seedDatabase(db);
+
+  expect(await list()).toEqual([{ ...first, name: "Deccan Gases" }]);
 });

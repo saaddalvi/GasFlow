@@ -5,7 +5,7 @@ import { seedDatabase } from "../src/seed";
 const db = createDatabase(loadConfig().databaseUrl);
 try {
   await seedDatabase(db);
-  console.log("Seeded the shop and the starting gases.");
+  console.log("Seeded the first company, the shop and the starting gases.");
 } finally {
   await db.$disconnect();
 }

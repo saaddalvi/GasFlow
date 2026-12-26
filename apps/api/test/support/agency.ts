@@ -1,6 +1,8 @@
 import {
   billListSchema,
   billSchema,
+  companyListSchema,
+  companySchema,
   gasListSchema,
   matchedSchema,
   partySchema,
@@ -57,6 +59,22 @@ export async function startAgency({ startDate = START_DATE }: { startDate?: stri
   const shop = shopSchema.parse((await get("/api/shop")).json());
   const { gases } = gasListSchema.parse((await get("/api/gases")).json());
 
+  // The one the seed makes. Everything is in it unless a test says otherwise.
+  const [firstCompany] = companyListSchema.parse((await get("/api/companies")).json()).companies;
+  const company = companySchema.parse(firstCompany);
+
+  /** Adds another company, as the admin. */
+  async function addCompany(name: string) {
+    const response = await app.inject({
+      method: "POST",
+      url: "/api/companies",
+      headers: admin.headers,
+      payload: { name },
+    });
+    expect(response.statusCode).toBe(201);
+    return companySchema.parse(response.json());
+  }
+
   /** The starting gas with this name. */
   function gas(name: string) {
     const found = gases.find((candidate) => candidate.name === name);
@@ -66,12 +84,13 @@ export async function startAgency({ startDate = START_DATE }: { startDate?: stri
     return found;
   }
 
-  async function addParty(type: PartyType, name: string) {
+  /** Adds a party to the first company, or to the one given. */
+  async function addParty(type: PartyType, name: string, { id: companyId } = company) {
     const response = await app.inject({
       method: "POST",
       url: "/api/parties",
       headers: staff.headers,
-      payload: { type, name },
+      payload: { companyId, type, name },
     });
     expect(response.statusCode).toBe(201);
     return partySchema.parse(response.json());
@@ -425,6 +444,8 @@ export async function startAgency({ startDate = START_DATE }: { startDate?: stri
     admin,
     staff,
     shop,
+    company,
+    addCompany,
     get,
     gas,
     addParty,

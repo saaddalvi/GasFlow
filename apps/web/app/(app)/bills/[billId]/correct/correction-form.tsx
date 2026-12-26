@@ -35,6 +35,11 @@ export function CorrectionForm({
     <CylindersForm key={bill.id} bill={bill as CylindersBill} choices={choices} />
   ) : (
     // A return from a customer is never offered here, which leaves dispatch bills.
-    <BillForm key={bill.id} bill={bill as FormBill} choices={choices} />
+    <BillForm
+      key={bill.id}
+      companyId={bill.company?.id ?? null}
+      bill={bill as FormBill}
+      choices={choices}
+    />
   );
 }

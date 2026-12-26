@@ -4,8 +4,9 @@ A staff-only web app that tracks where a gas agency's cylinders are: at the shop
 or with customers.
 
 - What it does and why: [the spec](.scratch/gasflow/spec.md), as changed by the later
-  specs [challan-returns](.scratch/challan-returns/spec.md) and
-  [paper-refiller](.scratch/paper-refiller/spec.md)
+  specs [challan-returns](.scratch/challan-returns/spec.md),
+  [paper-refiller](.scratch/paper-refiller/spec.md) and
+  [companies](.scratch/companies/spec.md)
 - The words used for things: [GLOSSARY.md](GLOSSARY.md)
 - Decisions that are costly to reverse: [docs/adr/](docs/adr/)
 
@@ -26,7 +27,7 @@ cp .env.example .env   # then add the two Clerk keys; the rest works as it is
 pnpm install
 pnpm db:up             # starts Postgres and waits until it is ready
 pnpm db:migrate        # creates or updates the tables
-pnpm db:seed           # adds the shop and the starting gases
+pnpm db:seed           # adds the first company, the shop and the starting gases
 pnpm dev               # starts the API and the web app
 ```
 
@@ -184,6 +185,19 @@ In the API:
 - Parties and gases are never deleted: they are made inactive (a gas is
   "retired"), and their lists leave them out unless asked. Anything that offers
   them on a new entry must ask for the default list.
+- Every customer belongs to one company, and all companies share the one shop
+  ([ADR 0005](docs/adr/0005-companies-share-one-shop.md)). Only the party stores its
+  company: the shop's is null, which a database check holds it to. A bill's company is
+  worked out from the customer it names, on either side. One that names no customer,
+  such as cylinders added to the shop, is a **shop bill** and has none. A bill's response
+  carries its company at the top level only, never in the content or parties that
+  corrections store, or bills already corrected would stop opening.
+- Everyone may read the companies and work in any of them; only admins change them. One
+  with any party, active or not, cannot be deleted, nor can the last one. The first,
+  "Company A", is made by the migration, and by the seed if there is none.
+- Until staff can choose a company, the web app works in the first by name, from
+  `fetchCurrentCompany` in `apps/web/lib/api.ts`. A page asks for it once and hands its
+  id to the page's forms, which never work one out themselves.
 - Tests replace the clock and the identity provider, and nothing else, with the
   stand-ins in `test/support`.
 - `src/auth.ts` requires sign-in for every request and puts the person in
@@ -230,8 +244,8 @@ The hosts build from GitHub, so push these files first.
 2. **Render:** choose **New**, then **Blueprint**, and connect the repository. Do
    not create a **Web Service** by hand, which starts on a paid plan. When asked,
    give `DATABASE_URL` (from Neon) and `CLERK_SECRET_KEY`, and leave
-   `CLERK_AUTHORIZED_PARTIES` empty. The first build creates the tables, the shop
-   and the starting gases. Note the service's address, which starts `https://`
+   `CLERK_AUTHORIZED_PARTIES` empty. The first build creates the tables, the
+   first company, the shop and the starting gases. Note the service's address, which starts `https://`
    and ends `.onrender.com`.
 3. **Vercel:** import the repository with **Root Directory** `apps/web`, and skip
    the Clerk integration it offers. Add these variables:

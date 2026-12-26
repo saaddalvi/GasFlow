@@ -330,7 +330,7 @@ test("nothing typed into the records is read as markup", async () => {
       method: "POST",
       url: "/api/parties",
       headers: staff.headers,
-      payload: { type, name, notes },
+      payload: { companyId: agency.company.id, type, name, notes },
     });
     expect(response.statusCode).toBe(201);
     return response.json<{ id: string }>();

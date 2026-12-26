@@ -5,13 +5,31 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ActionForm } from "@/components/action-form";
 import { CheckboxField, Field, TextAreaField } from "@/components/fields";
+import { LoadError } from "@/components/load-error";
 import type { Outcome } from "@/lib/api";
 import { changedOnly } from "@/lib/changed-only";
 import { addParty, saveParty } from "./actions";
 import { PARTIES_PATH, partyPath } from "@/lib/routes";
+import { useLastGiven } from "@/lib/use-last-given";
 
-/** Adds a party, or changes the one given. */
-export function PartyForm({ party }: { party?: Party }) {
+/** Adds a party to the company given, or says that the page could not load it. */
+export function NewPartyForm({ companyId }: { companyId: string | null }) {
+  const joins = useLastGiven(companyId);
+
+  return joins ? (
+    <PartyForm companyId={joins} />
+  ) : (
+    <LoadError>
+      The form could not be loaded. Check that the API is running, then reload the page.
+    </LoadError>
+  );
+}
+
+/** Adds a party to a company, or changes the one given. */
+export function PartyForm({
+  party,
+  companyId,
+}: { party: Party; companyId?: undefined } | { party?: undefined; companyId: string }) {
   const router = useRouter();
   // The party as it was when the form opened, whatever the page has loaded since.
   const [opened] = useState(party);
@@ -30,7 +48,7 @@ export function PartyForm({ party }: { party?: Party }) {
       const { data, problem } = checkInput(partyChangesSchema, typed);
       return data ? saveParty(opened.id, changedOnly(data, opened)) : { error: problem };
     }
-    const { data, problem } = checkInput(newPartySchema, typed);
+    const { data, problem } = checkInput(newPartySchema, { ...typed, companyId });
     return data ? addParty(data) : { error: problem };
   }
 

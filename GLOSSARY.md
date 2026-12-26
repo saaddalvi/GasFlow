@@ -19,8 +19,11 @@ _Avoid_: Balance, outstanding
 ### Bills
 
 **Bill**:
-A dated record of cylinders moving between parties, or joining or leaving the business.
+A dated record of cylinders moving between parties, or joining or leaving the business. It belongs to the company of the customer it names.
 _Avoid_: Invoice, transaction
+
+**Shop bill**:
+A bill that names no customer: the shop's opening stock, added cylinders, or a write-off from the shop. It belongs to no company and concerns them all.
 
 **Challan number**:
 The number printed on the booklet of the agency's own paper challans, which every dispatch is written on. It is copied by hand, so it can come round again after a long time. Any number of dispatch bills may share one, with no warning or confirmation.
@@ -89,11 +92,15 @@ _Avoid_: Owner, manager
 
 ### Parties
 
+**Company**:
+One of the client's own businesses, with its own customers. Every company sends out cylinders from the one shop.
+_Avoid_: Firm, tenant, organisation, branch, group
+
 **Shop**:
-Every cylinder the agency has that is not with a customer. Cylinders away at the refiller count as at the shop, because the agency keeps that trade on paper, outside the app.
+Every cylinder the agency has that is not with a customer, shared by every company. Cylinders away at the refiller count as at the shop, because the agency keeps that trade on paper, outside the app.
 _Avoid_: Warehouse, godown, store, location
 
 **Customer**:
-Someone who receives cylinders from the shop and is expected to return them.
+Someone who receives cylinders from the shop and is expected to return them. A customer belongs to exactly one company, so someone who deals with two is two customers.
 _Avoid_: Client, buyer
 

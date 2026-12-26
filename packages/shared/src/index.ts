@@ -4,6 +4,7 @@ export * from "./shop";
 export * from "./date";
 export * from "./staff";
 export * from "./refusal";
+export * from "./company";
 export * from "./party";
 export * from "./query";
 export * from "./setup";

@@ -39,17 +39,21 @@ export type FormBill = Bill & { type: "dispatch" };
 
 /** The form for a dispatch bill, new or being corrected. */
 export function BillForm({
+  companyId,
   choices,
   bill,
 }: {
+  /** The company that a customer added from the bill joins. */
+  companyId: string | null;
   choices: FormChoices | null;
   /** The bill being corrected. Left out for a new one. */
   bill?: FormBill;
 }) {
   const shown = useLastGiven(choices);
+  const company = useLastGiven(companyId);
 
-  return shown ? (
-    <Form choices={shown} bill={bill} />
+  return shown && company ? (
+    <Form companyId={company} choices={shown} bill={bill} />
   ) : (
     <LoadError>
       The form could not be loaded. Check that the API is running, then reload the page.
@@ -58,9 +62,11 @@ export function BillForm({
 }
 
 function Form({
+  companyId,
   choices: { startDate, today, gases },
   bill,
 }: {
+  companyId: string;
   choices: FormChoices;
   bill?: FormBill;
 }) {
@@ -154,7 +160,13 @@ function Form({
         </ActionForm>
       </section>
       {/* Outside the bill's form, since one form cannot sit inside another. */}
-      <NewPartyDialog ref={newParty} type="customer" name={newName} onAdded={setCustomer} />
+      <NewPartyDialog
+        ref={newParty}
+        companyId={companyId}
+        type="customer"
+        name={newName}
+        onAdded={setCustomer}
+      />
     </div>
   );
 }

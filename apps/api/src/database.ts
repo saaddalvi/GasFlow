@@ -15,6 +15,16 @@ export function isRepeat(error: unknown): boolean {
   return error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002";
 }
 
+/** Whether a save was refused because something it names is not there. */
+export function isUnknownReference(error: unknown): boolean {
+  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2003";
+}
+
+/** Whether a change was refused because what it changes is not there. */
+export function isMissing(error: unknown): boolean {
+  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025";
+}
+
 /** Matches text that has this in it, in any capitals. */
 export function containing(text: string) {
   // As itself in a LIKE pattern, which Prisma leaves to its caller.

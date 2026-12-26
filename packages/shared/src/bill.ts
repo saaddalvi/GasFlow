@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { companySchema } from "./company";
 import { dateSchema, indianDate } from "./date";
 import { gasSchema } from "./gas";
 import { PARTY_TYPES } from "./party";
@@ -287,6 +288,11 @@ export type BillVersion = z.infer<typeof billVersionSchema>;
 export const billSchema = billContentSchema.omit({ emptiesReturned: true }).extend({
   id: z.uuid(),
   type: billTypeSchema,
+  /**
+   * The company of the customer it names, or null for a shop bill, which names
+   * none. It is no part of what a bill says, so earlier versions don't carry it.
+   */
+  company: companySchema.nullable(),
   /** The paper return slip's number, if one was noted on a return. */
   slipNumber: z.string().nullable(),
   status: billStatusSchema,

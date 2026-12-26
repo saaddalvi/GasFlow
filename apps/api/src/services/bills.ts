@@ -12,6 +12,7 @@ import { containing, type Database, type Transaction } from "../database";
 import { fromDatabaseDate, toDatabaseDate } from "../database-date";
 import type { Prisma } from "../generated/prisma/client";
 import { Refusal } from "../refusal";
+import { COMPANY } from "./companies";
 import {
   countChallanEmpties,
   countDispatchReturns,
@@ -34,6 +35,8 @@ export async function getBill(db: Database, billId: string): Promise<Bill> {
     select: {
       ...SUMMARY,
       ...CONTENT,
+      fromParty: { select: PARTY_AND_COMPANY },
+      toParty: { select: PARTY_AND_COMPANY },
       slipNumber: true,
       challan: { select: { id: true, number: true } },
       enteredBy: { select: STAFF },
@@ -56,6 +59,8 @@ export async function getBill(db: Database, billId: string): Promise<Bill> {
   const last = revisions.at(-1);
   return {
     ...asReported(rest),
+    // Only a customer has a company, and a bill names one customer at most.
+    company: bill.fromParty?.company ?? bill.toParty?.company ?? null,
     enteredAt: enteredAt.toISOString(),
     lastCorrection: last
       ? { correctedBy: last.replacedBy, correctedAt: last.replacedAt.toISOString() }
@@ -250,6 +255,9 @@ function asReported<Row extends { date: Date; fromParty: unknown; toParty: unkno
 
 /** The columns the API reports for a party named on a bill. */
 const PARTY = { id: true, name: true, type: true } as const;
+
+/** Those columns, with the company that a bill takes from its customer. */
+const PARTY_AND_COMPANY = { ...PARTY, company: { select: COMPANY } } as const;
 
 /** The columns the API reports for whoever entered a bill. */
 const STAFF = { id: true, displayName: true } as const;

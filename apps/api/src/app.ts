@@ -5,6 +5,7 @@ import type { Database } from "./database";
 import type { IdentityProvider } from "./identity";
 import { BlockedRefusal } from "./refusal";
 import { billRoutes } from "./routes/bills";
+import { companyRoutes } from "./routes/companies";
 import { gasRoutes } from "./routes/gases";
 import { meRoutes } from "./routes/me";
 import { openingStockRoutes } from "./routes/opening-stock";
@@ -37,6 +38,7 @@ export function buildApp(dependencies: AppDependencies, options: FastifyServerOp
   });
   requireSignIn(app, dependencies);
   billRoutes(app, dependencies);
+  companyRoutes(app, dependencies);
   gasRoutes(app, dependencies);
   meRoutes(app);
   openingStockRoutes(app, dependencies);

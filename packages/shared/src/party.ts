@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { companySchema } from "./company";
 import { optionalChoice, queryFlag, queryPage } from "./query";
 import { optionalText, requiredText, text } from "./text";
 
@@ -23,6 +24,8 @@ export const partySchema = z.object({
   contactPerson: z.string().nullable(),
   address: z.string().nullable(),
   notes: z.string().nullable(),
+  /** The one company it belongs to. */
+  company: companySchema,
   /** An inactive party is not offered on anything new. */
   active: z.boolean(),
 });
@@ -51,6 +54,8 @@ const partyFields = {
 };
 
 export const newPartySchema = z.object({
+  /** The company it joins. */
+  companyId: z.uuid("Choose a company."),
   /** A new party is a customer, and a request for any other type is refused. */
   type: partyTypeSchema.default("customer"),
   name: partyFields.name,
