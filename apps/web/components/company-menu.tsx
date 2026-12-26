@@ -4,18 +4,27 @@ import type { Company } from "@gasflow/shared";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { whereSwitchingGoes } from "@/lib/company-address";
+import { COMPANIES_PATH } from "@/lib/routes";
 import { useLastGiven } from "@/lib/use-last-given";
 import { ActionDialog, type ActionDialogHandle } from "./action-dialog";
 import { useChooseCompany, useShownCompany } from "./current-company";
+import { Link } from "./link";
 import { Chevron, useMenu } from "./menu";
 import { useAnySaving, useAnyUnsaved } from "./unsaved-entries";
 
 /** The company of the page on screen and, when there are others, the way to switch. */
-export function CompanyMenu({ companies: given }: { companies: Company[] | null }) {
+export function CompanyMenu({
+  companies: given,
+  isAdmin = false,
+}: {
+  companies: Company[] | null;
+  /** Whether to offer the page where companies are managed. */
+  isAdmin?: boolean;
+}) {
   const companies = useLastGiven(given);
   const router = useRouter();
   const pathname = usePathname();
-  const { ref, close } = useMenu();
+  const { ref, close, closeOnLink } = useMenu();
   const { choose, pending, failed, forget } = useChooseCompany();
   const shown = useShownCompany();
   const anyUnsaved = useAnyUnsaved();
@@ -116,6 +125,17 @@ export function CompanyMenu({ companies: given }: { companies: Company[] | null 
               );
             })}
           </ul>
+          {isAdmin && (
+            <div className="mt-1 border-t border-slate-100 pt-1" onClick={closeOnLink}>
+              <Link
+                href={COMPANIES_PATH}
+                aria-current={pathname === COMPANIES_PATH ? "page" : undefined}
+                className="block rounded-md px-3 py-3 text-sm text-slate-600 hover:bg-slate-100 lg:py-2"
+              >
+                Manage companies
+              </Link>
+            </div>
+          )}
         </div>
       </details>
       <ActionDialog

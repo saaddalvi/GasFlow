@@ -114,9 +114,10 @@ test**, then seeded, so each test starts from the same data. Its name must end i
 `_test`, which protects your development data.
 
 The web app has tests of its own, in `apps/web/test`, for how it works out which company
-a page is for, where a switch leads, and when switching asks about unsaved entries. The last
-runs the real forms in jsdom, with the Server Functions and the router replaced. They need no
-database. The rest of its screens are checked by hand.
+a page is for, where a switch leads, when switching asks about unsaved entries, the top bar's
+company, the Companies page, and moving a party. Those with screens run the real ones in
+jsdom, with the Server Functions, the router and the API replaced. They need no database. The
+rest of its screens are checked by hand.
 
 To run one file, or to rerun on changes:
 
@@ -200,7 +201,11 @@ In the API:
   corrections store, or bills already corrected would stop opening.
 - Everyone may read the companies and work in any of them; only admins change them. One
   with any party, active or not, cannot be deleted, nor can the last one. The first,
-  "Company A", is made by the migration, and by the seed if there is none.
+  "Company A", is made by the migration, and by the seed if there is none. The Companies
+  page (`/companies`) is linked from the company menu, or from the account menu while there
+  is only one company and so no menu.
+- Any staff member may move a party to another company until a bill names it, cancelled ones
+  included. The check runs while the party is locked, as every save of a bill locks it too.
 - A list or report of one company requires `companyId`: without it the answer is a 400,
   never every company's records, and an unknown one is a 404 (`refuseUnknownCompany`).
 - Pending returns, unmatched returns and the balance register cover one company. A stock
@@ -228,6 +233,8 @@ In the API:
 - Wrap a page of a company, or of a record, in `InCompany`, which shows the company in the
   top bar. Link with `components/link.tsx` and `components/search-form.tsx`, never with
   `next/link` or `next/form`, which lint refuses: theirs would leave the page's company.
+  `InCompany` also loads the top bar again when the page knows of a company that was added,
+  renamed or deleted elsewhere, so hand it all that `loadCompany` gives.
 - Build forms with `ActionForm` or `ActionDialog`, which report unsaved entries, so that
   switching company asks before losing them. They compare the form's fields with how they
   opened, so anything chosen has to show in a field.

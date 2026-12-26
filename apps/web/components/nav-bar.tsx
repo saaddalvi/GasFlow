@@ -8,6 +8,7 @@ import {
   BACKUP_PATH,
   BALANCE_REGISTER_PATH,
   BILLS_PATH,
+  COMPANIES_PATH,
   DASHBOARD_PATH,
   DAY_LEDGER_PATH,
   GASES_PATH,
@@ -17,6 +18,7 @@ import {
   STOCK_CARD_PATH,
   STOCK_REPORT_PATH,
 } from "@/lib/routes";
+import { useLastGiven } from "@/lib/use-last-given";
 import { CompanyMenu } from "./company-menu";
 import { Link } from "./link";
 import { LogoMark } from "./logo-mark";
@@ -55,6 +57,10 @@ export function NavBar({
   staffName?: string;
   isAdmin?: boolean;
 }) {
+  // The company menu has the way to the Companies page once there is a menu.
+  const hasCompanyMenu = (useLastGiven(companies)?.length ?? 0) > 1;
+  const offersCompanies = isAdmin && !hasCompanyMenu;
+
   return (
     <header className="sticky top-0 z-30 border-b border-slate-200 bg-white print:hidden">
       <div className="mx-auto flex h-14 max-w-6xl items-center gap-3 px-4 lg:gap-6">
@@ -66,12 +72,12 @@ export function NavBar({
           {/* A narrow screen has room for the company alone. */}
           <span className="truncate font-semibold max-sm:sr-only">{shopName}</span>
         </Link>
-        <CompanyMenu companies={companies} />
+        <CompanyMenu companies={companies} isAdmin={isAdmin} />
         <nav aria-label="Main" className="hidden gap-1 lg:flex">
           <RowOfLinks isAdmin={isAdmin} />
         </nav>
-        <AccountMenu staffName={staffName} />
-        <CollapsedMenu staffName={staffName} isAdmin={isAdmin} />
+        <AccountMenu staffName={staffName} offersCompanies={offersCompanies} />
+        <CollapsedMenu staffName={staffName} isAdmin={isAdmin} offersCompanies={offersCompanies} />
       </div>
     </header>
   );
@@ -181,8 +187,14 @@ function LinkGroup({
   );
 }
 
-/** The backup and sign out, behind the staff member's name, on a wider screen. */
-function AccountMenu({ staffName }: { staffName?: string }) {
+/** The backup, sign out and the like, behind the staff member's name, on a wider screen. */
+function AccountMenu({
+  staffName,
+  offersCompanies,
+}: {
+  staffName?: string;
+  offersCompanies: boolean;
+}) {
   const { ref, closeOnLink } = useMenu();
 
   return (
@@ -195,6 +207,7 @@ function AccountMenu({ staffName }: { staffName?: string }) {
         className="absolute right-0 top-full mt-2 w-64 rounded-lg border border-slate-200 bg-white p-1 shadow-lg"
         onClick={closeOnLink}
       >
+        {offersCompanies && <CompaniesLink />}
         <BackupDownload />
         <SignOut />
       </div>
@@ -203,7 +216,15 @@ function AccountMenu({ staffName }: { staffName?: string }) {
 }
 
 /** The whole navigation, the backup and sign out, behind one button on a narrower screen. */
-function CollapsedMenu({ staffName, isAdmin }: { staffName?: string; isAdmin: boolean }) {
+function CollapsedMenu({
+  staffName,
+  isAdmin,
+  offersCompanies,
+}: {
+  staffName?: string;
+  isAdmin: boolean;
+  offersCompanies: boolean;
+}) {
   const { ref, closeOnLink } = useMenu();
 
   return (
@@ -225,11 +246,26 @@ function CollapsedMenu({ staffName, isAdmin }: { staffName?: string; isAdmin: bo
           {staffName && (
             <p className="mb-1 px-3 text-sm text-slate-500">Signed in as {staffName}</p>
           )}
+          {offersCompanies && <CompaniesLink />}
           <BackupDownload />
           <SignOut />
         </div>
       </div>
     </details>
+  );
+}
+
+/** The way to the Companies page while there is no company menu to have it. */
+function CompaniesLink() {
+  const active = usePathname() === COMPANIES_PATH;
+  return (
+    <Link
+      href={COMPANIES_PATH}
+      aria-current={active ? "page" : undefined}
+      className="block rounded-md px-3 py-3 text-sm text-slate-600 hover:bg-slate-100"
+    >
+      Companies
+    </Link>
   );
 }
 

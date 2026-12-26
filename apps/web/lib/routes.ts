@@ -7,6 +7,9 @@ export const DASHBOARD_PATH = "/";
 /** The gases cylinders are counted by. */
 export const GASES_PATH = "/gases";
 
+/** Where admins add, rename and delete companies. */
+export const COMPANIES_PATH = "/companies";
+
 /** Every bill, a page at a time. */
 export const BILLS_PATH = "/bills";
 

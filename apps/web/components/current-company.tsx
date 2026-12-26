@@ -1,6 +1,7 @@
 "use client";
 
 import type { Company } from "@gasflow/shared";
+import { useRouter } from "next/navigation";
 import {
   createContext,
   useCallback,
@@ -14,6 +15,8 @@ import {
 import { chooseCompany, rememberCompany } from "@/app/(app)/company-actions";
 
 interface TopBarCompany {
+  /** Every company, as last loaded with the top bar. Null until they have been. */
+  companies: Company[] | null;
   /** The company the top bar shows. Null until one is known. */
   company: Company | null;
   /** Shows the company of the page on screen. */
@@ -34,9 +37,12 @@ const CompanyIdContext = createContext<string | undefined>(undefined);
  * rendered again from page to page, so each page says which company it is for.
  */
 export function CurrentCompanyProvider({
+  companies: given,
   initial,
   children,
 }: {
+  /** Every company. Null when they could not be loaded. */
+  companies: Company[] | null;
   /**
    * The company to show until a page says otherwise. Once one has, a change to this,
    * such as another tab's choice, is no concern of this tab's.
@@ -45,6 +51,13 @@ export function CurrentCompanyProvider({
   children: React.ReactNode;
 }) {
   const [shown, show] = useState(initial);
+  const [companies, setCompanies] = useState(given);
+  if (given && given !== companies) {
+    setCompanies(given);
+    // One that was listed and no longer is has been deleted. One that never was may be
+    // newer than the list.
+    if (shown && has(companies, shown) && !has(given, shown)) show(null);
+  }
   const company = shown ?? initial;
   const remembering = useRef(Promise.resolve());
 
@@ -54,8 +67,8 @@ export function CurrentCompanyProvider({
   }, []);
   const remembered = useCallback(() => remembering.current, []);
   const topBar = useMemo(
-    () => ({ company, show, remember, remembered }),
-    [company, remember, remembered],
+    () => ({ companies, company, show, remember, remembered }),
+    [companies, company, remember, remembered],
   );
 
   return (
@@ -63,6 +76,11 @@ export function CurrentCompanyProvider({
       <CompanyIdContext value={company?.id}>{children}</CompanyIdContext>
     </TopBarContext>
   );
+}
+
+/** Whether this company is among them, whatever its name. */
+function has(companies: Company[] | null, { id }: Company): boolean {
+  return companies?.some((company) => company.id === id) ?? false;
 }
 
 function useTopBar(): TopBarCompany {
@@ -83,10 +101,37 @@ export function useCompanyId(): string | undefined {
   return useContext(CompanyIdContext);
 }
 
+/**
+ * Loads the top bar again when a page finds that its companies are out of date, as when
+ * one was added, renamed or deleted from another tab. The layout is not rendered again
+ * from page to page, so it would not find out by itself.
+ */
+export function useKeepCompaniesCurrent(
+  /** Every company, as the page knows them. */
+  every: Company[] | undefined,
+  /** The page's own, for a page that knows no others. */
+  own?: Company | null,
+) {
+  const { companies } = useTopBar();
+  const router = useRouter();
+  const inTopBar = (company: Company) =>
+    companies?.some(({ id, name }) => id === company.id && name === company.name);
+  const known = every ?? (own ? [own] : []);
+  // One that could not be loaded at all is asked for by the menu.
+  const outdated =
+    companies !== null &&
+    (!known.every(inTopBar) || (every !== undefined && every.length !== companies.length));
+
+  useEffect(() => {
+    if (outdated) router.refresh();
+  }, [outdated, router]);
+}
+
 /** Around a page of one company: shows it in the top bar, and keeps the page's links in it. */
 export function InCompany({
   company,
   companyId = company?.id,
+  companies,
   record,
   children,
 }: {
@@ -94,6 +139,8 @@ export function InCompany({
   company: Company | null;
   /** Given when the address says which company, even if the company could not be loaded. */
   companyId?: string;
+  /** Every company, if the page has loaded them. */
+  companies?: Company[];
   /** The id of the one bill or party the page is about, whose company is then remembered. */
   record?: string;
   children: React.ReactNode;
@@ -103,6 +150,7 @@ export function InCompany({
   const id = company?.id;
   const name = company?.name;
   const opened = useRef<string>(undefined);
+  useKeepCompaniesCurrent(companies, company);
 
   useEffect(() => {
     if (id && name) show({ id, name });

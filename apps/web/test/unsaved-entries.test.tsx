@@ -117,7 +117,7 @@ afterEach(() => {
 
 /** The top bar of company A, over a page. */
 const layout = (page: React.ReactNode) => (
-  <CurrentCompanyProvider initial={A}>
+  <CurrentCompanyProvider companies={[A, B]} initial={A}>
     <UnsavedEntriesProvider>
       <CompanyMenu companies={[A, B]} />
       <main>{page}</main>

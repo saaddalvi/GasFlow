@@ -19,6 +19,7 @@ export default async function AppLayout({ children }: Readonly<{ children: React
 
   return (
     <CurrentCompanyProvider
+      companies={companies}
       initial={whichCompany(companies ?? [], { remembered }).sendOnTo ?? null}
     >
       <UnsavedEntriesProvider>

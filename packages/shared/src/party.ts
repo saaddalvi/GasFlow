@@ -71,9 +71,11 @@ export type NewParty = z.infer<typeof newPartySchema>;
 
 /**
  * A change to a party: only what it mentions is changed. A party keeps the type
- * it was added with.
+ * it was added with, and its company too once any bill names it.
  */
-export const partyChangesSchema = z.object(partyFields).partial();
+export const partyChangesSchema = z
+  .object({ companyId: z.uuid("Choose a company."), ...partyFields })
+  .partial();
 
 export type PartyChanges = z.infer<typeof partyChangesSchema>;
 

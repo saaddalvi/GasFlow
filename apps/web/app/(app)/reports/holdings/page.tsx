@@ -59,10 +59,10 @@ export default async function StockCardPage({
   if (inCompany.instead) {
     return inCompany.instead;
   }
-  const { companyId, company } = inCompany;
+  const { companyId } = inCompany;
 
   return (
-    <InCompany companyId={companyId} company={company} record={asksAbout?.id}>
+    <InCompany {...inCompany} record={asksAbout?.id}>
       <div className="space-y-6">
         {/* A card is wider than it is tall. */}
         <style>{"@page { size: landscape; margin: 12mm; }"}</style>

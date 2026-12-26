@@ -40,10 +40,17 @@ export async function listParties(db: Database, query: PartyListQuery) {
 
 export async function createParty(db: Database, party: NewParty) {
   const abbreviation = party.abbreviation ?? abbreviate(party.name);
+  return refusingUnknownCompany(
+    db.party.create({ data: { ...party, abbreviation }, select: PARTY }),
+  );
+}
+
+/** Refuses to save a party into a company that isn't there, or was deleted meanwhile. */
+async function refusingUnknownCompany<T>(save: PromiseLike<T>): Promise<T> {
   try {
-    return await db.party.create({ data: { ...party, abbreviation }, select: PARTY });
+    return await save;
   } catch (error) {
-    // The company is the one thing a new party names.
+    // The company is the one thing a party names.
     if (isUnknownReference(error)) {
       throw noSuchCompany();
     }
@@ -62,14 +69,18 @@ export async function getParty(db: Database, partyId: string) {
 
 /**
  * Changes what is mentioned. An abbreviation made blank is made from the name
- * again. A party with cylinders or unmatched returns cannot be deactivated.
+ * again. A party with cylinders or unmatched returns cannot be deactivated, and one
+ * that any bill names cannot be moved to another company.
  */
 export function changeParty(db: Database, partyId: string, changes: PartyChanges) {
-  return db.$transaction(async (tx) => {
+  const change = db.$transaction(async (tx) => {
     // Held, so that no bill can be saved for the party between the checks and the change.
     const party = await lockParty(tx, partyId);
     if (party.type === "shop") {
       throw new Refusal(409, "The shop cannot be changed.");
+    }
+    if (changes.companyId && changes.companyId !== party.companyId) {
+      await refuseOnceBilled(tx, partyId, party.name);
     }
     // One that is already inactive can still be edited, whatever it has come to hold.
     if (party.active && changes.active === false) {
@@ -83,6 +94,7 @@ export function changeParty(db: Database, partyId: string, changes: PartyChanges
       select: PARTY,
     });
   });
+  return refusingUnknownCompany(change);
 }
 
 /**
@@ -99,6 +111,20 @@ export async function lockParty(tx: Transaction, partyId: string) {
     throw noSuchParty();
   }
   return party;
+}
+
+/**
+ * Refuses to move a party that any bill names, cancelled ones too, as its bills would
+ * go with it into the other company.
+ */
+async function refuseOnceBilled(tx: Transaction, partyId: string, name: string): Promise<void> {
+  const bill = await tx.bill.findFirst({
+    where: { OR: [{ fromPartyId: partyId }, { toPartyId: partyId }] },
+    select: { id: true },
+  });
+  if (bill) {
+    throw new Refusal(409, `${name} is named on a bill, so it cannot be moved to another company.`);
+  }
 }
 
 /**

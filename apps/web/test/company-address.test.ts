@@ -21,7 +21,7 @@ const COMPANY_PAGES = [
   "/reports/party-balance",
   "/reports/holdings",
 ];
-const SHARED_PAGES = ["/gases", "/staff", "/reports/ledger", "/backup"];
+const SHARED_PAGES = ["/gases", "/staff", "/companies", "/reports/ledger", "/backup"];
 const RECORD_PAGES = [
   "/bills/b1",
   "/bills/b1/correct",

@@ -12,6 +12,8 @@ interface PageCompany {
   companyId: string;
   /** Null when the companies could not be loaded, though the address names one. */
   company: Company | null;
+  /** Every company there is, or undefined when they could not be loaded. */
+  companies?: Company[];
   instead?: undefined;
 }
 
@@ -30,14 +32,14 @@ export async function loadCompany(
   path: string,
   searchParams: Promise<Record<string, string | string[] | undefined>>,
 ): Promise<PageCompany | NoPageCompany> {
-  const [params, companies, remembered] = await Promise.all([
+  const [params, listed, remembered] = await Promise.all([
     searchParams,
     orNull(fetchCompanies()),
     rememberedCompanyId(),
   ]);
   const named = params[COMPANY_PARAM];
   const asked = typeof named === "string" ? named : undefined;
-  if (!companies) {
+  if (!listed) {
     // A page that names one still tries, so that a part-filled form stays up.
     return asked
       ? { companyId: asked, company: null }
@@ -49,21 +51,17 @@ export async function loadCompany(
           ),
         };
   }
+  const companies = listed.map(({ id, name }) => ({ id, name }));
   const { company, sendOnTo } = whichCompany(companies, { asked, remembered });
   if (company) {
-    return { companyId: company.id, company };
+    return { companyId: company.id, company, companies };
   }
   const address = addressOf(path, params);
   if (sendOnTo) {
     redirect(withCompany(address, sendOnTo.id));
   }
   return {
-    instead: (
-      <ChooseCompany
-        companies={companies.map(({ id, name }) => ({ id, name }))}
-        address={address}
-      />
-    ),
+    instead: <ChooseCompany companies={companies} address={address} />,
   };
 }
 
