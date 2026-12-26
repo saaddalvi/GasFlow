@@ -79,6 +79,8 @@ export type PartyChanges = z.infer<typeof partyChangesSchema>;
 
 /** Which parties to list. */
 export const partyListQuerySchema = z.object({
+  /** The company whose parties they are. */
+  companyId: z.uuid("Choose a company."),
   /** Part of a name, in any capitals. */
   search: text("Search for one name at a time.").optional(),
   type: optionalChoice(partyTypeSchema),

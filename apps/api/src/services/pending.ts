@@ -308,7 +308,7 @@ export async function findPendingRows(
   return rows.map(asRow);
 }
 
-/** One page of the active customers by name, each with what they have pending. */
+/** One page of the company's active customers by name, each with what they have pending. */
 export async function listReturnCustomers(
   db: Database,
   query: ReturnCustomerListQuery,

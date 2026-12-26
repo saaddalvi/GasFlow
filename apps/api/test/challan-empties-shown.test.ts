@@ -161,13 +161,13 @@ test("the stock card file labels a challan's empties by the challan", async () =
 });
 
 test("the dashboard, pending returns and party report count a challan's empties", async () => {
-  const { challan, oxygen, customer, body, held } = await start();
+  const { company, challan, oxygen, customer, body, held } = await start();
   const first = await challan(oxygen(6, 0), { date: "2026-11-02" });
   const today = await challan(oxygen(4, 5), { date: "2026-11-26" });
 
   const { received, dispatched, pendingReturns } = await body("/api/dashboard", dashboardSchema);
   const list = await body("/api/reports/pending-returns", pendingReturnListSchema);
-  const { parties } = await body("/api/reports/parties?type=customer", partyReportSchema);
+  const { parties } = await body(`/api/reports/parties?companyId=${company.id}`, partyReportSchema);
 
   expect(received).toEqual({ quantity: 5, gases: [held("Medical oxygen", 5)] });
   expect(dispatched.quantity).toBe(4);

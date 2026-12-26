@@ -49,9 +49,13 @@ async function startAsStaff() {
     return partySchema.parse(response.json());
   }
 
-  /** The party list for a query such as "type=customer". */
+  /** Asks for the first company's party list, for a query such as "type=customer". */
+  const getParties = (query = "") =>
+    app.inject({ method: "GET", url: `/api/parties?companyId=${company.id}&${query}`, headers });
+
+  /** That list, expecting it to be given. */
   async function listParties(query = "") {
-    const response = await app.inject({ method: "GET", url: `/api/parties?${query}`, headers });
+    const response = await getParties(query);
     expect(response.statusCode).toBe(200);
     return partyListSchema.parse(response.json());
   }
@@ -81,6 +85,7 @@ async function startAsStaff() {
     changeParty,
     addParty,
     addCustomers,
+    getParties,
     listParties,
     listNames,
     shop,
@@ -328,9 +333,9 @@ test.each([
 });
 
 test("the party list cannot be narrowed to the shop", async () => {
-  const { app, headers } = await startAsStaff();
+  const { getParties } = await startAsStaff();
 
-  const response = await app.inject({ method: "GET", url: "/api/parties?type=shop", headers });
+  const response = await getParties("type=shop");
 
   expect(response.statusCode).toBe(400);
   expect(response.json()).toMatchObject({ message: BAD_TYPE });
@@ -382,9 +387,9 @@ test("a long party list comes a page at a time", async () => {
 test.each(["page=0", "page=two", "page=1.5"])(
   "a party list asked for %s is refused",
   async (query) => {
-    const { app, headers } = await startAsStaff();
+    const { getParties } = await startAsStaff();
 
-    const response = await app.inject({ method: "GET", url: `/api/parties?${query}`, headers });
+    const response = await getParties(query);
 
     expect(response.statusCode).toBe(400);
     expect(response.json()).toMatchObject({ message: "There is no such page." });
@@ -439,9 +444,9 @@ test.each([
   ["for two names at once", "search=city&search=ruby", "Search for one name at a time."],
   ["for an unusable character", "search=%00", "Remove the characters that cannot be saved."],
 ])("a search %s is refused", async (_case, query, message) => {
-  const { app, headers } = await startAsStaff();
+  const { getParties } = await startAsStaff();
 
-  const response = await app.inject({ method: "GET", url: `/api/parties?${query}`, headers });
+  const response = await getParties(query);
 
   expect(response.statusCode).toBe(400);
   expect(response.json()).toMatchObject({ message });

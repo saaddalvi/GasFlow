@@ -195,9 +195,12 @@ In the API:
 - Everyone may read the companies and work in any of them; only admins change them. One
   with any party, active or not, cannot be deleted, nor can the last one. The first,
   "Company A", is made by the migration, and by the seed if there is none.
+- A list or report of one company requires `companyId`: without it the answer is a 400,
+  never every company's records, and an unknown one is a 404 (`refuseUnknownCompany`).
 - Until staff can choose a company, the web app works in the first by name, from
   `fetchCurrentCompany` in `apps/web/lib/api.ts`. A page asks for it once and hands its
-  id to the page's forms, which never work one out themselves.
+  id to the page's forms and pickers, which never work one out themselves. A page about
+  one record, such as a stock card or a correction, takes the record's company instead.
 - Tests replace the clock and the identity provider, and nothing else, with the
   stand-ins in `test/support`.
 - `src/auth.ts` requires sign-in for every request and puts the person in

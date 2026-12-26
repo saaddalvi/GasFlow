@@ -8,16 +8,19 @@ import { startAgency } from "./support/agency";
 /** The agency, with the means to read the party list as its page shows it. */
 async function start() {
   const agency = await startAgency();
-  const { get } = agency;
+  const { get, company } = agency;
 
-  /** One page of the party list, for a query such as "type=customer". */
+  /** Asks for the first company's party list, for a query such as "type=customer". */
+  const getReport = (query = "") => get(`/api/reports/parties?companyId=${company.id}&${query}`);
+
+  /** One page of that list, expecting it to be given. */
   async function partyReport(query = "") {
-    const response = await get(`/api/reports/parties?${query}`);
+    const response = await getReport(query);
     expect(response.statusCode).toBe(200);
     return partyReportSchema.parse(response.json());
   }
 
-  return { ...agency, partyReport };
+  return { ...agency, getReport, partyReport };
 }
 
 const NONE = {
@@ -145,12 +148,12 @@ test("before any party is added, every figure is nothing", async () => {
 
 test("the list is narrowed and paged like the list of parties", async () => {
   const agency = await start();
-  const { addParty, partyReport } = agency;
+  const { addParty, getReport, partyReport } = agency;
   for (let count = 1; count <= 51; count += 1) {
     await addParty("customer", `Customer ${String(count).padStart(2, "0")}`);
   }
 
-  expect((await agency.get("/api/reports/parties?type=refiller")).statusCode).toBe(400);
+  expect((await getReport("type=refiller")).statusCode).toBe(400);
   expect(await partyReport("type=customer&page=2")).toMatchObject({
     parties: [{ name: "Customer 51" }],
     total: 51,

@@ -50,17 +50,24 @@ export type CylindersBill = Bill & { type: CylindersType };
 type WrittenOffFrom = "shop" | "customer";
 
 export function CylindersForm({
+  companyId,
   choices,
   bill,
 }: {
+  /**
+   * The company whose customers a write-off can be from. Null for a bill being
+   * corrected, which is the shop's and names no customer.
+   */
+  companyId: string | null;
   choices: FormChoices | null;
   /** The bill being corrected, whose type stays. Left out for a new one. */
   bill?: CylindersBill;
 }) {
   const shown = useLastGiven(choices);
+  const company = useLastGiven(companyId);
 
-  return shown ? (
-    <Form choices={shown} bill={bill} />
+  return shown && (company || bill) ? (
+    <Form companyId={company} choices={shown} bill={bill} />
   ) : (
     <LoadError>
       The form could not be loaded. Check that the API is running, then reload the page.
@@ -69,9 +76,11 @@ export function CylindersForm({
 }
 
 function Form({
+  companyId,
   choices: { startDate, today, gases },
   bill,
 }: {
+  companyId: string | null;
   choices: FormChoices;
   bill?: CylindersBill;
 }) {
@@ -171,10 +180,10 @@ function Form({
                 {!bill && <option value="customer">A customer</option>}
               </SelectField>
             )}
-            {fromCustomer && (
+            {fromCustomer && companyId && (
               // Only a customer with cylinders pending has any to write off, so no
               // new one is offered.
-              <CustomerPicker chosen={customer} onChoose={setCustomer} />
+              <CustomerPicker companyId={companyId} chosen={customer} onChoose={setCustomer} />
             )}
             {type === "write_off" && (
               <SelectField

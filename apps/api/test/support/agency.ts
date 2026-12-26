@@ -393,9 +393,12 @@ export async function startAgency({ startDate = START_DATE }: { startDate?: stri
     return pendingListSchema.parse(response.json()).rows;
   }
 
-  /** What the customer picker lists for a query such as "search=city". */
-  async function returnCustomers(query = "") {
-    const response = await get(`/api/returns/customers?${query}`);
+  /**
+   * What the customer picker lists for a query such as "search=city", in the first
+   * company or in the one given.
+   */
+  async function returnCustomers(query = "", { id: companyId } = company) {
+    const response = await get(`/api/returns/customers?companyId=${companyId}&${query}`);
     expect(response.statusCode).toBe(200);
     return returnCustomerListSchema.parse(response.json());
   }

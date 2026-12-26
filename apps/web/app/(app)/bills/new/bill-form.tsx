@@ -43,7 +43,7 @@ export function BillForm({
   choices,
   bill,
 }: {
-  /** The company that a customer added from the bill joins. */
+  /** The company whose customers are offered, and which one added from the bill joins. */
   companyId: string | null;
   choices: FormChoices | null;
   /** The bill being corrected. Left out for a new one. */
@@ -131,6 +131,7 @@ function Form({
               <BillDateField startDate={startDate} value={date} onChange={setDate} />
               <div className="sm:col-span-2 lg:col-span-1">
                 <PartyPicker
+                  companyId={companyId}
                   type="customer"
                   chosen={customer}
                   onChoose={setCustomer}

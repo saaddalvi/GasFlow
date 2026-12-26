@@ -98,6 +98,7 @@ export type PendingReturnList = z.infer<typeof pendingReturnListSchema>;
 
 /** Which customers the customer picker offers. */
 export const returnCustomerListQuerySchema = partyListQuerySchema.pick({
+  companyId: true,
   search: true,
   page: true,
 });

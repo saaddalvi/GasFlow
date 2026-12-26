@@ -13,7 +13,7 @@ import { LoadError } from "@/components/load-error";
 import { LogoMark } from "@/components/logo-mark";
 import { PageHeading } from "@/components/page-heading";
 import { NoRecords } from "@/components/report-day";
-import { fetchParty, fetchShop, fetchStockCard, orNull } from "@/lib/api";
+import { fetchCurrentCompany, fetchParty, fetchShop, fetchStockCard, orNull } from "@/lib/api";
 import { formatDate } from "@/lib/dates";
 import { partyPath, STOCK_CARD_PATH, stockCardPath } from "@/lib/routes";
 import { stockCardSearch } from "@/lib/stock-card-search";
@@ -34,17 +34,20 @@ export default async function StockCardPage({
   const params = await searchParams;
   const asked = checkInput(stockCardQuerySchema, params);
   const query = asked.data;
-  const [answer, shop] = await Promise.all([
+  const [answer, shop, asksAbout] = await Promise.all([
     query ? orNull(fetchStockCard(query)) : null,
     orNull(fetchShop()),
+    // Undefined when nobody is asked about, or there is no such party.
+    typeof params.partyId === "string" ? orNull(fetchParty(params.partyId)) : undefined,
   ]);
   const card = answer?.card;
   // There is nothing to put on paper or in a file before the records begin.
   const recorded = Boolean(card?.startDate && card.to >= card.startDate);
   // The picker keeps whoever was asked about, even when there is no card to show.
-  const party =
-    card?.party ??
-    (typeof params.partyId === "string" ? await orNull(fetchParty(params.partyId)) : null);
+  const party = card?.party ?? asksAbout;
+  // A card is of its party's company, whichever is current.
+  const company =
+    asksAbout === undefined ? await orNull(fetchCurrentCompany()) : (asksAbout?.company ?? null);
 
   return (
     <div className="space-y-6">
@@ -87,13 +90,22 @@ export default async function StockCardPage({
           )}
         </PageHeading>
       </div>
-      <CardFilters
-        key={query ? stockCardSearch(query) : ""}
-        party={party ? { id: party.id, name: party.name } : null}
-        // Left blank unless asked for, so that a new last date brings its own year.
-        from={query?.full ? card?.from : query?.from}
-        to={card?.to ?? query?.to}
-      />
+      {company ? (
+        <CardFilters
+          key={query ? stockCardSearch(query) : ""}
+          companyId={company.id}
+          party={party ? { id: party.id, name: party.name } : null}
+          // Left blank unless asked for, so that a new last date brings its own year.
+          from={query?.full ? card?.from : query?.from}
+          to={card?.to ?? query?.to}
+        />
+      ) : (
+        <div className="print:hidden">
+          <LoadError>
+            The customers could not be loaded. Check that the API is running, then reload the page.
+          </LoadError>
+        </div>
+      )}
       {params.partyId === undefined ? (
         <EmptyState>Choose a customer to see their stock card.</EmptyState>
       ) : asked.problem !== undefined ? (

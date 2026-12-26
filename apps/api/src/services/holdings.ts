@@ -225,15 +225,17 @@ interface DayOfGas {
   returned: number;
 }
 
-/** The cylinders held by customers, and how many of them are below zero. */
+/** The cylinders held by the company's customers, and how many of them are below zero. */
 export async function sumHoldings(
   db: Database,
+  companyId: string,
 ): Promise<Pick<PartySummary, "withCustomers" | "belowZero">> {
   const [sums] = await db.$queryRaw<[Pick<PartySummary, "withCustomers" | "belowZero">]>`
     WITH held AS (
       SELECT p.id AS party_id, SUM(m.quantity) AS quantity
         FROM (${MOVEMENTS}) m
         JOIN parties p ON p.id = m.party_id AND p.type = 'customer'
+       WHERE p.company_id = ${companyId}::uuid
        GROUP BY p.id, m.gas_id
     )
     SELECT COALESCE(SUM(quantity), 0)::int AS "withCustomers",

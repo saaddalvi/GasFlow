@@ -8,16 +8,18 @@ import {
 import { containing, isUnknownReference, type Database, type Transaction } from "../database";
 import { Refusal } from "../refusal";
 import { abbreviate } from "./abbreviation";
-import { COMPANY, noSuchCompany } from "./companies";
+import { COMPANY, noSuchCompany, refuseUnknownCompany } from "./companies";
 import { findHoldings } from "./holdings";
 import { countUnmatchedOf } from "./unmatched";
 
 const PAGE_SIZE = 50;
 
-/** One page of customers, by name. */
+/** One page of a company's customers, by name. */
 export async function listParties(db: Database, query: PartyListQuery) {
-  const { search, type, inactive, page } = query;
+  const { companyId, search, type, inactive, page } = query;
+  await refuseUnknownCompany(db, companyId);
   const where = {
+    companyId,
     type: type ?? { in: [...PARTY_TYPES] },
     active: inactive ? undefined : true,
     name: search ? containing(search) : undefined,

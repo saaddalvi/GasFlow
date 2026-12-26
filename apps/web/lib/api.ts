@@ -99,7 +99,7 @@ export async function fetchGases({ retired = false } = {}): Promise<GasList> {
 }
 
 export async function fetchParties(query: PartyListQuery): Promise<PartyList> {
-  return partyListSchema.parse(await getJson(`/api/parties?${partyListSearch(query)}`));
+  return partyListSchema.parse(await getJson(`/api/parties?${companyPartySearch(query)}`));
 }
 
 /** The party, or undefined if there is none with this id. */
@@ -108,9 +108,15 @@ export async function fetchParty(partyId: string): Promise<Party | undefined> {
   return found === undefined ? undefined : partySchema.parse(found);
 }
 
-/** The parties asked for, with what each holds, and the figures for all of them. */
+/** The parties asked for, with what each holds, and the figures for their whole company. */
 export async function fetchPartyReport(query: PartyListQuery): Promise<PartyReport> {
-  return partyReportSchema.parse(await getJson(`/api/reports/parties?${partyListSearch(query)}`));
+  const path = `/api/reports/parties?${companyPartySearch(query)}`;
+  return partyReportSchema.parse(await getJson(path));
+}
+
+/** The query string that asks the API for these parties of the company. */
+function companyPartySearch({ companyId, ...filters }: PartyListQuery): string {
+  return `${new URLSearchParams({ companyId })}&${partyListSearch(filters)}`;
 }
 
 /** What the party holds now, and what has moved this month. */
@@ -139,12 +145,13 @@ export async function fetchBills(query: BillListQuery): Promise<BillList> {
   return billListSchema.parse(await getJson(`/api/bills?${billListSearch(query)}`));
 }
 
-/** The customers the picker offers, with what each has pending. */
+/** The company's customers the picker offers, with what each has pending. */
 export async function fetchReturnCustomers({
+  companyId,
   search = "",
   page,
 }: ReturnCustomerListQuery): Promise<ReturnCustomerList> {
-  const query = new URLSearchParams({ search, page: String(page) });
+  const query = new URLSearchParams({ companyId, search, page: String(page) });
   return returnCustomerListSchema.parse(await getJson(`/api/returns/customers?${query}`));
 }
 

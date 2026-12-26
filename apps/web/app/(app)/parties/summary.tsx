@@ -1,6 +1,6 @@
 import { PARTY_TYPES, type PartySummary } from "@gasflow/shared";
 
-/** The figures for every party, whatever the list below is narrowed to. */
+/** The figures for all the company's parties, whatever the list below is narrowed to. */
 export function Summary({
   summary: { active, withCustomers, belowZero },
 }: {

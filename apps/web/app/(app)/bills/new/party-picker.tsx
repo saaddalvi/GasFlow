@@ -9,15 +9,18 @@ import { NEW_BILL_PATH } from "@/lib/routes";
 export type ChosenParty = Pick<Party, "id" | "name">;
 
 /**
- * A box to search the active parties of one type by name and choose one, or to add
- * one. Give it a key of its type, so that it starts afresh for another.
+ * A box to search a company's active parties of one type by name and choose one, or
+ * to add one. Give it a key of its type, so that it starts afresh for another.
  */
 export function PartyPicker({
+  companyId,
   type,
   chosen,
   onChoose,
   onNew,
 }: {
+  /** The company of the page, whose parties are offered. */
+  companyId: string;
   type: PartyType;
   chosen: ChosenParty | null;
   onChoose: (party: ChosenParty | null) => void;
@@ -31,7 +34,7 @@ export function PartyPicker({
       chosen={chosen}
       onChoose={(party: Party | null) => onChoose(party && { id: party.id, name: party.name })}
       address={(search) =>
-        `${NEW_BILL_PATH}/parties?${new URLSearchParams({ type, search }).toString()}`
+        `${NEW_BILL_PATH}/parties?${new URLSearchParams({ companyId, type, search }).toString()}`
       }
       schema={partyListSchema}
       read={({ parties, total }) => ({ options: parties, total })}

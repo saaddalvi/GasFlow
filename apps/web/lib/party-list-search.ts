@@ -1,7 +1,10 @@
 import type { PartyListQuery } from "@gasflow/shared";
 
-/** The query string that asks for these parties, on the web app and the API alike. */
-export function partyListSearch({ search, type, inactive, page }: PartyListQuery): string {
+/** What narrows a company's party list. */
+export type PartyFilters = Omit<PartyListQuery, "companyId">;
+
+/** The part of a query string that narrows the party list, on the web app and the API alike. */
+export function partyListSearch({ search, type, inactive, page }: PartyFilters): string {
   const query = new URLSearchParams();
   if (search) query.set("search", search);
   if (type) query.set("type", type);

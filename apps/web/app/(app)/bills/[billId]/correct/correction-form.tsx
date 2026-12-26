@@ -32,7 +32,7 @@ export function CorrectionForm({
   return bill.type === "opening_stock" ? (
     <OpeningStockCorrectionForm key={bill.id} bill={bill} gases={choices.gases} />
   ) : bill.type === "add_cylinders" || bill.type === "write_off" ? (
-    <CylindersForm key={bill.id} bill={bill as CylindersBill} choices={choices} />
+    <CylindersForm key={bill.id} companyId={null} bill={bill as CylindersBill} choices={choices} />
   ) : (
     // A return from a customer is never offered here, which leaves dispatch bills.
     <BillForm

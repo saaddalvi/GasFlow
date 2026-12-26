@@ -4,7 +4,7 @@ import { fetchReturnCustomers } from "@/lib/api";
 import { answerLookup } from "@/lib/lookup-route";
 
 /**
- * The active customers whose names match, with what each has pending, for the
+ * The company's active customers whose names match, with what each has pending, for the
  * customer picker. A route rather than a Server Function, which would
  * wait its turn behind others.
  */

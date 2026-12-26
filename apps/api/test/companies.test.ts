@@ -190,8 +190,9 @@ test("a party joins the company named, and says which it is", async () => {
   expect(party.company).toEqual(deccan);
   const [viewed, listed, reported] = [
     (await get(`/api/parties/${party.id}`)).json<object>(),
-    (await get("/api/parties")).json<{ parties: object[] }>().parties[0],
-    (await get("/api/reports/parties")).json<{ parties: object[] }>().parties[0],
+    (await get(`/api/parties?companyId=${deccan.id}`)).json<{ parties: object[] }>().parties[0],
+    (await get(`/api/reports/parties?companyId=${deccan.id}`)).json<{ parties: object[] }>()
+      .parties[0],
   ];
   for (const shown of [viewed, listed, reported]) {
     expect(shown).toMatchObject({ name: "City Hospital", company: deccan });
@@ -201,6 +202,7 @@ test("a party joins the company named, and says which it is", async () => {
 test("a party added as its company is deleted leaves neither without the other", async () => {
   const { app, staff, addCompany, deleteCompany, companies, get, openConnections } = await start();
 
+  const saved: string[] = [];
   for (let round = 1; round <= 5; round++) {
     const deccan = await addCompany(`Deccan Gases ${round}`);
     await openConnections();
@@ -219,12 +221,15 @@ test("a party added as its company is deleted leaves neither without the other",
       [201, 409],
       [404, 204],
     ]).toContainEqual([added.statusCode, deleted.statusCode]);
+    if (added.statusCode === 201) saved.push(added.json<{ id: string }>().id);
   }
 
   // Whatever was added still has its company.
-  const { parties } = (await get("/api/parties")).json<{ parties: { company: object }[] }>();
   const kept = (await companies()).map(({ id, name }) => ({ id, name }));
-  for (const { company } of parties) expect(kept).toContainEqual(company);
+  for (const id of saved) {
+    const { company } = (await get(`/api/parties/${id}`)).json<{ company: object }>();
+    expect(kept).toContainEqual(company);
+  }
 });
 
 test("a customer's bill carries their company, at the top level only", async () => {

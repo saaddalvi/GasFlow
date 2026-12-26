@@ -4,7 +4,14 @@ import Link from "next/link";
 import { EmptyState } from "@/components/empty-state";
 import { LoadError } from "@/components/load-error";
 import { PageHeading } from "@/components/page-heading";
-import { fetchGases, fetchMe, fetchStartDate, fetchToday, orNull } from "@/lib/api";
+import {
+  fetchCurrentCompany,
+  fetchGases,
+  fetchMe,
+  fetchStartDate,
+  fetchToday,
+  orNull,
+} from "@/lib/api";
 import { OPENING_STOCK_PATH } from "@/lib/routes";
 import type { FormChoices } from "../new/bill-form";
 import { CylindersForm } from "./cylinders-form";
@@ -15,7 +22,8 @@ export const metadata: Metadata = {
 
 export default async function AddOrWriteOffPage() {
   await auth.protect();
-  const [me, setup, today, gases] = await Promise.all([
+  const [company, me, setup, today, gases] = await Promise.all([
+    orNull(fetchCurrentCompany()),
     orNull(fetchMe()),
     orNull(fetchStartDate()),
     orNull(fetchToday()),
@@ -48,7 +56,7 @@ export default async function AddOrWriteOffPage() {
           page, before bills are entered.
         </EmptyState>
       ) : (
-        <CylindersForm choices={choices} />
+        <CylindersForm companyId={company?.id ?? null} choices={choices} />
       )}
     </div>
   );

@@ -13,10 +13,13 @@ import { STOCK_CARD_PATH } from "@/lib/routes";
  * address. Give it a new key when the address changes, so that it starts afresh.
  */
 export function CardFilters({
+  companyId,
   party,
   from,
   to,
 }: {
+  /** The company of the page, whose customers are offered. */
+  companyId: string;
   party: Choice | null;
   from?: string;
   to?: string;
@@ -37,7 +40,7 @@ export function CardFilters({
           chosen={chosen}
           onChoose={(found: Party | null) => setChosen(found && { id: found.id, name: found.name })}
           address={(search) =>
-            `${STOCK_CARD_PATH}/parties?${new URLSearchParams({ search }).toString()}`
+            `${STOCK_CARD_PATH}/parties?${new URLSearchParams({ companyId, search }).toString()}`
           }
           schema={partyListSchema}
           read={({ parties, total }) => ({ options: parties, total })}

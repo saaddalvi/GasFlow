@@ -51,6 +51,14 @@ export function deleteCompany(db: Database, companyId: string): Promise<void> {
   });
 }
 
+/** Turns away a request about a company that there isn't, rather than answer it with nothing. */
+export async function refuseUnknownCompany(db: Database, companyId: string): Promise<void> {
+  const company = await db.company.findUnique({ where: { id: companyId }, select: { id: true } });
+  if (!company) {
+    throw noSuchCompany();
+  }
+}
+
 export function noSuchCompany(): Refusal {
   return new Refusal(404, "There is no such company.");
 }

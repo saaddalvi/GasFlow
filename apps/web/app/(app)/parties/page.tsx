@@ -4,7 +4,6 @@ import {
   partyListQuerySchema,
   PARTY_TYPE_NAMES,
   BILL_TYPE_NAMES,
-  type PartyListQuery,
   type PartyReport,
   type ReportedParty,
 } from "@gasflow/shared";
@@ -19,15 +18,17 @@ import { LoadError } from "@/components/load-error";
 import { PageHeading } from "@/components/page-heading";
 import { EmptyPage, Pagination } from "@/components/pagination";
 import { Tag } from "@/components/tag";
-import { fetchPartyReport, orNull } from "@/lib/api";
+import { fetchCurrentCompany, fetchPartyReport, orNull } from "@/lib/api";
 import { formatDate } from "@/lib/dates";
-import { partyListSearch } from "@/lib/party-list-search";
+import { partyListSearch, type PartyFilters } from "@/lib/party-list-search";
 import { billPath, partyPath, PARTIES_PATH } from "@/lib/routes";
 import { Summary } from "./summary";
 
 export const metadata: Metadata = {
   title: "Parties · GasFlow",
 };
+
+const filtersSchema = partyListQuerySchema.omit({ companyId: true });
 
 export default async function PartiesPage({
   searchParams,
@@ -36,9 +37,10 @@ export default async function PartiesPage({
 }) {
   await auth.protect();
   // An address typed by hand that asks for nonsense gets the whole list.
-  const asked = partyListQuerySchema.safeParse(await searchParams);
-  const query = asked.data ?? partyListQuerySchema.parse({});
-  const list = await orNull(fetchPartyReport(query));
+  const asked = filtersSchema.safeParse(await searchParams);
+  const query = asked.data ?? filtersSchema.parse({});
+  const company = await orNull(fetchCurrentCompany());
+  const list = company && (await orNull(fetchPartyReport({ ...query, companyId: company.id })));
   const queryString = partyListSearch(query);
   const narrowed = Boolean(query.search);
 
@@ -74,7 +76,7 @@ export default async function PartiesPage({
 }
 
 /** Narrows the list. What is chosen goes into the address. */
-function Filters({ query }: { query: PartyListQuery }) {
+function Filters({ query }: { query: PartyFilters }) {
   return (
     <Form action={PARTIES_PATH} className="rounded-xl border border-slate-200 bg-white p-5">
       <div className="grid items-end gap-4 md:grid-cols-[2fr_auto_auto]">

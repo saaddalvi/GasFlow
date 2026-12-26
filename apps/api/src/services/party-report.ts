@@ -9,15 +9,18 @@ import { fromDatabaseDate } from "../database-date";
 import { findHoldings, heldBy, sumHoldings } from "./holdings";
 import { listParties } from "./parties";
 
-/** One page of the parties asked for, each with what it holds and its last bill. */
+/**
+ * One page of the parties asked for, each with what it holds and its last bill, and
+ * the figures for the whole of their company.
+ */
 export async function reportParties(db: Database, query: PartyListQuery) {
   const { parties, ...page } = await listParties(db, query);
   const ids = parties.map((party) => party.id);
   const [holdings, lastBills, sums, active] = await Promise.all([
     findHoldings(db, ids),
     findLastBills(db, ids),
-    sumHoldings(db),
-    countActive(db),
+    sumHoldings(db, query.companyId),
+    countActive(db, query.companyId),
   ]);
   return {
     ...page,
@@ -55,10 +58,11 @@ async function findLastBills(db: Database, partyIds: string[]): Promise<Map<stri
   );
 }
 
-async function countActive(db: Database): Promise<PartySummary["active"]> {
+/** How many active parties of each type the company has. */
+async function countActive(db: Database, companyId: string): Promise<PartySummary["active"]> {
   const counts = await db.party.groupBy({
     by: ["type"],
-    where: { active: true },
+    where: { companyId, active: true },
     _count: true,
   });
   const of = (type: PartyType) => counts.find((count) => count.type === type)?._count ?? 0;
