@@ -6,6 +6,7 @@ import {
   type BillStatus,
   type BillType,
   type CancelReason,
+  type Company,
   type RegisterParty,
   type Shop,
   type StockReportRow,
@@ -14,6 +15,7 @@ import {
 import type { Clock } from "../clock";
 import type { Database, Transaction } from "../database";
 import { fromDatabaseDate } from "../database-date";
+import { COMPANY } from "./companies";
 import { withHoldings } from "./holdings";
 import { getShop } from "./shop";
 import { findStockRows, hasAtShop } from "./stock-report";
@@ -24,11 +26,19 @@ export interface Backup {
   generatedAt: Date;
   /** A row for each gas in use, and for each retired one the shop has any of. */
   stock: StockReportRow[];
-  /** Every customer, inactive ones too, by name. */
-  parties: BackupParty[];
   /** The earliest date a bill in the file may have. */
   billsFrom: string;
-  /** Those of either status dated from then on, the newest first. */
+  /** The bills that name no customer, of either status dated from then on, the newest first. */
+  shopBills: BackupBill[];
+  /** Every company by name, those with nothing in them too. */
+  companies: BackupCompany[];
+}
+
+/** A company, with what belongs to it alone. */
+export interface BackupCompany extends Company {
+  /** Its customers, inactive ones too, by name. */
+  customers: BackupParty[];
+  /** The bills that name them, chosen and ordered as the shop's are. */
   bills: BackupBill[];
 }
 
@@ -62,22 +72,38 @@ export function readBackup(db: Database, clock: Clock): Promise<Backup> {
   // every part of the file or in none. A transaction's one connection runs one
   // query at a time.
   return db.$transaction(
-    async (tx) => ({
-      generatedAt,
-      shop: await getShop(tx),
-      stock: await findStockRows(tx, {}, hasAtShop),
-      parties: await findParties(tx),
-      billsFrom,
-      bills: await findBills(tx, billsFrom),
-    }),
+    async (tx) => {
+      const shop = await getShop(tx);
+      const stock = await findStockRows(tx, {}, hasAtShop);
+      const companies = await tx.company.findMany({ select: COMPANY, orderBy: { name: "asc" } });
+      const customers = await findParties(tx);
+      const bills = await findBills(tx, billsFrom);
+      return {
+        generatedAt,
+        shop,
+        stock,
+        billsFrom,
+        shopBills: bills.filter(({ companyId }) => companyId === null),
+        companies: companies.map((company) => ({
+          ...company,
+          customers: customers.filter(({ companyId }) => companyId === company.id),
+          bills: bills.filter(({ companyId }) => companyId === company.id),
+        })),
+      };
+    },
     { isolationLevel: "RepeatableRead" },
   );
 }
 
-async function findParties(tx: Transaction): Promise<BackupParty[]> {
+/** The company something belongs to, or null for a shop bill. */
+interface OfCompany {
+  companyId: string | null;
+}
+
+async function findParties(tx: Transaction): Promise<(BackupParty & OfCompany)[]> {
   const parties = await tx.party.findMany({
     where: { type: { in: [...REGISTER_PARTY_TYPES] } },
-    select: { id: true, type: true, name: true, active: true, notes: true },
+    select: { id: true, type: true, name: true, active: true, notes: true, companyId: true },
     // The id keeps parties of one name in the same order in every file.
     orderBy: [{ name: "asc" }, { id: "asc" }],
   });
@@ -87,11 +113,13 @@ async function findParties(tx: Transaction): Promise<BackupParty[]> {
 }
 
 /** The bills of either status dated no earlier than this, the newest first. */
-async function findBills(tx: Transaction, from: string): Promise<BackupBill[]> {
+async function findBills(tx: Transaction, from: string): Promise<(BackupBill & OfCompany)[]> {
   // In one query, with each bill's lines gathered into it.
-  const bills = await tx.$queryRaw<(Omit<BackupBill, "date"> & { date: Date })[]>`
+  const bills = await tx.$queryRaw<(Omit<BackupBill, "date"> & OfCompany & { date: Date })[]>`
     SELECT b.type::text AS type, b.number::text AS number,
            b.date, b.status::text AS status, f.name::text AS "from", t.name::text AS "to",
+           -- That of the customer it names, which is on one side at most.
+           COALESCE(f.company_id, t.company_id) AS "companyId",
            b.slip_number AS "slipNumber", b.notes,
            b.write_off_reason::text AS "writeOffReason",
            b.cancel_reason::text AS "cancelReason", b.cancel_notes AS "cancelNotes",

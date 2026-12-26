@@ -6,11 +6,10 @@ import {
   formatDate,
   formatMoment,
   indianDate,
-  REGISTER_PARTY_TYPES,
   WRITE_OFF_REASON_NAMES,
   type StockReportRow,
 } from "@gasflow/shared";
-import type { Backup, BackupBill, BackupParty } from "./backup";
+import type { Backup, BackupBill, BackupCompany, BackupParty } from "./backup";
 import { fileName, type DownloadedFile } from "./downloaded-file";
 import { html, type Html } from "./html";
 
@@ -25,6 +24,8 @@ const STYLES = html`<style>
     font:
       15px/1.5 system-ui,
       sans-serif;
+    /* A name is broken only when it is too long for a line of its own. */
+    overflow-wrap: break-word;
   }
   h1 {
     margin: 0 0 0.75rem;
@@ -33,6 +34,10 @@ const STYLES = html`<style>
   h2 {
     margin: 2rem 0 0.5rem;
     font-size: 1.125rem;
+  }
+  h3 {
+    margin: 1.25rem 0 0.25rem;
+    font-size: 1rem;
   }
   .note {
     padding: 0.75rem 1rem;
@@ -44,6 +49,7 @@ const STYLES = html`<style>
   }
   nav a {
     display: inline-block;
+    max-width: 100%;
     margin-right: 1rem;
     padding: 0.25rem 0;
     color: #1d4ed8;
@@ -61,7 +67,6 @@ const STYLES = html`<style>
     border-bottom: 1px solid #e2e8f0;
     text-align: left;
     vertical-align: top;
-    overflow-wrap: break-word;
   }
   thead th {
     color: #64748b;
@@ -72,8 +77,8 @@ const STYLES = html`<style>
     break-inside: avoid;
   }
   .count,
-  #shop thead th + th,
-  #customers thead th:last-child {
+  .stock thead th + th,
+  .customers thead th:last-child {
     text-align: right;
     font-variant-numeric: tabular-nums;
   }
@@ -112,16 +117,16 @@ const STYLES = html`<style>
     td {
       padding-right: 0.4rem;
     }
-    #bills thead {
+    .bills thead {
       display: none;
     }
-    #bills tr {
+    .bills tr {
       display: block;
       padding: 0.5rem 0;
       border-bottom: 1px solid #e2e8f0;
     }
-    #bills th,
-    #bills td {
+    .bills th,
+    .bills td {
       display: block;
       padding: 0;
       border: 0;
@@ -129,27 +134,32 @@ const STYLES = html`<style>
   }
 </style>`;
 
-/**
- * The parts of the page by their ids, which the links and styles go by, in the
- * order they come.
- */
-const PARTS = {
-  shop: "Shop stock",
-  customers: "Customers",
-  bills: "Bills",
-} as const;
-
-type PartId = keyof typeof PARTS;
+/** A part of the page, which a link at the top leads to by its id. */
+interface Part {
+  id: string;
+  heading: string;
+  content: Html;
+}
 
 /** The backup as one page that needs nothing else, to be read with no internet. */
 export function backupFile({
   shop,
   generatedAt,
   stock,
-  parties,
   billsFrom,
-  bills,
+  shopBills,
+  companies,
 }: Backup): DownloadedFile {
+  // In the order they come.
+  const parts: Part[] = [
+    { id: "shop", heading: "Shop stock", content: shopStock(stock) },
+    { id: "shop-bills", heading: "Shop bills", content: billList(billsFrom, shopBills) },
+    ...companies.map((company) => ({
+      id: `company-${company.id}`,
+      heading: company.name,
+      content: companyRecords(billsFrom, company),
+    })),
+  ];
   const page = html`<!doctype html>
     <html lang="en">
       <head>
@@ -168,17 +178,14 @@ export function backupFile({
           Generated on ${formatMoment(generatedAt.toISOString())} (India time). It shows the records
           as they were then, and does not change. Download a new one to see anything saved since.
         </p>
-        <nav>
-          ${Object.entries(PARTS).map(([id, heading]) => html`<a href="#${id}">${heading}</a>`)}
-        </nav>
-        ${shopStock(stock)}
-        ${REGISTER_PARTY_TYPES.map((type) =>
-          holders(
-            type,
-            parties.filter((party) => party.type === type),
-          ),
+        <nav>${parts.map(({ id, heading }) => html`<a href="#${id}">${heading}</a>`)}</nav>
+        ${parts.map(
+          ({ id, heading, content }) =>
+            html`<section id="${id}">
+              <h2>${heading}</h2>
+              ${content}
+            </section>`,
         )}
-        ${billList(billsFrom, bills)}
       </body>
     </html>`;
   return {
@@ -188,62 +195,62 @@ export function backupFile({
 }
 
 function shopStock(rows: StockReportRow[]): Html {
-  return part(
-    "shop",
-    table(
-      ["Gas", "At the shop"],
-      rows.map(
-        ({ gas, shop }) =>
-          html`<tr>
-            <th scope="row">${gas.name}</th>
-            ${count(shop)}
-          </tr>`,
-      ),
+  return table(
+    "stock",
+    ["Gas", "At the shop"],
+    rows.map(
+      ({ gas, shop }) =>
+        html`<tr>
+          <th scope="row">${gas.name}</th>
+          ${count(shop)}
+        </tr>`,
     ),
   );
 }
 
+/** What belongs to one company: its customers and their bills. */
+function companyRecords(billsFrom: string, { customers, bills }: BackupCompany): Html {
+  return html`<h3>Customers</h3>
+    ${holders(customers)}
+    <h3>Bills</h3>
+    ${billList(billsFrom, bills)}`;
+}
+
 /** The customers, with what each holds. */
-function holders(type: BackupParty["type"], parties: BackupParty[]): Html {
-  const id = `${type}s` as const;
-  if (parties.length === 0) {
-    return part(id, html`<p>There are no ${id}.</p>`);
+function holders(customers: BackupParty[]): Html {
+  if (customers.length === 0) {
+    return html`<p>There are no customers.</p>`;
   }
-  return part(
-    id,
-    table(
-      ["Name", "Cylinders held", "Total"],
-      parties.map(
-        ({ name, active, notes, gases, total }) =>
-          html`<tr>
-            <th scope="row">
-              ${name} ${!active && html`<span class="tag">Inactive</span>`}
-              ${notes && html`<div class="notes">${typed(notes)}</div>`}
-            </th>
-            <td>
-              ${gases.length === 0 && "Nothing"}
-              ${gases.map(
-                ({ gas, quantity }) =>
-                  html`<div class="${quantity < 0 && "below-zero"}">${gas.name} ${quantity}</div>`,
-              )}
-            </td>
-            ${count(total)}
-          </tr>`,
-      ),
+  return table(
+    "customers",
+    ["Name", "Cylinders held", "Total"],
+    customers.map(
+      ({ name, active, notes, gases, total }) =>
+        html`<tr>
+          <th scope="row">
+            ${name} ${!active && html`<span class="tag">Inactive</span>`}
+            ${notes && html`<div class="notes">${typed(notes)}</div>`}
+          </th>
+          <td>
+            ${gases.length === 0 && "Nothing"}
+            ${gases.map(
+              ({ gas, quantity }) =>
+                html`<div class="${quantity < 0 && "below-zero"}">${gas.name} ${quantity}</div>`,
+            )}
+          </td>
+          ${count(total)}
+        </tr>`,
     ),
   );
 }
 
 function billList(from: string, bills: BackupBill[]): Html {
   const dated = html`<p>Bills dated ${formatDate(from)} or later, the newest first.</p>`;
-  return part(
-    "bills",
-    bills.length === 0
-      ? html`${dated}
-          <p>There are no such bills.</p>`
-      : html`${dated}
-        ${table(["Date", "Bill", "From and to", "Cylinders", "Notes"], bills.map(billRow))}`,
-  );
+  return bills.length === 0
+    ? html`${dated}
+        <p>There are no such bills.</p>`
+    : html`${dated}
+      ${table("bills", ["Date", "Bill", "From and to", "Cylinders", "Notes"], bills.map(billRow))}`;
 }
 
 function billRow(bill: BackupBill): Html {
@@ -285,17 +292,11 @@ function typed(text: string) {
   return text.split("\n").map((line, index) => [index > 0 && html`<br />`, line]);
 }
 
-function part(id: PartId, content: Html): Html {
-  return html`<section id="${id}">
-    <h2>${PARTS[id]}</h2>
-    ${content}
-  </section>`;
-}
-
-function table(headings: string[], rows: Html[]): Html {
+/** A table of one of the kinds the styles tell apart. */
+function table(kind: "stock" | "customers" | "bills", headings: string[], rows: Html[]): Html {
   // A table too wide for the screen scrolls by itself.
   return html`<div class="wide">
-    <table>
+    <table class="${kind}">
       <thead>
         <tr>
           ${headings.map((heading) => html`<th scope="col">${heading}</th>`)}

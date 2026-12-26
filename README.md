@@ -165,7 +165,8 @@ In the API:
   customer clears pending on a bill, so it is entered at
   `/api/customer-write-offs`, is matched as a return is, and is never corrected.
 - The offline backup, `GET /api/backup`, is one HTML page that needs nothing
-  else. Write it with the `html` tag in `src/services/html.ts`, which shows
+  else. It covers every company, so it takes none: the shop's stock and bills come
+  first, then each company's customers and bills. Write it with the `html` tag in `src/services/html.ts`, which shows
   anything put into it as text, never as markup.
 - Reports only read. They work every figure out from posted bills, and no stock
   count is stored. Pending cylinders are likewise worked out, by
