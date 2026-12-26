@@ -92,6 +92,11 @@ function Form({
   const [writtenOffFrom, setWrittenOffFrom] = useState<WrittenOffFrom>("shop");
   const [customer, setCustomer] = useState<ChosenParty | null>(null);
   const [lines, setLines] = useState(() => (bill ? asFormLines(bill.lines) : [blankLine(1)]));
+  // As they were when the form opened, whatever the page has loaded since.
+  const [opened] = useState({
+    notes: bill?.notes ?? "",
+    writeOffReason: bill?.writeOffReason ?? "",
+  });
   // How many saves have been turned down, each of which may mean that less is
   // pending than was listed.
   const [refusals, setRefusals] = useState(0);
@@ -193,7 +198,7 @@ function Form({
                 label="Reason"
                 name="writeOffReason"
                 required
-                defaultValue={bill?.writeOffReason ?? ""}
+                defaultValue={opened.writeOffReason}
               >
                 <option value="">Choose a reason</option>
                 {WRITE_OFF_REASONS.map((reason) => (
@@ -204,7 +209,7 @@ function Form({
               </SelectField>
             )}
             <div className="sm:col-span-2">
-              <TextAreaField label="Notes" name="notes" defaultValue={bill?.notes ?? ""} />
+              <TextAreaField label="Notes" name="notes" defaultValue={opened.notes} />
             </div>
           </div>
           {fromCustomer ? (

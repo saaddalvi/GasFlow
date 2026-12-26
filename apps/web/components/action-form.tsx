@@ -2,10 +2,11 @@
 
 import { Link } from "@/components/link";
 import { useRouter } from "next/navigation";
-import { Fragment, useState, useTransition } from "react";
+import { Fragment, useRef, useState, useTransition } from "react";
 import type { Outcome } from "@/lib/api";
 import { billPath } from "@/lib/routes";
 import { buttonStyles } from "./button-styles";
+import { useHoldForSave, useReportUnsaved } from "./unsaved-entries";
 
 export interface ActionFormProps {
   /** Makes the change, and says why if it was not made. */
@@ -39,19 +40,23 @@ export function ActionForm({
   const [changesMade, setChangesMade] = useState(0);
   const [pending, startTransition] = useTransition();
   const router = useRouter();
+  const fields = useRef<HTMLFormElement>(null);
+  const markSaved = useReportUnsaved(fields);
+  const holdFor = useHoldForSave();
 
   // Sent by hand, because a form's own `action` empties the fields even after a refusal.
   function submit(event: React.SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     setRefusal(undefined);
-    startTransition(async () => {
+    async function send() {
       const outcome = await action(form).catch((): Outcome => ({
         error: "The web app could not be reached. Check your connection and try again.",
       }));
       setRefusal(outcome.error ? outcome : undefined);
       const { goTo } = outcome;
       if (goTo) {
+        markSaved();
         // The button stays disabled until the next page is up.
         startTransition(() => router.push(goTo));
       } else if (!outcome.error) {
@@ -59,12 +64,18 @@ export function ActionForm({
         setChangesMade((count) => count + 1);
         onDone?.();
       }
+    }
+    startTransition(() => {
+      const sent = send();
+      holdFor(sent);
+      return sent;
     });
   }
 
   return (
     // "post" keeps passwords out of the address if this is sent before the page is ready.
     <form
+      ref={fields}
       method="post"
       onSubmit={submit}
       // The browser stops a form with an invalid field before it is sent, and points

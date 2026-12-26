@@ -80,6 +80,8 @@ function Form({
   const [lines, setLines] = useState(() =>
     bill ? asDispatchFormLines(bill) : [blankDispatchLine(1)],
   );
+  // As they were when the form opened, whatever the page has loaded since.
+  const [notes] = useState(bill?.notes ?? "");
   const newParty = useRef<ActionDialogHandle>(null);
 
   async function submit(form: FormData): Promise<Outcome> {
@@ -143,7 +145,7 @@ function Form({
                 />
               </div>
             </div>
-            <TextAreaField label="Notes" name="notes" defaultValue={bill?.notes ?? ""} />
+            <TextAreaField label="Notes" name="notes" defaultValue={notes} />
             <fieldset className="min-w-0 space-y-3 border-t border-slate-100 pt-4">
               <legend className="float-left w-full font-semibold">Lines</legend>
               {lines.some((line) => line.optional) && (

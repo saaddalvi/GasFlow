@@ -2,11 +2,13 @@
 
 import type { Company } from "@gasflow/shared";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import { whereSwitchingGoes } from "@/lib/company-address";
 import { useLastGiven } from "@/lib/use-last-given";
+import { ActionDialog, type ActionDialogHandle } from "./action-dialog";
 import { useChooseCompany, useShownCompany } from "./current-company";
 import { Chevron, useMenu } from "./menu";
+import { useAnySaving, useAnyUnsaved } from "./unsaved-entries";
 
 /** The company of the page on screen and, when there are others, the way to switch. */
 export function CompanyMenu({ companies: given }: { companies: Company[] | null }) {
@@ -16,6 +18,11 @@ export function CompanyMenu({ companies: given }: { companies: Company[] | null 
   const { ref, close } = useMenu();
   const { choose, pending, failed, forget } = useChooseCompany();
   const shown = useShownCompany();
+  const anyUnsaved = useAnyUnsaved();
+  const saving = useAnySaving();
+  // The company that was chosen when the question was last asked.
+  const [asked, setAsked] = useState<Company>();
+  const question = useRef<ActionDialogHandle>(null);
   // By its name as it is now, which may have changed since the page loaded.
   const name = companies?.find(({ id }) => id === shown?.id)?.name ?? shown?.name;
 
@@ -23,6 +30,9 @@ export function CompanyMenu({ companies: given }: { companies: Company[] | null 
   useEffect(() => {
     if (failed) ref.current?.setAttribute("open", "");
   }, [failed, ref]);
+
+  // Going back, say, leaves nothing to ask about.
+  useEffect(() => question.current?.close(), [pathname]);
 
   // The layout is not rendered again from page to page, so without this a list that
   // could not be loaded would stay missing. Each page asks once.
@@ -46,7 +56,13 @@ export function CompanyMenu({ companies: given }: { companies: Company[] | null 
   function switchTo(company: Company) {
     close();
     if (company.id === shown?.id) return;
-    choose(company, whereSwitchingGoes(window.location.pathname, company.id));
+    // A page that stays keeps what is on it.
+    if (whereSwitching(company) !== null && anyUnsaved()) {
+      setAsked(company);
+      question.current?.open();
+    } else {
+      choose(company, whereSwitching(company));
+    }
   }
 
   return (
@@ -60,7 +76,7 @@ export function CompanyMenu({ companies: given }: { companies: Company[] | null 
       >
         <summary
           title={name}
-          aria-busy={pending}
+          aria-busy={pending || saving}
           className="flex min-h-11 cursor-pointer list-none items-center gap-1 rounded-md border border-slate-200 px-3 text-sm font-medium text-slate-700 hover:bg-slate-100 lg:min-h-9 lg:px-2 xl:px-3 [&::-webkit-details-marker]:hidden"
         >
           <span className="sr-only">Company: </span>
@@ -84,9 +100,10 @@ export function CompanyMenu({ companies: given }: { companies: Company[] | null 
                   <button
                     type="button"
                     aria-current={current ? "true" : undefined}
-                    disabled={pending}
+                    // Going on to what was just saved would undo a switch made meanwhile.
+                    disabled={pending || saving}
                     onClick={() => switchTo(company)}
-                    className={`flex w-full items-center justify-between gap-2 rounded-md px-3 py-3 text-left text-sm lg:py-2 ${
+                    className={`flex w-full items-center justify-between gap-2 rounded-md px-3 py-3 text-left text-sm disabled:opacity-60 lg:py-2 ${
                       current
                         ? "bg-brand-50 font-medium text-brand-700"
                         : "text-slate-600 hover:bg-slate-100"
@@ -101,8 +118,26 @@ export function CompanyMenu({ companies: given }: { companies: Company[] | null 
           </ul>
         </div>
       </details>
+      <ActionDialog
+        ref={question}
+        title="Discard what you entered?"
+        description={`What you entered on this page has not been saved, and is lost if you switch to ${asked?.name}.`}
+        submitLabel="Discard and switch"
+        cancelLabel="Stay here"
+        danger
+        action={() => {
+          // The question is only asked once there is a company chosen.
+          choose(asked!, whereSwitching(asked!));
+          return Promise.resolve({});
+        }}
+      />
     </div>
   );
+}
+
+/** Where switching to a company leads from the page on screen. Null to stay. */
+function whereSwitching(company: Company): string | null {
+  return whereSwitchingGoes(window.location.pathname, company.id);
 }
 
 function Tick() {

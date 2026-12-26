@@ -11,6 +11,7 @@ import { useRef, useState } from "react";
 import { ActionDialog, type ActionDialogHandle } from "@/components/action-dialog";
 import { buttonStyles } from "@/components/button-styles";
 import { SelectField, TextAreaField } from "@/components/fields";
+import { useReportUnsaved } from "@/components/unsaved-entries";
 import { cancelBill } from "../actions";
 
 /** Asks why a bill is to be cancelled, confirms it, and cancels it. */
@@ -60,27 +61,7 @@ export function CancelBill({
               any figure.
             </p>
           </div>
-          <form onSubmit={confirm} className="space-y-4">
-            <SelectField label="Reason" name="reason" required defaultValue="">
-              <option value="">Choose a reason</option>
-              {CANCEL_REASONS.map((reason) => (
-                <option key={reason} value={reason}>
-                  {CANCEL_REASON_NAMES[reason]}
-                </option>
-              ))}
-            </SelectField>
-            <TextAreaField label="Notes" name="notes" maxLength={1000} hint="Optional." />
-            {problem && (
-              <p role="alert" className="text-sm text-rose-700">
-                {problem}
-              </p>
-            )}
-            <div className="flex justify-end">
-              <button type="submit" className={buttonStyles.danger}>
-                Cancel bill
-              </button>
-            </div>
-          </form>
+          <ReasonForm problem={problem} onSubmit={confirm} />
         </section>
       )}
       <ActionDialog
@@ -94,5 +75,41 @@ export function CancelBill({
         action={() => cancelBill(billId, chosen!)}
       />
     </>
+  );
+}
+
+/** Asks for the reason, and counts as unsaved once anything is given. */
+function ReasonForm({
+  problem,
+  onSubmit,
+}: {
+  problem?: string;
+  onSubmit: (event: React.SyntheticEvent<HTMLFormElement>) => void;
+}) {
+  const fields = useRef<HTMLFormElement>(null);
+  useReportUnsaved(fields);
+
+  return (
+    <form ref={fields} onSubmit={onSubmit} className="space-y-4">
+      <SelectField label="Reason" name="reason" required defaultValue="">
+        <option value="">Choose a reason</option>
+        {CANCEL_REASONS.map((reason) => (
+          <option key={reason} value={reason}>
+            {CANCEL_REASON_NAMES[reason]}
+          </option>
+        ))}
+      </SelectField>
+      <TextAreaField label="Notes" name="notes" maxLength={1000} hint="Optional." />
+      {problem && (
+        <p role="alert" className="text-sm text-rose-700">
+          {problem}
+        </p>
+      )}
+      <div className="flex justify-end">
+        <button type="submit" className={buttonStyles.danger}>
+          Cancel bill
+        </button>
+      </div>
+    </form>
   );
 }

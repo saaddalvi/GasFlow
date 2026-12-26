@@ -139,6 +139,7 @@ export function SearchPicker<Answer, Option extends Choice>({
               autoComplete="off"
               placeholder="Search by name"
               value={chosen ? chosen.name : typed}
+              data-chosen={chosen?.id}
               onChange={(event) => {
                 setTyped(event.target.value);
                 show();

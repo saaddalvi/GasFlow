@@ -114,8 +114,9 @@ test**, then seeded, so each test starts from the same data. Its name must end i
 `_test`, which protects your development data.
 
 The web app has tests of its own, in `apps/web/test`, for how it works out which company
-a page is for and where a switch leads. They need no database. Its screens are checked by
-hand.
+a page is for, where a switch leads, and when switching asks about unsaved entries. The last
+runs the real forms in jsdom, with the Server Functions and the router replaced. They need no
+database. The rest of its screens are checked by hand.
 
 To run one file, or to rerun on changes:
 
@@ -227,6 +228,9 @@ In the API:
 - Wrap a page of a company, or of a record, in `InCompany`, which shows the company in the
   top bar. Link with `components/link.tsx` and `components/search-form.tsx`, never with
   `next/link` or `next/form`, which lint refuses: theirs would leave the page's company.
+- Build forms with `ActionForm` or `ActionDialog`, which report unsaved entries, so that
+  switching company asks before losing them. They compare the form's fields with how they
+  opened, so anything chosen has to show in a field.
 - Tests replace the clock and the identity provider, and nothing else, with the
   stand-ins in `test/support`.
 - `src/auth.ts` requires sign-in for every request and puts the person in

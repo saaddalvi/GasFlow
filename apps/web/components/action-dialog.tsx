@@ -4,9 +4,10 @@ import { useId, useImperativeHandle, useRef, useState } from "react";
 import { ActionForm, type ActionFormProps } from "./action-form";
 import { buttonStyles } from "./button-styles";
 
-/** For opening a box from elsewhere. */
+/** For opening and closing a box from elsewhere. */
 export interface ActionDialogHandle {
   open: () => void;
+  close: () => void;
 }
 
 /** A box asking for, or confirming, one change, and usually a button that opens it. */
@@ -41,7 +42,7 @@ export function ActionDialog({
     dialog.current?.showModal();
   }
 
-  useImperativeHandle(ref, () => ({ open }));
+  useImperativeHandle(ref, () => ({ open, close }));
 
   return (
     <>
