@@ -57,6 +57,7 @@ test("pending, the customer's holding and the total fall, and the shop is unchan
   expect(await figures("Medical oxygen")).toEqual({
     shop: 15,
     customers: 3,
+    otherCompanies: 0,
     total: 18,
   });
 });

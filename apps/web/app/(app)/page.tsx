@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { LoadError } from "@/components/load-error";
 import { PageHeading } from "@/components/page-heading";
 import { NoRecords } from "@/components/report-day";
-import { fetchDashboard, fetchMe, orNull } from "@/lib/api";
+import { fetchCurrentCompany, fetchDashboard, fetchMe, fetchShopIsShared, orNull } from "@/lib/api";
 import { formatDateInFull } from "@/lib/dates";
 import { Cylinders } from "./dashboard/cylinders";
 import { QuickActions } from "./dashboard/quick-actions";
@@ -15,7 +15,12 @@ export const metadata: Metadata = {
 
 export default async function DashboardPage() {
   await auth.protect();
-  const [dashboard, me] = await Promise.all([orNull(fetchDashboard()), orNull(fetchMe())]);
+  const [company, shopIsShared, me] = await Promise.all([
+    orNull(fetchCurrentCompany()),
+    orNull(fetchShopIsShared()),
+    orNull(fetchMe()),
+  ]);
+  const dashboard = company && (await orNull(fetchDashboard({ companyId: company.id })));
 
   return (
     <div className="space-y-8">
@@ -27,7 +32,7 @@ export default async function DashboardPage() {
             : "Here's where things stand today."
         }
       />
-      {!dashboard ? (
+      {!dashboard || shopIsShared === null ? (
         <LoadError>
           Today&apos;s figures could not be loaded. Check that the API is running, then reload the
           page.
@@ -37,7 +42,7 @@ export default async function DashboardPage() {
       ) : (
         <>
           <Today dashboard={dashboard} startDate={dashboard.startDate} />
-          <Cylinders dashboard={dashboard} />
+          <Cylinders dashboard={dashboard} shopIsShared={shopIsShared} />
         </>
       )}
       {/* Only admins enter opening stock. */}

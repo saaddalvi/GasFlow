@@ -86,11 +86,12 @@ export async function withHoldings<Party extends { id: string }>(
 }
 
 /**
- * How many customers held some of any gas, or fewer than none, at the end of the
- * day, and how many counts of theirs, one for each party and gas, were below zero.
+ * How many of the company's customers held some of any gas, or fewer than none, at the
+ * end of the day, and how many counts of theirs, one for each party and gas, were below zero.
  */
 export async function countOutsideShop(
   db: Database,
+  companyId: string,
   date: string,
 ): Promise<{ parties: number; belowZero: number }> {
   const [counts] = await db.$queryRaw<[{ parties: number; belowZero: number }]>`
@@ -98,7 +99,7 @@ export async function countOutsideShop(
       SELECT p.id AS party_id, SUM(m.quantity) AS quantity
         FROM (${MOVEMENTS}) m
         JOIN parties p ON p.id = m.party_id AND p.type = 'customer'
-       WHERE m.date <= ${date}::date
+       WHERE p.company_id = ${companyId}::uuid AND m.date <= ${date}::date
        GROUP BY p.id, m.gas_id
       HAVING SUM(m.quantity) <> 0
     )

@@ -273,15 +273,15 @@ export async function listPendingReturns(
 }
 
 /**
- * All the cylinders on the pending returns list together: how many there are,
+ * All the cylinders on the company's pending returns list together: how many there are,
  * how many customers have them and how many are overdue.
  */
-export async function sumPendingReturns(db: Database, clock: Clock) {
+export async function sumPendingReturns(db: Database, clock: Clock, companyId: string) {
   const daysOutSince = await countingDaysOut(db, clock);
   // Cylinders of one customer's dated one day are overdue or not together.
   const sums = await db.$queryRaw<{ customerId: string; date: Date; pending: number }[]>`
     SELECT r."customerId", r.date, SUM(r.pending)::int AS pending
-      FROM (${pendingRowsWhere(Prisma.sql`TRUE`)}) r
+      FROM (${pendingRowsWhere(Prisma.sql`c.company_id = ${companyId}::uuid`)}) r
      GROUP BY r."customerId", r.date
   `;
   const overdue = sums.filter(({ date }) => daysOutSince(fromDatabaseDate(date)).overdue);

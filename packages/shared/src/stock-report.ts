@@ -4,6 +4,8 @@ import { gasSchema } from "./gas";
 import { optionalChoice } from "./query";
 
 export const stockReportQuerySchema = z.object({
+  /** The company whose customers are counted apart from every other's. */
+  companyId: z.uuid("Choose a company."),
   /** The day to report as it ended. Left out, it is today. */
   date: optionalChoice(z.iso.date("Choose a date.")),
 });
@@ -17,9 +19,11 @@ export const stockReportRowSchema = z.object({
   gas: gasSchema.pick({ id: true, name: true }),
   /** At the shop, which includes any at the refiller. */
   shop: count,
-  /** Held by all customers together. */
+  /** Held by the company's customers together. */
   customers: count,
-  /** The shop and customers together. */
+  /** Held by every other company's customers, as one count. */
+  otherCompanies: count,
+  /** The shop and every company's customers together. */
   total: count,
 });
 

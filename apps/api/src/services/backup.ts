@@ -65,7 +65,7 @@ export function readBackup(db: Database, clock: Clock): Promise<Backup> {
     async (tx) => ({
       generatedAt,
       shop: await getShop(tx),
-      stock: await findStockRows(tx, undefined, hasAtShop),
+      stock: await findStockRows(tx, {}, hasAtShop),
       parties: await findParties(tx),
       billsFrom,
       bills: await findBills(tx, billsFrom),

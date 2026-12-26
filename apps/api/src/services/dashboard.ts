@@ -1,8 +1,10 @@
 import {
   addDays,
+  billListQuerySchema,
   firstOfMonth,
   type BillType,
   type Dashboard,
+  type DashboardQuery,
   type GasHeld,
   type StockReportRow,
 } from "@gasflow/shared";
@@ -10,28 +12,35 @@ import { today, type Clock } from "../clock";
 import type { Database } from "../database";
 import { fromDatabaseDate } from "../database-date";
 import { Prisma } from "../generated/prisma/client";
-import { enteredDuring } from "./bills";
+import { countBills } from "./bills";
+import { refuseUnknownCompany } from "./companies";
 import { countOutsideShop, heldBy } from "./holdings";
 import { sumPendingReturns } from "./pending";
 import { reportStock } from "./stock-report";
 
 /**
- * Today's activity and where the cylinders are, worked out from the posted bills.
- * No count is stored anywhere.
+ * A company's activity today and where the cylinders are, worked out from the
+ * posted bills. No count is stored anywhere.
  */
-export async function reportDashboard(db: Database, clock: Clock): Promise<Dashboard> {
+export async function reportDashboard(
+  db: Database,
+  clock: Clock,
+  { companyId }: DashboardQuery,
+): Promise<Dashboard> {
+  await refuseUnknownCompany(db, companyId);
   const date = today(clock);
   const monthStart = firstOfMonth(date);
   const lastMonthEnd = addDays(monthStart, -1);
   const lastMonthStart = firstOfMonth(lastMonthEnd);
   const [activity, customers, billsEntered, stock, outside, pendingReturns] = await Promise.all([
     // Everything compared falls between the first of last month and today.
-    findActivity(db, lastMonthStart, date),
-    countCustomersSentTo(db, date),
-    countBillsEntered(db, date),
-    reportStock(db, clock, date),
-    countOutsideShop(db, date),
-    sumPendingReturns(db, clock),
+    findActivity(db, companyId, lastMonthStart, date),
+    countCustomersSentTo(db, companyId, date),
+    // Exactly what the list that the figure links to is asked for.
+    countBills(db, billListQuerySchema.parse({ companyId, enteredOn: date, status: "posted" })),
+    reportStock(db, clock, { companyId, date }),
+    countOutsideShop(db, companyId, date),
+    sumPendingReturns(db, clock, companyId),
   ]);
   /** The cylinders that bills of one type moved on the dates, both ends included. */
   const moved = (type: ActivityType, from: string, to = from) =>
@@ -88,14 +97,26 @@ interface Activity {
   quantity: number;
 }
 
-/** What moved on the dates, both ends included, in the order of the gases. */
-async function findActivity(db: Database, from: string, to: string): Promise<Activity[]> {
+/**
+ * What moved to and from the company's customers on the dates, both ends included,
+ * in the order of the gases.
+ */
+async function findActivity(
+  db: Database,
+  companyId: string,
+  from: string,
+  to: string,
+): Promise<Activity[]> {
   const rows = await db.$queryRaw<(Omit<Activity, "date"> & { date: Date })[]>`
     SELECT b.date, b.type::text AS type, g.id AS "gasId", g.name::text AS "gasName",
            SUM(l.quantity)::int AS quantity
       FROM bills b
       JOIN bill_lines l ON l.bill_id = b.id
       JOIN gases g ON g.id = l.gas_id
+      -- A dispatch goes to its customer and a return comes from one. The shop, on
+      -- the other side, has no company.
+      JOIN parties p ON p.id IN (b.from_party_id, b.to_party_id)
+                    AND p.company_id = ${companyId}::uuid
      WHERE b.status = 'posted' AND b.type::text IN (${Prisma.join([...ACTIVITY_TYPES])})
        AND b.date BETWEEN ${from}::date AND ${to}::date
      GROUP BY b.date, b.type, g.id
@@ -104,17 +125,22 @@ async function findActivity(db: Database, from: string, to: string): Promise<Act
   return rows.map((row) => ({ ...row, date: fromDatabaseDate(row.date) }));
 }
 
-/** How many customers posted dispatch bills dated the day sent cylinders to. */
-async function countCustomersSentTo(db: Database, date: string): Promise<number> {
+/** How many of the company's customers posted dispatch bills dated the day sent cylinders to. */
+async function countCustomersSentTo(
+  db: Database,
+  companyId: string,
+  date: string,
+): Promise<number> {
   const [{ customers }] = await db.$queryRaw<[{ customers: number }]>`
-    SELECT COUNT(DISTINCT to_party_id)::int AS customers
-      FROM bills
-     WHERE status = 'posted' AND type = 'dispatch' AND date = ${date}::date
+    SELECT COUNT(DISTINCT b.to_party_id)::int AS customers
+      FROM bills b
+      JOIN parties p ON p.id = b.to_party_id AND p.company_id = ${companyId}::uuid
+     WHERE b.status = 'posted' AND b.type = 'dispatch' AND b.date = ${date}::date
   `;
   return customers;
 }
 
-/** The stock report's rows added up, with how many parties hold what is out. */
+/** The stock report's rows added up, with how many of the company's parties hold any. */
 function totalCylinders(
   rows: StockReportRow[],
   outside: Awaited<ReturnType<typeof countOutsideShop>>,
@@ -125,18 +151,9 @@ function totalCylinders(
     total: add((row) => row.total),
     shop: add((row) => row.shop),
     customers: { held: add((row) => row.customers), ...outside },
+    otherCompanies: add((row) => row.otherCompanies),
     gases: rows,
   };
-}
-
-/** The posted bills entered on the date, which the bill list gives for the same date. */
-async function countBillsEntered(db: Database, date: string): Promise<Dashboard["billsEntered"]> {
-  const { _count, _max } = await db.bill.aggregate({
-    where: { status: "posted", enteredAt: enteredDuring(date) },
-    _count: true,
-    _max: { enteredAt: true },
-  });
-  return { count: _count, lastEnteredAt: _max.enteredAt?.toISOString() ?? null };
 }
 
 /** The activity of one day and type, all together and gas by gas. */

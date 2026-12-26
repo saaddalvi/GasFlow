@@ -5,7 +5,7 @@ import { LoadError } from "@/components/load-error";
 import { PageHeading } from "@/components/page-heading";
 import { NoRecords, ReportDayPicker } from "@/components/report-day";
 import { CountCell, ReportTable, ROW_HEADING_CELL } from "@/components/report-table";
-import { fetchDayLedger, orNull } from "@/lib/api";
+import { fetchDayLedger, fetchShopIsShared, orNull } from "@/lib/api";
 import { formatDateInFull } from "@/lib/dates";
 import { DAY_LEDGER_PATH } from "@/lib/routes";
 
@@ -28,17 +28,23 @@ export default async function DayLedgerPage({
   await auth.protect();
   // An address typed by hand that asks for nonsense gets today.
   const asked = dayLedgerQuerySchema.safeParse(await searchParams);
-  const ledger = await orNull(fetchDayLedger(asked.data ?? {}));
+  const [ledger, shopIsShared] = await Promise.all([
+    orNull(fetchDayLedger(asked.data ?? {})),
+    orNull(fetchShopIsShared()),
+  ]);
 
   return (
     <div className="space-y-6">
       <PageHeading
         title="Day ledger"
-        subtitle={
+        subtitle={[
           ledger
             ? `The shop's cylinders on ${formatDateInFull(ledger.date)}.`
-            : "The shop's cylinders over a day."
-        }
+            : "The shop's cylinders over a day.",
+          shopIsShared && "Every company shares the one shop, so this covers them all.",
+        ]
+          .filter(Boolean)
+          .join(" ")}
       />
       {ledger ? (
         <>

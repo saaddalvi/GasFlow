@@ -4,6 +4,7 @@ import { START_DATE, startAgency, type Line } from "./support/agency";
 const NONE = {
   shop: 0,
   customers: 0,
+  otherCompanies: 0,
   total: 0,
 };
 
@@ -28,11 +29,13 @@ test("the report shows each gas at the shop as one count, with customers and in 
   expect(await figures("Medical oxygen")).toEqual({
     shop: 57,
     customers: 14,
+    otherCompanies: 0,
     total: 71,
   });
   expect(await figures("Argon")).toEqual({
     shop: 6,
     customers: 1,
+    otherCompanies: 0,
     total: 7,
   });
   expect(await figures("Nitrogen")).toEqual(NONE);
@@ -131,9 +134,9 @@ test.each(["", "date="])("asked for '%s', the report is of today in India", asyn
 test.each(["date=yesterday", "date=2026-02-30", "date=2026-11-01&date=2026-11-02"])(
   "a report for %s is refused",
   async (query) => {
-    const { get } = await startAgency();
+    const { company, get } = await startAgency();
 
-    const response = await get(`/api/reports/stock?${query}`);
+    const response = await get(`/api/reports/stock?companyId=${company.id}&${query}`);
 
     expect(response.statusCode).toBe(400);
     expect(response.json()).toMatchObject({ message: "Choose a date." });

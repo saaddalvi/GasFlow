@@ -1,6 +1,7 @@
 import {
   balanceRegisterQuerySchema,
   balanceRegisterSchema,
+  dashboardQuerySchema,
   dashboardSchema,
   dayLedgerQuerySchema,
   dayLedgerSchema,
@@ -38,7 +39,10 @@ function sendFile(reply: FastifyReply, type: string, { name, text }: DownloadedF
 
 /** Reports only read, and every staff member may see them. */
 export function reportRoutes(app: FastifyInstance, { db, clock }: AppDependencies): void {
-  app.get("/api/dashboard", async () => dashboardSchema.parse(await reportDashboard(db, clock)));
+  app.get("/api/dashboard", async (request) => {
+    const query = parseRequest(dashboardQuerySchema, request.query);
+    return dashboardSchema.parse(await reportDashboard(db, clock, query));
+  });
 
   app.get("/api/reports/party-balance", async (request) => {
     const query = parseRequest(balanceRegisterQuerySchema, request.query);
@@ -77,7 +81,7 @@ export function reportRoutes(app: FastifyInstance, { db, clock }: AppDependencie
   });
 
   app.get("/api/reports/stock", async (request) => {
-    const { date } = parseRequest(stockReportQuerySchema, request.query);
-    return stockReportSchema.parse(await reportStock(db, clock, date));
+    const query = parseRequest(stockReportQuerySchema, request.query);
+    return stockReportSchema.parse(await reportStock(db, clock, query));
   });
 }

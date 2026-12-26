@@ -6,13 +6,21 @@ import { LoadError } from "@/components/load-error";
 import { PageHeading } from "@/components/page-heading";
 import { NoRecords, ReportDayPicker, reportDayHref } from "@/components/report-day";
 import { CountCell, ReportTable, ROW_HEADING_CELL } from "@/components/report-table";
-import { fetchStockReport, fetchToday, orNull } from "@/lib/api";
+import {
+  fetchCurrentCompany,
+  fetchShopIsShared,
+  fetchStockReport,
+  fetchToday,
+  orNull,
+} from "@/lib/api";
 import { formatDate, monthEnds } from "@/lib/dates";
 import { STOCK_REPORT_PATH } from "@/lib/routes";
 
 export const metadata: Metadata = {
   title: "Stock · GasFlow",
 };
+
+const daySchema = stockReportQuerySchema.omit({ companyId: true });
 
 const MONTH_END_SHORTCUTS = 6;
 
@@ -23,26 +31,32 @@ export default async function StockPage({
 }) {
   await auth.protect();
   // An address typed by hand that asks for nonsense gets today.
-  const asked = stockReportQuerySchema.safeParse(await searchParams);
-  const [report, today] = await Promise.all([
-    orNull(fetchStockReport(asked.data ?? {})),
+  const asked = daySchema.safeParse(await searchParams);
+  const [company, shopIsShared, today] = await Promise.all([
+    orNull(fetchCurrentCompany()),
+    orNull(fetchShopIsShared()),
     orNull(fetchToday()),
   ]);
+  const report =
+    company && (await orNull(fetchStockReport({ ...asked.data, companyId: company.id })));
 
   return (
     <div className="space-y-6">
       <PageHeading
         title="Stock"
-        subtitle={
+        subtitle={[
           report
             ? `Where the cylinders were at the end of ${formatDate(report.date)}.`
-            : "Where the cylinders are."
-        }
+            : "Where the cylinders are.",
+          shopIsShared && "Every company shares the one shop.",
+        ]
+          .filter(Boolean)
+          .join(" ")}
       />
-      {report && today ? (
+      {report && today && shopIsShared !== null ? (
         <>
           <DatePicker report={report} today={today} />
-          <Figures report={report} />
+          <Figures report={report} shopIsShared={shopIsShared} />
         </>
       ) : (
         <LoadError>
@@ -91,7 +105,23 @@ function DatePicker({
   );
 }
 
-function Figures({ report: { startDate, rows } }: { report: StockReport }) {
+/** The counts gas by gas, with other companies' customers only when there are others. */
+function Figures({
+  report: { startDate, rows },
+  shopIsShared,
+}: {
+  report: StockReport;
+  shopIsShared: boolean;
+}) {
+  const headings = shopIsShared
+    ? [
+        "Gas",
+        "At the shop",
+        "With this company’s customers",
+        "With other companies’ customers",
+        "Total",
+      ]
+    : ["Gas", "At the shop", "With customers", "Total"];
   if (rows.length === 0) {
     return <NoRecords startDate={startDate} />;
   }
@@ -103,7 +133,7 @@ function Figures({ report: { startDate, rows } }: { report: StockReport }) {
       <ReportTable>
         <thead className="border-b border-slate-200 text-xs uppercase tracking-wide text-slate-400">
           <tr>
-            {["Gas", "At the shop", "With customers", "Total"].map((heading, index) => (
+            {headings.map((heading, index) => (
               <th
                 key={heading}
                 scope="col"
@@ -116,7 +146,7 @@ function Figures({ report: { startDate, rows } }: { report: StockReport }) {
         </thead>
         <tbody className="divide-y divide-slate-100">
           {rows.map((row) => (
-            <Row key={row.gas.id} row={row} />
+            <Row key={row.gas.id} row={row} shopIsShared={shopIsShared} />
           ))}
         </tbody>
       </ReportTable>
@@ -124,7 +154,13 @@ function Figures({ report: { startDate, rows } }: { report: StockReport }) {
   );
 }
 
-function Row({ row: { gas, shop, customers, total } }: { row: StockReportRow }) {
+function Row({
+  row: { gas, shop, customers, otherCompanies, total },
+  shopIsShared,
+}: {
+  row: StockReportRow;
+  shopIsShared: boolean;
+}) {
   return (
     <tr>
       <th scope="row" className={`${ROW_HEADING_CELL} font-medium`}>
@@ -132,6 +168,7 @@ function Row({ row: { gas, shop, customers, total } }: { row: StockReportRow }) 
       </th>
       <CountCell count={shop} startsGroup />
       <CountCell count={customers} startsGroup />
+      {shopIsShared && <CountCell count={otherCompanies} startsGroup />}
       <CountCell count={total} startsGroup bold />
     </tr>
   );

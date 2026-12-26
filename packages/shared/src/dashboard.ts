@@ -3,6 +3,13 @@ import { dateSchema } from "./date";
 import { gasHeldSchema } from "./holding";
 import { stockReportRowSchema } from "./stock-report";
 
+export const dashboardQuerySchema = z.object({
+  /** The company whose activity is shown. */
+  companyId: z.uuid("Choose a company."),
+});
+
+export type DashboardQuery = z.infer<typeof dashboardQuerySchema>;
+
 /** What was dispatched on one day. */
 const dispatchedDaySchema = z.object({ date: dateSchema, quantity: z.int().nonnegative() });
 
@@ -15,7 +22,7 @@ const dispatchedRangeSchema = z.object({
   quantity: z.int().nonnegative(),
 });
 
-/** What all the customers hold, and how many of them hold any. */
+/** What all the company's customers hold, and how many of them hold any. */
 const heldOutsideSchema = z.object({
   /** Of every gas together, so counts below zero take from it. */
   held: z.int(),
@@ -29,7 +36,7 @@ const countedGases = {
   gases: z.array(gasHeldSchema),
 };
 
-/** Today's activity and where the cylinders are, as the dashboard shows them. */
+/** One company's activity today and where the cylinders are, as the dashboard shows them. */
 export const dashboardSchema = z.object({
   /** Today's date in India. */
   date: dateSchema,
@@ -52,7 +59,7 @@ export const dashboardSchema = z.object({
   received: z.object(countedGases),
   /** What was dispatched today less what was received, so below zero when more came back. */
   netOut: z.int(),
-  /** The posted bills entered today in India, whatever their dates. */
+  /** The company's posted bills and the shop's entered today in India, whatever their dates. */
   billsEntered: z.object({
     count: z.int().nonnegative(),
     /** When the last of them was entered, or null if there are none. */
@@ -60,10 +67,13 @@ export const dashboardSchema = z.object({
   }),
   /** Where the cylinders are as of today. */
   cylinders: z.object({
-    /** At the shop and with customers together. */
+    /** At the shop and with every company's customers together. */
     total: z.int(),
+    /** At the shop, which every company shares. */
     shop: z.int(),
     customers: heldOutsideSchema,
+    /** Held by every other company's customers, as one count. */
+    otherCompanies: z.int(),
     /** The same gas by gas, as the stock report for today has it. */
     gases: z.array(stockReportRowSchema),
   }),
@@ -80,9 +90,9 @@ export const dashboardSchema = z.object({
    * missing or wrong.
    */
   belowZero: z.object({
-    /** At the shop, one for each gas. */
+    /** At the shop, which every company shares, one for each gas. */
     shop: z.int().nonnegative(),
-    /** With customers, one for each party and gas. */
+    /** With the company's customers, one for each party and gas. */
     parties: z.int().nonnegative(),
   }),
 });

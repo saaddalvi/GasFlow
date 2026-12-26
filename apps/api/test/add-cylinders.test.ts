@@ -42,6 +42,7 @@ test("an admin adds cylinders to the shop, and the totals rise", async () => {
   expect(await figures("Medical oxygen")).toEqual({
     shop: 12,
     customers: 0,
+    otherCompanies: 0,
     total: 12,
   });
   expect(await figures("Argon")).toMatchObject({ shop: 1, total: 1 });

@@ -9,9 +9,9 @@ const TODAY = "2026-11-26";
 async function startDashboard({ startDate = "2026-09-01" }: { startDate?: string | null } = {}) {
   const agency = await startAgency({ startDate });
 
-  /** The dashboard staff see. */
-  async function dashboard() {
-    const response = await agency.get("/api/dashboard");
+  /** The dashboard staff see, in the first company or in the one given. */
+  async function dashboard({ id: companyId } = agency.company) {
+    const response = await agency.get(`/api/dashboard?companyId=${companyId}`);
     expect(response.statusCode).toBe(200);
     return dashboardSchema.parse(response.json());
   }
@@ -204,6 +204,19 @@ test("bills entered counts what was entered today in India, with when the last o
   expect((await bills(`enteredOn=${date}&status=posted`)).total).toBe(3);
 });
 
+test("a challan that takes empties back counts as one bill entered, as its list shows it", async () => {
+  const { addParty, asDispatchLines, dispatch, bills, dashboard } = await startDashboard();
+  const { id } = await addParty("customer", "City Hospital");
+  await dispatch(id, {
+    lines: asDispatchLines([{ gas: "Medical oxygen", filled: 5, empty: 2 }]),
+  });
+
+  const { date, billsEntered } = await dashboard();
+
+  expect(billsEntered.count).toBe(1);
+  expect((await bills(`enteredOn=${date}&status=posted`)).total).toBe(1);
+});
+
 test("before any bill is entered today there is no last entry time", async () => {
   const { dashboard } = await startDashboard();
 
@@ -233,6 +246,7 @@ test("cylinders are counted at the shop, and with customers", async () => {
     total: 55,
     shop: 47,
     customers: { held: 8, parties: 2 },
+    otherCompanies: 0,
   });
   // Gas by gas, it is the stock report for today.
   expect(cylinders.gases).toEqual((await report()).rows);
@@ -248,6 +262,7 @@ test("until the start date is set there are no cylinders to count", async () => 
     total: 0,
     shop: 0,
     customers: { held: 0, parties: 0 },
+    otherCompanies: 0,
     gases: [],
   });
 });

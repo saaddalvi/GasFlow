@@ -224,6 +224,8 @@ const REPORTS = [
   "/api/reports/pending-returns",
   "/api/returns/unmatched",
   "/api/reports/party-balance",
+  "/api/reports/stock",
+  "/api/dashboard",
 ];
 
 test.each(REPORTS)("%s is refused without a company", async (url) => {

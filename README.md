@@ -200,6 +200,12 @@ In the API:
 - Pending returns, unmatched returns and the balance register cover one company. A stock
   card is asked for by party, so it takes no company: it carries the customer's, whose
   name heads the printed card and the CSV file. The overdue limit is one for all.
+- The dashboard's activity covers one company, and its count of bills entered is asked for
+  as the bill list it links to is, so the two agree. Its cylinder figures and the stock
+  report count the shop, the company's customers, every other company's as one number
+  (`otherCompanies`), and all of them in the total. The web app shows that number only when
+  there is more than one company. The day ledger and the shop's counts below zero cover the
+  whole shop, so the ledger takes no company.
 - The bill list and opening stock also cover the shop, so every company lists the shop
   bills, unless the list is narrowed to a party. A shop bill is one with no customer on
   either side: the shop being on one side is not enough, as it is on every dispatch.

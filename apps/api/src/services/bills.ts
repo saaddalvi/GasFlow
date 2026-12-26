@@ -151,6 +151,22 @@ export async function listBills(db: Database, query: BillListQuery) {
   };
 }
 
+/**
+ * How many bills the list gives for the same query, on all its pages together, and
+ * when the last of them was entered, or null if there are none.
+ */
+export async function countBills(
+  db: Database,
+  query: BillListQuery,
+): Promise<{ count: number; lastEnteredAt: string | null }> {
+  const { _count, _max } = await db.bill.aggregate({
+    where: await whereAsked(db, query),
+    _count: true,
+    _max: { enteredAt: true },
+  });
+  return { count: _count, lastEnteredAt: _max.enteredAt?.toISOString() ?? null };
+}
+
 /** The bills that meet everything asked of them. */
 async function whereAsked(
   db: Database,
@@ -211,7 +227,7 @@ function customersAndShop(companyId: string) {
 }
 
 /** The moments of the date in India, for narrowing bills by when they were entered. */
-export function enteredDuring(date: string): Prisma.DateTimeFilter<"Bill"> {
+function enteredDuring(date: string): Prisma.DateTimeFilter<"Bill"> {
   return { gte: indianDayStart(date), lt: indianDayStart(addDays(date, 1)) };
 }
 

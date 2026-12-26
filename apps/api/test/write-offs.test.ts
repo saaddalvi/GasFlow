@@ -45,6 +45,7 @@ test("an admin writes off cylinders from the shop, and the totals fall", async (
   expect(await figures("Medical oxygen")).toEqual({
     shop: 17,
     customers: 0,
+    otherCompanies: 0,
     total: 17,
   });
 });
@@ -71,6 +72,7 @@ test("an admin writes off cylinders lost at the refiller as a write-off from the
   expect(await figures("Medical oxygen")).toEqual({
     shop: 18,
     customers: 0,
+    otherCompanies: 0,
     total: 18,
   });
 });

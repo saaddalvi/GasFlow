@@ -420,16 +420,19 @@ export async function startAgency({ startDate = START_DATE }: { startDate?: stri
     return billSchema.parse(response.json());
   }
 
-  /** The stock report staff see for a query such as "date=2026-11-01". */
-  async function report(query = "") {
-    const response = await get(`/api/reports/stock?${query}`);
+  /**
+   * The stock report staff see for a query such as "date=2026-11-01", in the first
+   * company or in the one given.
+   */
+  async function report(query = "", { id: companyId } = company) {
+    const response = await get(`/api/reports/stock?companyId=${companyId}&${query}`);
     expect(response.statusCode).toBe(200);
     return stockReportSchema.parse(response.json());
   }
 
   /** The report's figures for one gas, or undefined if the report leaves it out. */
-  async function figures(gas: string, query?: string) {
-    const row = (await report(query)).rows.find((candidate) => candidate.gas.name === gas);
+  async function figures(gas: string, query?: string, asked = company) {
+    const row = (await report(query, asked)).rows.find((candidate) => candidate.gas.name === gas);
     if (!row) {
       return undefined;
     }

@@ -37,9 +37,11 @@ import {
   type DailySummary,
   type DailySummaryQuery,
   type Dashboard,
+  type DashboardQuery,
   type DayLedger,
   type DayLedgerQuery,
   type GasList,
+  type ListedCompany,
   type OpeningStockList,
   type OpeningStockListQuery,
   type OpeningStockParties,
@@ -76,9 +78,15 @@ import { stockCardSearch } from "./stock-card-search";
 // Everything here runs on the web server, never in the browser, and asks the API
 // on behalf of the signed-in staff member.
 
-/** Today's activity and where the cylinders are. */
-export async function fetchDashboard(): Promise<Dashboard> {
-  return dashboardSchema.parse(await getJson("/api/dashboard"));
+/** The company's activity today and where the cylinders are. */
+export async function fetchDashboard({ companyId }: DashboardQuery): Promise<Dashboard> {
+  const query = new URLSearchParams({ companyId });
+  return dashboardSchema.parse(await getJson(`/api/dashboard?${query}`));
+}
+
+/** Every company, by name. */
+async function fetchCompanies(): Promise<ListedCompany[]> {
+  return companyListSchema.parse(await getJson("/api/companies")).companies;
 }
 
 /**
@@ -86,12 +94,16 @@ export async function fetchDashboard(): Promise<Dashboard> {
  * by name until staff can choose one. There is always at least one.
  */
 export async function fetchCurrentCompany(): Promise<Company> {
-  const { companies } = companyListSchema.parse(await getJson("/api/companies"));
-  const [first] = companies;
+  const [first] = await fetchCompanies();
   if (!first) {
     throw new Error("There is no company. Run the seed.");
   }
   return first;
+}
+
+/** Whether there is more than one company, and so other companies sharing the shop. */
+export async function fetchShopIsShared(): Promise<boolean> {
+  return (await fetchCompanies()).length > 1;
 }
 
 /** The gases in use, and the retired ones too if asked for. */
@@ -214,9 +226,12 @@ export async function fetchOpeningStockParties({
   return openingStockPartiesSchema.parse(await getJson(path));
 }
 
-/** The stock report for the date, or for today if none is given. */
-export async function fetchStockReport({ date }: StockReportQuery): Promise<StockReport> {
-  const query = new URLSearchParams(date ? { date } : {});
+/** The company's stock report for the date, or for today if none is given. */
+export async function fetchStockReport({
+  companyId,
+  date,
+}: StockReportQuery): Promise<StockReport> {
+  const query = new URLSearchParams(date ? { companyId, date } : { companyId });
   return stockReportSchema.parse(await getJson(`/api/reports/stock?${query}`));
 }
 

@@ -165,7 +165,10 @@ test("the dashboard, pending returns and party report count a challan's empties"
   const first = await challan(oxygen(6, 0), { date: "2026-11-02" });
   const today = await challan(oxygen(4, 5), { date: "2026-11-26" });
 
-  const { received, dispatched, pendingReturns } = await body("/api/dashboard", dashboardSchema);
+  const { received, dispatched, pendingReturns } = await body(
+    `/api/dashboard?companyId=${company.id}`,
+    dashboardSchema,
+  );
   const list = await body(
     `/api/reports/pending-returns?companyId=${company.id}`,
     pendingReturnListSchema,
