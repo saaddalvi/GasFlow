@@ -2,9 +2,9 @@ import { auth } from "@clerk/nextjs/server";
 import { unmatchedListQuerySchema } from "@gasflow/shared";
 import type { Metadata } from "next";
 import { InCompany } from "@/components/current-company";
-import { loadCompany } from "../../load-company";
+import { loadCompanyWith } from "../../load-company";
 import { PageHeading } from "@/components/page-heading";
-import { fetchUnmatched, orNull } from "@/lib/api";
+import { fetchUnmatched } from "@/lib/api";
 import { UNMATCHED_RETURNS_PATH } from "@/lib/routes";
 import { UnmatchedRows } from "./unmatched-rows";
 
@@ -24,12 +24,15 @@ export default async function UnmatchedReturnsPage({
   // Every customer's of the company, whatever else it asks for.
   const asked = pageSchema.safeParse(await searchParams);
   const { page } = asked.data ?? pageSchema.parse({});
-  const inCompany = await loadCompany(UNMATCHED_RETURNS_PATH, searchParams);
+  const [inCompany, list] = await loadCompanyWith(
+    UNMATCHED_RETURNS_PATH,
+    searchParams,
+    (companyId) => fetchUnmatched({ companyId, page }),
+  );
   if (!inCompany.companyId) {
     return inCompany.instead;
   }
   const { companyId } = inCompany;
-  const list = await orNull(fetchUnmatched({ companyId, page }));
 
   return (
     <InCompany {...inCompany}>

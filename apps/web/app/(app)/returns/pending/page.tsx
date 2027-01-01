@@ -6,7 +6,7 @@ import {
 } from "@gasflow/shared";
 import type { Metadata } from "next";
 import { InCompany } from "@/components/current-company";
-import { loadCompany } from "../../load-company";
+import { loadCompanyWith } from "../../load-company";
 import { Link } from "@/components/link";
 import { EmptyState } from "@/components/empty-state";
 import { LoadError } from "@/components/load-error";
@@ -33,16 +33,16 @@ export default async function PendingReturnsPage({
   // Every customer's of the company, whatever else it asks for.
   const asked = pageSchema.safeParse(await searchParams);
   const { page } = asked.data ?? pageSchema.parse({});
-  const [inCompany, limit, me] = await Promise.all([
-    loadCompany(PENDING_RETURNS_PATH, searchParams),
+  const [[inCompany, list], limit, me] = await Promise.all([
+    loadCompanyWith(PENDING_RETURNS_PATH, searchParams, (companyId) =>
+      fetchPendingReturns({ companyId, page }),
+    ),
     orNull(fetchOverdueLimit()),
     orNull(fetchMe()),
   ]);
   if (!inCompany.companyId) {
     return inCompany.instead;
   }
-  const { companyId } = inCompany;
-  const list = await orNull(fetchPendingReturns({ companyId, page }));
 
   return (
     <InCompany {...inCompany}>

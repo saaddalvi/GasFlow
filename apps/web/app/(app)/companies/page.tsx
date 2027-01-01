@@ -15,12 +15,12 @@ export const metadata: Metadata = {
 
 export default async function CompaniesPage() {
   await auth.protect();
-  const me = await orNull(fetchMe());
+  const [me, listed] = await Promise.all([orNull(fetchMe()), orNull(fetchCompanies())]);
   // Only admins have this screen. The API refuses everyone else whatever is shown here.
   if (me && !me.isAdmin) {
     notFound();
   }
-  const companies = me && (await orNull(fetchCompanies()));
+  const companies = me && listed;
 
   return (
     <div className="space-y-8">

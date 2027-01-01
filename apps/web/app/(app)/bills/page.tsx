@@ -9,7 +9,7 @@ import {
 } from "@gasflow/shared";
 import type { Metadata } from "next";
 import { InCompany } from "@/components/current-company";
-import { loadCompany } from "../load-company";
+import { loadCompanyWith } from "../load-company";
 import { SearchForm } from "@/components/search-form";
 import { Link } from "@/components/link";
 import { BillTable } from "@/components/bill-table";
@@ -39,15 +39,14 @@ export default async function BillsPage({
   // An address typed by hand that asks for nonsense gets the first page.
   const asked = filtersSchema.safeParse(await searchParams);
   const query = asked.data ?? filtersSchema.parse({});
-  const [inCompany, me] = await Promise.all([
-    loadCompany(BILLS_PATH, searchParams),
+  const [[inCompany, list], me] = await Promise.all([
+    loadCompanyWith(BILLS_PATH, searchParams, (companyId) => fetchBills({ ...query, companyId })),
     orNull(fetchMe()),
   ]);
   if (!inCompany.companyId) {
     return inCompany.instead;
   }
   const { companyId } = inCompany;
-  const list = await orNull(fetchBills({ ...query, companyId }));
 
   return (
     <InCompany {...inCompany}>
