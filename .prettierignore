@@ -5,6 +5,11 @@ BLUEPRINT.md
 CLAUDE.md
 GLOSSARY.md
 
+# Agent skills, kept as their authors publish them
+.agents/
+.claude/
+.impeccable/
+
 # Generated files
 pnpm-lock.yaml
 apps/api/src/generated/
