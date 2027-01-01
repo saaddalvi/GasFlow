@@ -8,7 +8,7 @@ import {
 } from "@gasflow/shared";
 import type { Metadata } from "next";
 import { InCompany } from "@/components/current-company";
-import { loadCompany } from "../../load-company";
+import { loadCompanyWith } from "../../load-company";
 import { SearchForm } from "@/components/search-form";
 import { Link } from "@/components/link";
 import { buttonStyles } from "@/components/button-styles";
@@ -20,7 +20,7 @@ import { PageHeading } from "@/components/page-heading";
 import { EmptyPage, Pagination } from "@/components/pagination";
 import { NoRecords } from "@/components/report-day";
 import { Tag } from "@/components/tag";
-import { fetchBalanceRegister, orNull } from "@/lib/api";
+import { fetchBalanceRegister } from "@/lib/api";
 import { balanceRegisterSearch, type RegisterFilters } from "@/lib/balance-register-search";
 import { formatDate } from "@/lib/dates";
 import { BALANCE_REGISTER_PATH, partyPath } from "@/lib/routes";
@@ -43,12 +43,15 @@ export default async function BalanceRegisterPage({
   // An address typed by hand that asks for nonsense gets today's register.
   const asked = filtersSchema.safeParse(await searchParams);
   const query = asked.data ?? filtersSchema.parse({});
-  const inCompany = await loadCompany(BALANCE_REGISTER_PATH, searchParams);
+  const [inCompany, register] = await loadCompanyWith(
+    BALANCE_REGISTER_PATH,
+    searchParams,
+    (companyId) => fetchBalanceRegister({ ...query, companyId }),
+  );
   if (!inCompany.companyId) {
     return inCompany.instead;
   }
   const { companyId } = inCompany;
-  const register = await orNull(fetchBalanceRegister({ ...query, companyId }));
 
   return (
     <InCompany {...inCompany}>

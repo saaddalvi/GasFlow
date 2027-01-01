@@ -1,7 +1,7 @@
 import { auth } from "@clerk/nextjs/server";
 import type { Metadata } from "next";
 import { InCompany } from "@/components/current-company";
-import { loadCompany } from "./load-company";
+import { loadCompanyWith } from "./load-company";
 import { LoadError } from "@/components/load-error";
 import { PageHeading } from "@/components/page-heading";
 import { NoRecords } from "@/components/report-day";
@@ -22,16 +22,14 @@ export default async function DashboardPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   await auth.protect();
-  const [inCompany, shopIsShared, me] = await Promise.all([
-    loadCompany(DASHBOARD_PATH, searchParams),
+  const [[inCompany, dashboard], shopIsShared, me] = await Promise.all([
+    loadCompanyWith(DASHBOARD_PATH, searchParams, (companyId) => fetchDashboard({ companyId })),
     orNull(fetchShopIsShared()),
     orNull(fetchMe()),
   ]);
   if (!inCompany.companyId) {
     return inCompany.instead;
   }
-  const { companyId } = inCompany;
-  const dashboard = await orNull(fetchDashboard({ companyId }));
 
   return (
     <InCompany {...inCompany}>

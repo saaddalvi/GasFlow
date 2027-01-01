@@ -9,7 +9,7 @@ import {
 } from "@gasflow/shared";
 import type { Metadata } from "next";
 import { InCompany } from "@/components/current-company";
-import { loadCompany } from "../load-company";
+import { loadCompanyWith } from "../load-company";
 import { SearchForm } from "@/components/search-form";
 import { Link } from "@/components/link";
 import { buttonStyles } from "@/components/button-styles";
@@ -20,7 +20,7 @@ import { LoadError } from "@/components/load-error";
 import { PageHeading } from "@/components/page-heading";
 import { EmptyPage, Pagination } from "@/components/pagination";
 import { Tag } from "@/components/tag";
-import { fetchPartyReport, orNull } from "@/lib/api";
+import { fetchPartyReport } from "@/lib/api";
 import { formatDate } from "@/lib/dates";
 import { partyListSearch, type PartyFilters } from "@/lib/party-list-search";
 import { billPath, partyPath, NEW_PARTY_PATH, PARTIES_PATH } from "@/lib/routes";
@@ -41,12 +41,13 @@ export default async function PartiesPage({
   // An address typed by hand that asks for nonsense gets the whole list.
   const asked = filtersSchema.safeParse(await searchParams);
   const query = asked.data ?? filtersSchema.parse({});
-  const inCompany = await loadCompany(PARTIES_PATH, searchParams);
+  const [inCompany, list] = await loadCompanyWith(PARTIES_PATH, searchParams, (companyId) =>
+    fetchPartyReport({ ...query, companyId }),
+  );
   if (!inCompany.companyId) {
     return inCompany.instead;
   }
   const { companyId } = inCompany;
-  const list = await orNull(fetchPartyReport({ ...query, companyId }));
   const queryString = partyListSearch(query);
   const narrowed = Boolean(query.search);
 

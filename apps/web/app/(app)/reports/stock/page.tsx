@@ -2,7 +2,7 @@ import { auth } from "@clerk/nextjs/server";
 import { stockReportQuerySchema, type StockReport, type StockReportRow } from "@gasflow/shared";
 import type { Metadata } from "next";
 import { InCompany } from "@/components/current-company";
-import { loadCompany } from "../../load-company";
+import { loadCompanyWith } from "../../load-company";
 import { Link } from "@/components/link";
 import { LoadError } from "@/components/load-error";
 import { PageHeading } from "@/components/page-heading";
@@ -28,8 +28,10 @@ export default async function StockPage({
   await auth.protect();
   // An address typed by hand that asks for nonsense gets today.
   const asked = daySchema.safeParse(await searchParams);
-  const [inCompany, shopIsShared, today] = await Promise.all([
-    loadCompany(STOCK_REPORT_PATH, searchParams),
+  const [[inCompany, report], shopIsShared, today] = await Promise.all([
+    loadCompanyWith(STOCK_REPORT_PATH, searchParams, (companyId) =>
+      fetchStockReport({ ...asked.data, companyId }),
+    ),
     orNull(fetchShopIsShared()),
     orNull(fetchToday()),
   ]);
@@ -37,7 +39,6 @@ export default async function StockPage({
     return inCompany.instead;
   }
   const { companyId } = inCompany;
-  const report = await orNull(fetchStockReport({ ...asked.data, companyId }));
 
   return (
     <InCompany {...inCompany}>

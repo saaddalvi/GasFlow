@@ -65,6 +65,23 @@ export async function loadCompany(
   };
 }
 
+/**
+ * The company of a page, as `loadCompany` gives it, and what the page shows of that
+ * company. Both are asked for at once, as the address nearly always names the company.
+ * What the page shows is null when it could not be loaded, or there is no company.
+ */
+export async function loadCompanyWith<Loaded>(
+  path: string,
+  searchParams: Promise<Record<string, string | string[] | undefined>>,
+  load: (companyId: string) => Promise<Loaded>,
+): Promise<[PageCompany | NoPageCompany, Loaded | null]> {
+  const { [COMPANY_PARAM]: named } = await searchParams;
+  // A page is only ever of the company its address names: any other address is sent on.
+  const loading = typeof named === "string" && named ? orNull(load(named)) : null;
+  const inCompany = await loadCompany(path, searchParams);
+  return [inCompany, inCompany.companyId ? await loading : null];
+}
+
 function addressOf(path: string, params: Record<string, string | string[] | undefined>): string {
   const query = new URLSearchParams(
     Object.entries(params).flatMap(([name, value]) =>

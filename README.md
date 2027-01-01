@@ -230,7 +230,9 @@ In the API:
 - In the web app, the address says which company a page is for, as `companyId`, so a tab
   stays in its company whatever another tab does. `lib/company-address.ts` lists the pages
   that carry one. Such a page starts with `loadCompany`, which sends an address without a
-  company on to the one that has it, or asks staff to choose. The page then hands the id to
+  company on to the one that has it, or asks staff to choose. One that shows a list or report
+  of the company starts with `loadCompanyWith` instead, which asks for both at once, so that
+  the page does not wait for one and then the other. The page then hands the id to
   its forms and pickers, which never work one out themselves, and keys them by it, so that
   they start afresh in another company. A page about one record takes the record's company
   instead.
