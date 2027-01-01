@@ -1100,3 +1100,47 @@ test("a bill of a second company can be corrected to another of its customers", 
 
   expect(corrected).toMatchObject({ company: deccan, to: { id: labs.id } });
 });
+
+test("a correction made from a page opened before another correction is refused", async () => {
+  const { admin, customer, asLines, dispatch, correctionFor, postCorrection, viewBill } =
+    await start();
+  const opened = await dispatch(customer.id);
+  const lines = asLines([{ gas: "Medical oxygen", quantity: 8 }]);
+  const first = await postCorrection(
+    opened,
+    { ...correctionFor(opened, { lines }), correctionsSeen: 0 },
+    admin,
+  );
+  expect(first.statusCode).toBe(200);
+
+  const stale = await postCorrection(
+    opened,
+    { ...correctionFor(opened, { notes: "Gate 2" }), correctionsSeen: 0 },
+    admin,
+  );
+
+  expect(stale.statusCode).toBe(409);
+  const current = await viewBill(opened.id);
+  expect(current).toMatchObject({ notes: null, lines: [{ quantity: 8 }] });
+
+  // From the page as it is now, the same change is saved.
+  const fresh = await postCorrection(
+    opened,
+    { ...correctionFor(current, { notes: "Gate 2" }), correctionsSeen: 1 },
+    admin,
+  );
+  expect(fresh.json()).toMatchObject({ notes: "Gate 2", lines: [{ quantity: 8 }] });
+});
+
+test("of two corrections made from one page at the same moment, one is refused", async () => {
+  const { admin, customer, dispatch, correctionFor, postCorrection, openConnections } =
+    await start();
+  const opened = await dispatch(customer.id);
+  const correcting = (notes: string) =>
+    postCorrection(opened, { ...correctionFor(opened, { notes }), correctionsSeen: 0 }, admin);
+  await openConnections();
+
+  const responses = await Promise.all([correcting("Gate 1"), correcting("Gate 2")]);
+
+  expect(responses.map((response) => response.statusCode).sort()).toEqual([200, 409]);
+});

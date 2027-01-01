@@ -82,6 +82,10 @@ function Form({
   );
   // As they were when the form opened, whatever the page has loaded since.
   const [notes] = useState(bill?.notes ?? "");
+  // Sent with every try, so that one whose answer was lost is not saved twice.
+  const [submissionId] = useState(() => crypto.randomUUID());
+  // Of the bill as the form opened with it, whatever the page has loaded since.
+  const [correctionsSeen] = useState(bill?.earlierVersions.length ?? 0);
   const newParty = useRef<ActionDialogHandle>(null);
 
   async function submit(form: FormData): Promise<Outcome> {
@@ -95,7 +99,7 @@ function Form({
       lines: asNewDispatchLines(lines),
     });
     if (!data) return { error: problem };
-    return bill ? correctBill(bill.id, data) : saveBill(data);
+    return bill ? correctBill(bill.id, data, correctionsSeen) : saveBill(data, submissionId);
   }
 
   /** Adds a line for each gas that has none, in place of any left wholly blank. */

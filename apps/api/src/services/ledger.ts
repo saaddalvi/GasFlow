@@ -8,6 +8,7 @@ import {
   type BillContent,
   type BillCorrection,
   type BlockingBill,
+  type CorrectionBasis,
   type Matched,
   type NewAllocation,
   type NewBill,
@@ -19,10 +20,12 @@ import {
   type NewOpeningStock,
   type NewUnmatched,
   type Staff,
+  type Submission,
 } from "@gasflow/shared";
+import { createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import { today, type Clock } from "../clock";
-import { type Database, type Transaction } from "../database";
+import { isRepeat, type Database, type Transaction } from "../database";
 import { fromDatabaseDate, toDatabaseDate } from "../database-date";
 import { BlockedRefusal, Refusal } from "../refusal";
 import { noSuchBill, POSTED_OPENING_STOCK, readContent } from "./bills";
@@ -111,6 +114,7 @@ export async function enterBill(
   clock: Clock,
   staff: Staff,
   bill: NewBill,
+  submission: Submission = {},
 ): Promise<string> {
   const { type, date, notes } = bill;
   const lines = filledLines(bill);
@@ -119,7 +123,7 @@ export async function enterBill(
     throw new Refusal(403, notAllowed);
   }
   const { partyId, named, columns, numbering } = entryDetails(bill);
-  return db.$transaction(async (tx) => {
+  return savedOnce(db, submission, bill, async (tx, submitted) => {
     await refuseUnrecordedDate(tx, date);
     if (partyId && named) {
       refuseUnusableParty(await lockParty(tx, partyId), named);
@@ -128,6 +132,7 @@ export async function enterBill(
     const saved = await tx.bill.create({
       data: {
         type,
+        ...submitted,
         ...columns,
         number:
           "typed" in numbering ? numbering.typed : await issueNumber(tx, numbering.prefix, date),
@@ -153,10 +158,63 @@ export async function enterBill(
 }
 
 /**
+ * Saves a bill in a transaction and gives its id, or that of the bill this submission
+ * already saved, as when its answer was lost and it is sent again. One that has since
+ * been changed on the form is refused, or the change would be lost unsaid.
+ */
+async function savedOnce(
+  db: Database,
+  { submissionId }: Submission,
+  content: NewBill | NewCustomerWriteOff,
+  /** Creates the bill with these columns among its own. */
+  save: (
+    tx: Transaction,
+    submitted: { submissionId?: string; submissionHash?: string },
+  ) => Promise<string>,
+): Promise<string> {
+  if (!submissionId) {
+    return db.$transaction((tx) => save(tx, {}));
+  }
+  // The checked content has its fields in the schema's order, whatever was sent.
+  const submissionHash = createHash("sha256").update(JSON.stringify(content)).digest("hex");
+  async function findSaved(): Promise<string | null> {
+    const bill = await db.bill.findUnique({
+      where: { submissionId },
+      select: { id: true, type: true, number: true, submissionHash: true },
+    });
+    if (bill && bill.submissionHash !== submissionHash) {
+      throw new BlockedRefusal(
+        `This was already saved, as ${billName(bill)}, before you changed it. ` +
+          "Open that bill, and correct it there if it is wrong.",
+        [{ id: bill.id, number: bill.number }],
+      );
+    }
+    return bill?.id ?? null;
+  }
+  const saved = await findSaved();
+  if (saved) {
+    return saved;
+  }
+  try {
+    return await db.$transaction((tx) => save(tx, { submissionId, submissionHash }));
+  } catch (error) {
+    // The same submission, sent at the same moment, may have been saved first. The
+    // database keeps them apart. It may also leave this one refused, as when the other
+    // has just written off the last cylinders.
+    const savedMeanwhile = isRepeat(error) || error instanceof Refusal ? await findSaved() : null;
+    if (savedMeanwhile) {
+      return savedMeanwhile;
+    }
+    throw error;
+  }
+}
+
+/**
  * Changes a posted bill to what the correction says, so that every figure follows
  * it, and keeps what it said before. What it may newly name is limited as on a new
  * bill, but whatever it already names may stay, even if since made inactive or
- * retired. It may not come to contradict the returns and write-offs matched to it.
+ * retired. It may not come to contradict the returns and write-offs matched to it, or
+ * undo a correction made since the form it comes from was opened.
  */
 export function correctBill(
   db: Database,
@@ -164,6 +222,7 @@ export function correctBill(
   staff: Staff,
   billId: string,
   correction: BillCorrection,
+  { correctionsSeen }: CorrectionBasis = {},
 ): Promise<void> {
   // Opening stock is corrected in its lines alone.
   const entry =
@@ -184,6 +243,17 @@ export function correctBill(
     const uncorrectable = whyUncorrectable(bill);
     if (uncorrectable) {
       throw new Refusal(409, uncorrectable);
+    }
+    // The bill is locked, so no other correction can come between this and the save.
+    if (
+      correctionsSeen !== undefined &&
+      correctionsSeen !== (await tx.billRevision.count({ where: { billId } }))
+    ) {
+      throw new Refusal(
+        409,
+        "This bill has been corrected since you opened this form. Reload the page to see " +
+          "what it says now, then make your correction again.",
+      );
     }
     if (correction.type !== bill.type) {
       throw new Refusal(409, "The type of a bill cannot be changed. Cancel it and enter it again.");
@@ -551,17 +621,19 @@ function sides(type: NewBill["type"], partyId: string | null, shopId: string) {
  * the bills they went out on, so that they are no longer pending there. None of
  * them is ever left unmatched. Gives the write-off's id.
  */
-export function writeOffFromCustomer(
+export async function writeOffFromCustomer(
   db: Database,
   clock: Clock,
   staff: Staff,
-  { customerId, billId, gasId, quantity, writeOffReason, date, notes }: NewCustomerWriteOff,
+  writeOff: NewCustomerWriteOff,
+  submission: Submission = {},
 ): Promise<string> {
+  const { customerId, billId, gasId, quantity, writeOffReason, date, notes } = writeOff;
   const notAllowed = whyNotEnter("write_off", staff);
   if (notAllowed) {
     throw new Refusal(403, notAllowed);
   }
-  return db.$transaction(async (tx) => {
+  return savedOnce(db, submission, writeOff, async (tx, submitted) => {
     await refuseUnrecordedDate(tx, date);
     const customer = await lockParty(tx, customerId);
     refuseUnusableParty(customer, WRITTEN_OFF_CUSTOMER);
@@ -577,6 +649,7 @@ export function writeOffFromCustomer(
     const saved = await tx.bill.create({
       data: {
         type: "write_off",
+        ...submitted,
         number: await issueNumber(tx, "WOF", date),
         date: toDatabaseDate(date),
         fromPartyId: customerId,
@@ -600,23 +673,30 @@ export function writeOffFromCustomer(
 export function matchUnmatched(db: Database, returnId: string, match: NewMatch): Promise<Matched> {
   const { billId, gasId, quantity } = match;
   return db.$transaction(async (tx) => {
-    const returnBill = await tx.bill.findUnique({
+    const written = await tx.bill.findUnique({
       where: { id: returnId, type: "return_from_customer" },
-      select: { number: true, date: true, fromPartyId: true },
+      select: { challanId: true },
+    });
+    if (!written) {
+      throw noSuchReturn();
+    }
+    // Correcting the challan a return is written on can change the return's customer and
+    // date, or remove it, so the challan is locked before those are read. It is locked
+    // rather than the return, as a correction locks it first too.
+    await lockBill(tx, written.challanId ?? returnId);
+    const returnBill = await tx.bill.findUnique({
+      where: { id: returnId },
+      select: { number: true, date: true, fromPartyId: true, status: true },
     });
     if (!returnBill) {
       throw noSuchReturn();
     }
-    // Every return names the customer it came from, which never changes.
+    // Every return names the customer it came from.
     const customerId = returnBill.fromPartyId!;
+    // What is matched is read after the customer is locked, so that it includes
+    // whatever a save just before this one matched.
     const customer = await lockParty(tx, customerId);
-    // Both sides are read after the customer is locked, so that they include
-    // whatever a save just before this one matched or cancelled.
-    const { status } = await tx.bill.findUniqueOrThrow({
-      where: { id: returnId },
-      select: { status: true },
-    });
-    if (status === "cancelled") {
+    if (returnBill.status === "cancelled") {
       throw new Refusal(409, `${returnBill.number} has been cancelled.`);
     }
     const billLines = await findClearableLines(tx, customerId, [billId]);

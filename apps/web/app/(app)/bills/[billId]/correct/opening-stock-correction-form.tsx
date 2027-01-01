@@ -14,13 +14,15 @@ import { correctBill } from "../../actions";
 export function OpeningStockCorrectionForm({ bill, gases }: { bill: Bill; gases: Gas[] }) {
   const router = useRouter();
   const [lines, setLines] = useState(() => asFormLines(bill.lines));
+  // Of the bill as the form opened with it, whatever the page has loaded since.
+  const [correctionsSeen] = useState(bill.earlierVersions.length);
 
   async function submit(): Promise<Outcome> {
     const { data, problem } = checkInput(openingStockCorrectionSchema, {
       type: bill.type,
       lines: asNewLines(lines),
     });
-    return data ? correctBill(bill.id, data) : { error: problem };
+    return data ? correctBill(bill.id, data, correctionsSeen) : { error: problem };
   }
 
   return (

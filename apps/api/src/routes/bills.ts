@@ -3,9 +3,11 @@ import {
   billListQuerySchema,
   billListSchema,
   billSchema,
+  correctionBasisSchema,
   newBillSchema,
   newCancellationSchema,
   newCustomerWriteOffSchema,
+  submissionSchema,
 } from "@gasflow/shared";
 import type { FastifyInstance } from "fastify";
 import type { AppDependencies } from "../app";
@@ -26,7 +28,8 @@ export function billRoutes(app: FastifyInstance, { db, clock }: AppDependencies)
 
   app.post("/api/bills", async (request, reply) => {
     const bill = parseRequest(newBillSchema, request.body);
-    const billId = await enterBill(db, clock, request.staff, bill);
+    const submission = parseRequest(submissionSchema, request.body);
+    const billId = await enterBill(db, clock, request.staff, bill, submission);
     reply.code(201);
     return billSchema.parse(await getBill(db, billId));
   });
@@ -35,7 +38,8 @@ export function billRoutes(app: FastifyInstance, { db, clock }: AppDependencies)
   // on. Who may do that is the ledger's to say.
   app.post("/api/customer-write-offs", async (request, reply) => {
     const writeOff = parseRequest(newCustomerWriteOffSchema, request.body);
-    const billId = await writeOffFromCustomer(db, clock, request.staff, writeOff);
+    const submission = parseRequest(submissionSchema, request.body);
+    const billId = await writeOffFromCustomer(db, clock, request.staff, writeOff, submission);
     reply.code(201);
     return billSchema.parse(await getBill(db, billId));
   });
@@ -48,7 +52,8 @@ export function billRoutes(app: FastifyInstance, { db, clock }: AppDependencies)
   app.put("/api/bills/:billId", async (request) => {
     const billId = idParam(request, "billId", noSuchBill);
     const correction = parseRequest(billCorrectionSchema, request.body);
-    await correctBill(db, clock, request.staff, billId, correction);
+    const basis = parseRequest(correctionBasisSchema, request.body);
+    await correctBill(db, clock, request.staff, billId, correction, basis);
     return billSchema.parse(await getBill(db, billId));
   });
 

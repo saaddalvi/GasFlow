@@ -8,9 +8,17 @@ import { billPath } from "@/lib/routes";
 // person asking is allowed, and checks every value.
 
 /** Changes a bill to what the correction says, then shows it. */
-export async function correctBill(billId: string, correction: BillCorrection): Promise<Outcome> {
-  return sendChange("PUT", `/api/bills/${encodeURIComponent(billId)}`, correction, () =>
-    Promise.resolve({ goTo: billPath(billId) }),
+export async function correctBill(
+  billId: string,
+  correction: BillCorrection,
+  /** How many earlier versions the bill had when the form opened. */
+  correctionsSeen: number,
+): Promise<Outcome> {
+  return sendChange(
+    "PUT",
+    `/api/bills/${encodeURIComponent(billId)}`,
+    { ...correction, correctionsSeen },
+    () => Promise.resolve({ goTo: billPath(billId) }),
   );
 }
 

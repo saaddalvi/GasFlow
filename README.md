@@ -151,8 +151,14 @@ In the API:
   matched, so that two saves cannot use the same pending cylinders, or return or
   write off against a bill as it changes. Correcting and cancelling lock the bill first,
   because a correction can change whom it names; a change of party locks both,
-  in the order of their ids. The database keeps challan numbers unique among
-  posted dispatch bills, ignoring cancelled ones.
+  in the order of their ids. Matching a return locks the challan it is written on first,
+  as correcting that can change the return's customer. Challan numbers may repeat
+  ([ADR 0004](docs/adr/0004-challan-numbers-may-repeat.md)).
+- A form for a new bill sends a `submissionId` with every try, and the API saves each
+  once, so that pressing Save again after a lost answer makes no second bill. A form for a
+  correction sends `correctionsSeen`, and is refused if the bill has been corrected since
+  the form opened. Keep both as they were when the form opened: the page loads again after
+  every try.
 - Bills are never deleted, and a cancelled one is never posted again. Everything
   that counts cylinders reads posted bills only. A correction changes the bill in
   place and keeps what it said before in `bill_revisions`, which nothing counts.

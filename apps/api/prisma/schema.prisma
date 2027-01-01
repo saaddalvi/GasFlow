@@ -159,6 +159,10 @@ model Bill {
   challanId      String?         @unique @map("challan_id") @db.Uuid
   challan        Bill?           @relation("challan_return", fields: [challanId], references: [id], onDelete: Restrict)
   challanReturn  Bill?           @relation("challan_return")
+  /// Which opening of a form it was saved from, and a hash of what was sent, so that
+  /// one sent again is not saved again. Null if the request named no submission.
+  submissionId   String?         @unique @map("submission_id") @db.Uuid
+  submissionHash String?         @map("submission_hash")
   fromParty      Party?          @relation("bills_from", fields: [fromPartyId], references: [id], onDelete: Restrict)
   toParty        Party?          @relation("bills_to", fields: [toPartyId], references: [id], onDelete: Restrict)
   /// These four say who cancelled the bill, when and why. A check in the

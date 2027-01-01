@@ -97,6 +97,10 @@ function Form({
     notes: bill?.notes ?? "",
     writeOffReason: bill?.writeOffReason ?? "",
   });
+  // Sent with every try, so that one whose answer was lost is not saved twice.
+  const [submissionId] = useState(() => crypto.randomUUID());
+  // Of the bill as the form opened with it, whatever the page has loaded since.
+  const [correctionsSeen] = useState(bill?.earlierVersions.length ?? 0);
   // How many saves have been turned down, each of which may mean that less is
   // pending than was listed.
   const [refusals, setRefusals] = useState(0);
@@ -119,7 +123,7 @@ function Form({
       date,
       notes: form.get("notes"),
     });
-    return data ? saveCustomerWriteOff(data) : { error: problem };
+    return data ? saveCustomerWriteOff(data, submissionId) : { error: problem };
   }
 
   async function submitLines(form: FormData): Promise<Outcome> {
@@ -134,7 +138,7 @@ function Form({
     if (!data) {
       return { error: problem };
     }
-    return bill ? correctBill(bill.id, data) : saveBill(data);
+    return bill ? correctBill(bill.id, data, correctionsSeen) : saveBill(data, submissionId);
   }
 
   /** Adds a line for each gas that has none, in place of any left wholly blank. */

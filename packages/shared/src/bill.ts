@@ -629,6 +629,17 @@ export const newBillSchema = z.discriminatedUnion(
 
 export type NewBill = z.infer<typeof newBillSchema>;
 
+/**
+ * Sent beside a new bill or customer write-off. The form makes one id when it opens
+ * and sends it with every try, so that a try whose answer was lost is not saved twice.
+ * Nothing it says is part of the bill. A page from before there were any sends none.
+ */
+export const submissionSchema = z.object({
+  submissionId: z.uuid("Send a submission id that is a UUID.").toLowerCase().optional(),
+});
+
+export type Submission = z.infer<typeof submissionSchema>;
+
 /** Opening stock as it is corrected. Its party, date and number stay as they are. */
 export const openingStockCorrectionSchema = z.object({
   type: z.literal("opening_stock", CHOOSE_TYPE),
@@ -647,3 +658,14 @@ export const billCorrectionSchema = z.discriminatedUnion(
 );
 
 export type BillCorrection = z.infer<typeof billCorrectionSchema>;
+
+/**
+ * Sent beside a correction: how many earlier versions the bill had when the form
+ * opened, so that it cannot undo a correction it never showed. A page from before
+ * this was asked sends none.
+ */
+export const correctionBasisSchema = z.object({
+  correctionsSeen: z.int().nonnegative().optional(),
+});
+
+export type CorrectionBasis = z.infer<typeof correctionBasisSchema>;

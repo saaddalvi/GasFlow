@@ -491,3 +491,51 @@ test("a match and a challan's empties sent at the same moment cannot both use th
   expect(returns?.returned).toBeLessThanOrEqual(4);
   expect(returns?.pending).toBe(4 - (returns?.returned ?? 0));
 });
+
+test("a match sent while the return's challan is moved to another customer is refused", async () => {
+  const agency = await startAgency();
+  const { db, admin, addParty, dispatch, asLines, receive, unmatchedRow, against } = agency;
+  const { postMatch, postCorrection, correctionFor, viewBill, pending, unmatchedList } = agency;
+  const before = await addParty("customer", "City Hospital");
+  const after = await addParty("customer", "Lotus Clinic");
+  const returned = await receive(before.id, [unmatchedRow("Argon", 5)], { date: "2026-11-20" });
+  const sent = await dispatch(before.id, {
+    date: "2026-11-10",
+    lines: asLines([{ gas: "Argon", quantity: 5 }]),
+  });
+  const challan = await viewBill(returned.challan!.id);
+  await agency.openConnections();
+  /** Waits until this many requests are held up by a lock. */
+  const heldUp = (count: number) =>
+    expect
+      .poll(async () => {
+        const [row] = await db.$queryRaw<[{ waiting: number }]>`
+          SELECT COUNT(*)::int AS waiting FROM pg_stat_activity
+           WHERE datname = current_database() AND wait_event_type = 'Lock'
+        `;
+        return row.waiting;
+      })
+      .toBe(count);
+
+  // Holding the customer makes the correction, and then the match, wait their turn.
+  const [correction, match] = await db.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT 1 FROM parties WHERE id = ${before.id}::uuid FOR NO KEY UPDATE`;
+    const correcting = postCorrection(
+      challan,
+      correctionFor(challan, { customerId: after.id }),
+      admin,
+    ).then((response) => response);
+    await heldUp(1);
+    const matching = postMatch(returned, against(sent, "Argon", 5)).then((response) => response);
+    await heldUp(2);
+    // As functions, so that the transaction ends without waiting for them.
+    return [() => correcting, () => matching] as const;
+  });
+
+  expect((await correction()).statusCode).toBe(200);
+  expect((await match()).statusCode).toBe(409);
+  expect(await pending(before.id)).toMatchObject([{ pending: 5 }]);
+  expect((await unmatchedList()).rows).toMatchObject([
+    { customer: { name: "Lotus Clinic" }, quantity: 5 },
+  ]);
+});
