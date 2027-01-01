@@ -6,7 +6,15 @@ import globals from "globals";
 import tseslint from "typescript-eslint";
 
 export default defineConfig(
-  globalIgnores(["**/node_modules/", "**/.next/", "**/next-env.d.ts", "apps/api/src/generated/"]),
+  globalIgnores([
+    "**/node_modules/",
+    "**/.next/",
+    "**/next-env.d.ts",
+    "apps/api/src/generated/",
+    // Agent skills, kept as their authors publish them.
+    ".agents/",
+    ".claude/",
+  ]),
   js.configs.recommended,
   {
     files: ["**/*.{ts,tsx}"],
