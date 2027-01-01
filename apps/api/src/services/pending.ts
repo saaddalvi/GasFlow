@@ -331,10 +331,12 @@ export async function listReturnCustomers(
   const pending = new Map(counts.map((count) => [count.customerId, count.pending]));
   return {
     ...page,
-    customers: parties.map(({ id, name, mobile }) => ({
+    customers: parties.map(({ id, name, mobile, contactPerson, address }) => ({
       id,
       name,
       mobile,
+      contactPerson,
+      address,
       pending: pending.get(id) ?? 0,
     })),
   };

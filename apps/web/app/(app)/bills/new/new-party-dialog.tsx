@@ -4,6 +4,7 @@ import { checkInput, newPartySchema, type Party, type PartyType } from "@gasflow
 import { ActionDialog, type ActionDialogHandle } from "@/components/action-dialog";
 import { Field, TextAreaField } from "@/components/fields";
 import type { Outcome } from "@/lib/api";
+import { PartyNameField, whySameName } from "../../parties/party-name-field";
 import { addParty } from "./actions";
 
 /** Adds a party from a bill, leaving what has been entered on the bill as it is. */
@@ -20,6 +21,7 @@ export function NewPartyDialog({
   type: PartyType;
   /** What was typed in the picker, to begin the name with. */
   name: string;
+  /** Called with the party added, or the existing one taken instead. */
   onAdded: (party: Party) => void;
 }) {
   async function submit(form: FormData): Promise<Outcome> {
@@ -34,6 +36,10 @@ export function NewPartyDialog({
     if (!data) {
       return { error: problem };
     }
+    const sameName = await whySameName(data.name, companyId, form);
+    if (sameName) {
+      return { error: sameName };
+    }
     const { added, ...outcome } = await addParty(data);
     if (added) onAdded(added);
     return outcome;
@@ -47,7 +53,7 @@ export function NewPartyDialog({
       action={submit}
       submitLabel={`Add ${type}`}
     >
-      <Field label="Name" name="name" required defaultValue={name} autoComplete="off" />
+      <PartyNameField companyId={companyId} defaultValue={name} onUse={onAdded} />
       <Field label="Mobile" name="mobile" type="tel" autoComplete="off" />
       <Field label="Contact person" name="contactPerson" autoComplete="off" />
       <TextAreaField label="Address" name="address" />

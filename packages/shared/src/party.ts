@@ -32,13 +32,16 @@ export const partySchema = z.object({
 
 export type Party = z.infer<typeof partySchema>;
 
+/** Runs of spaces as one, so that two names that read alike are alike. */
+const singleSpaced = (value: string) => value.replace(/\s+/g, " ");
+
 /** What can be filled in about a party. */
 const partyFields = {
   name: requiredText({
     missing: "Enter the party's name.",
     max: 100,
     tooLong: "Use a name of at most 100 characters.",
-  }),
+  }).transform(singleSpaced),
   abbreviation: optionalText({
     max: 10,
     tooLong: "Use an abbreviation of at most 10 characters.",
@@ -85,6 +88,8 @@ export const partyListQuerySchema = z.object({
   companyId: z.uuid("Choose a company."),
   /** Part of a name, in any capitals. */
   search: text("Search for one name at a time.").optional(),
+  /** A whole name, in any capitals, to find who already has it. */
+  named: text("Ask about one name at a time.").transform(singleSpaced).optional(),
   type: optionalChoice(partyTypeSchema),
   /** Whether to include inactive parties. Pickers of new entries leave this off. */
   inactive: queryFlag,

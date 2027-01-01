@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 type Control<Element extends "input" | "select" | "textarea"> = Omit<
   React.ComponentProps<Element>,
@@ -21,6 +21,52 @@ export function Field({ label, hint, ...input }: Control<"input">) {
       {(ids) => <input {...input} {...ids} className={controlStyles} />}
     </Labelled>
   );
+}
+
+/**
+ * A whole number typed by hand. Not `type="number"`, which the mouse wheel and the
+ * arrow keys change without anyone meaning them to. The browser still holds the
+ * form back for one that is not a number or is out of bounds.
+ */
+export function CountField({
+  min,
+  max,
+  onChange,
+  ...field
+}: Omit<Control<"input">, "type" | "inputMode" | "ref" | "min" | "max"> & {
+  min: number;
+  max?: number;
+}) {
+  const input = useRef<HTMLInputElement>(null);
+
+  // After every render, since the bounds and the value can change without any typing.
+  useEffect(() => {
+    input.current?.setCustomValidity(countProblem(input.current.value, min, max));
+  });
+
+  return (
+    <Field
+      {...field}
+      ref={input}
+      type="text"
+      inputMode="numeric"
+      autoComplete="off"
+      onChange={(event) => {
+        event.target.setCustomValidity(countProblem(event.target.value, min, max));
+        onChange?.(event);
+      }}
+    />
+  );
+}
+
+/** What is wrong with a count as typed, or nothing. A blank one is for `required` to catch. */
+function countProblem(typed: string, min: number, max?: number): string {
+  const count = typed.trim();
+  if (count === "") return "";
+  if (!/^\d+$/.test(count)) return "Enter a whole number.";
+  if (Number(count) < min) return `Enter ${min} or more.`;
+  if (max !== undefined && Number(count) > max) return `Enter ${max} or less.`;
+  return "";
 }
 
 /** A labelled box for text of several lines. */

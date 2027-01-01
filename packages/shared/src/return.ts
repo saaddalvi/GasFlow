@@ -109,10 +109,12 @@ export type ReturnCustomerListQuery = z.infer<typeof returnCustomerListQuerySche
 /** One page of the active customers by name, each with what they have pending. */
 export const returnCustomerListSchema = z.object({
   customers: z.array(
-    partySchema.pick({ id: true, name: true, mobile: true }).extend({
-      /** Cylinders pending on all their bills together, of every gas. */
-      pending: z.int().nonnegative(),
-    }),
+    partySchema
+      .pick({ id: true, name: true, mobile: true, contactPerson: true, address: true })
+      .extend({
+        /** Cylinders pending on all their bills together, of every gas. */
+        pending: z.int().nonnegative(),
+      }),
   ),
   /** How many customers match, on every page together. */
   total: z.int().nonnegative(),

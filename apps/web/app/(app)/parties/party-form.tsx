@@ -15,6 +15,7 @@ import type { Outcome } from "@/lib/api";
 import { inCompany } from "@/lib/company-address";
 import { changedOnly } from "@/lib/changed-only";
 import { addParty, saveParty } from "./actions";
+import { PartyNameField, whySameName } from "./party-name-field";
 import { PARTIES_PATH, partyPath } from "@/lib/routes";
 import { useLastGiven } from "@/lib/use-last-given";
 
@@ -43,6 +44,12 @@ export function PartyForm({
   const [opened] = useState(party);
   // Kept through a failed load, so that a company already chosen is not dropped unsaid.
   const companies = useLastGiven(move?.companies ?? null);
+  const [chosen, setChosen] = useState<string>();
+  // Only while the party can be moved there, as either can change with the form open.
+  const moveTo = move?.billed === false && companies?.find(({ id }) => id === chosen)?.id;
+  // The company the party will be in once saved, where its name may be taken already.
+  const company = moveTo || (party ? party.company.id : companyId);
+  const own = opened?.company.id === company ? opened : undefined;
 
   async function submit(form: FormData): Promise<Outcome> {
     const typed = {
@@ -56,13 +63,17 @@ export function PartyForm({
     };
     if (opened) {
       // Only a party that can be moved has the field.
-      const chosen = form.has("companyId") ? { companyId: form.get("companyId") } : {};
-      const { data, problem } = checkInput(partyChangesSchema, { ...typed, ...chosen });
+      const moved = form.has("companyId") ? { companyId: form.get("companyId") } : {};
+      const { data, problem } = checkInput(partyChangesSchema, { ...typed, ...moved });
+      if (!data) return { error: problem };
+      const sameName = data.name ? await whySameName(data.name, company, form, own) : null;
       const before = { ...opened, companyId: opened.company.id };
-      return data ? saveParty(opened.id, changedOnly(data, before)) : { error: problem };
+      return sameName ? { error: sameName } : saveParty(opened.id, changedOnly(data, before));
     }
     const { data, problem } = checkInput(newPartySchema, { ...typed, companyId });
-    return data ? addParty(data) : { error: problem };
+    if (!data) return { error: problem };
+    const sameName = await whySameName(data.name, company, form);
+    return sameName ? { error: sameName } : addParty(data);
   }
 
   return (
@@ -74,8 +85,8 @@ export function PartyForm({
           router.push(opened ? partyPath(opened.id) : inCompany(PARTIES_PATH, companyId))
         }
       >
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Name" name="name" required defaultValue={opened?.name} autoComplete="off" />
+        <div className="grid items-start gap-4 sm:grid-cols-2">
+          <PartyNameField companyId={company} defaultValue={opened?.name} own={own} />
           <Field
             label="Abbreviation"
             name="abbreviation"
@@ -104,7 +115,13 @@ export function PartyForm({
           </div>
           {move && companies && companies.length > 1 && (
             <div className="sm:col-span-2">
-              <CompanyField companies={companies} billed={move.billed} current={party.company} />
+              <CompanyField
+                companies={companies}
+                billed={move.billed}
+                current={party.company}
+                chosen={company}
+                onChoose={setChosen}
+              />
             </div>
           )}
           <div className="sm:col-span-2">
@@ -126,13 +143,16 @@ function CompanyField({
   companies,
   billed,
   current,
+  chosen,
+  onChoose,
 }: {
   companies: Company[];
   billed: Move["billed"];
   current: Company;
+  /** The id of the company it is to be in. */
+  chosen: string;
+  onChoose: (companyId: string) => void;
 }) {
-  const [chosen, setChosen] = useState(current.id);
-
   if (billed !== false) {
     return (
       <div className="text-sm">
@@ -150,9 +170,8 @@ function CompanyField({
     <SelectField
       label="Company"
       name="companyId"
-      // Left to itself, the browser would choose the first if the one chosen were deleted.
-      value={companies.some(({ id }) => id === chosen) ? chosen : current.id}
-      onChange={(event) => setChosen(event.target.value)}
+      value={chosen}
+      onChange={(event) => onChoose(event.target.value)}
       hint="You can move the party until a bill names it."
     >
       {companies.map(({ id, name }) => (

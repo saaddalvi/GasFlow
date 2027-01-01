@@ -192,3 +192,20 @@ test("a party moved as its new company is deleted leaves neither without the oth
     expect(companies.map(({ id }) => id)).toContain((await view(party)).company.id);
   }
 });
+
+test("a whole name is looked up in one company, and again in the one a party moves to", async () => {
+  const { company, deccan, customer, change, get } = await start();
+  const named = async (asked: typeof company) => {
+    const query = new URLSearchParams({ companyId: asked.id, named: "city hospital" });
+    const response = await get(`/api/parties?${query.toString()}`);
+    return partyListSchema.parse(response.json()).parties.map(({ id }) => id);
+  };
+
+  expect(await named(company)).toEqual([customer.id]);
+  expect(await named(deccan)).toEqual([]);
+
+  expect((await change(customer, { companyId: deccan.id })).statusCode).toBe(200);
+
+  expect(await named(company)).toEqual([]);
+  expect(await named(deccan)).toEqual([customer.id]);
+});

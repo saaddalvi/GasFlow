@@ -2,7 +2,7 @@
 
 import type { Bill, Gas } from "@gasflow/shared";
 import { buttonStyles } from "./button-styles";
-import { Field, SelectField } from "./fields";
+import { CountField, SelectField } from "./fields";
 
 /** A line of a dispatch bill as it stands on a form, whatever has been filled in so far. */
 export interface DispatchFormLine {
@@ -172,23 +172,17 @@ function DispatchLineFields({
         </SelectField>
       </div>
       <div className="min-w-0">
-        <Field
+        <CountField
           label="Filled"
-          type="number"
-          inputMode="numeric"
           min={0}
-          step={1}
           value={line.filled}
           onChange={(event) => onChange({ ...line, filled: event.target.value })}
         />
       </div>
       <div className="min-w-0">
-        <Field
+        <CountField
           label="Empty returned"
-          type="number"
-          inputMode="numeric"
           min={0}
-          step={1}
           value={line.empty}
           onChange={(event) => onChange({ ...line, empty: event.target.value })}
         />

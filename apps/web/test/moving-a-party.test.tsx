@@ -63,15 +63,18 @@ interface Answers {
   bills: number | null;
   /** The companies as the top bar loaded them, if that was a while ago. */
   inTopBar?: Company[];
+  /** Who already has the name, in the company it is asked about. */
+  sameName?: Party[];
 }
 
-async function page({ companies, bills, inTopBar }: Answers) {
+async function page({ companies, bills, inTopBar, sameName = [] }: Answers) {
   const asked = answerApi({
     [`/api/parties/${mehta.id}`]: mehta,
     "/api/companies": companies && {
       companies: companies.map((company) => ({ ...company, parties: 1 })),
     },
     "/api/bills": bills !== null && { bills: [], total: bills, page: 1, pageSize: 50 },
+    "/parties/named": { parties: sameName, total: sameName.length, page: 1, pageSize: 50 },
   });
   const edit = await EditPartyPage({ params: Promise.resolve({ partyId: mehta.id }) });
   return {
@@ -129,6 +132,38 @@ describe("a party that no bill names", () => {
     expect(companyField()!.value).toBe(B.id);
     await save();
     expect(saveParty).toHaveBeenCalledExactlyOnceWith(mehta.id, {});
+  });
+});
+
+describe("a name that someone in the company moved to has", () => {
+  const namesake = { ...mehta, id: "66666666-6666-4666-8666-666666666666", company: A };
+
+  test("has to be said to be another customer's first", async () => {
+    const { asked } = await open({ companies: [A, B], bills: 0, sameName: [namesake] });
+    await userEvent.selectOptions(companyField()!, A.id);
+    await userEvent.click(await screen.findByLabelText("This is a different customer"));
+    await save();
+    expect(saveParty).toHaveBeenCalledExactlyOnceWith(mehta.id, { companyId: A.id });
+    const query = new URLSearchParams(
+      asked.find((path) => path.startsWith("/parties/named?"))?.split("?")[1],
+    );
+    expect(Object.fromEntries(query)).toEqual({ companyId: A.id, named: mehta.name });
+  });
+
+  test("holds back a move sent before the names were looked up", async () => {
+    await open({ companies: [A, B], bills: 0, sameName: [namesake] });
+    await userEvent.selectOptions(companyField()!, A.id);
+    await save();
+    expect((await screen.findByRole("alert")).textContent).toMatch(/already has this name/);
+    expect(saveParty).not.toHaveBeenCalled();
+  });
+
+  test("is not asked about while the customer stays", async () => {
+    const { asked } = await open({ companies: [A, B], bills: 0, sameName: [namesake] });
+    await userEvent.type(screen.getByLabelText(/^Mobile/), "98200");
+    await save();
+    expect(saveParty).toHaveBeenCalledOnce();
+    expect(asked.some((path) => path.startsWith("/parties/named"))).toBe(false);
   });
 });
 

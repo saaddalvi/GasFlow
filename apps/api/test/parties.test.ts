@@ -451,3 +451,25 @@ test.each([
   expect(response.statusCode).toBe(400);
   expect(response.json()).toMatchObject({ message });
 });
+
+test("staff find who already has a whole name, in any capitals and spacing", async () => {
+  const { addCustomers, listNames } = await startAsStaff();
+  await addCustomers(
+    "City  Hospital",
+    "city hospital",
+    "City Hospital Annexe",
+    "100% Gas",
+    "100 Gas",
+  );
+
+  const named = (name: string) => listNames(new URLSearchParams({ named: name }).toString());
+
+  // Spaces within a name are kept as one, so these two read and match alike.
+  const found = await named(" CITY   hospital ");
+  // Names that differ only in capitals come in no set order.
+  expect(found.toSorted()).toEqual(["City Hospital", "city hospital"]);
+  expect(await named("City")).toEqual([]);
+  // Nothing in a name is taken as a pattern.
+  expect(await named("100% Gas")).toEqual(["100% Gas"]);
+  expect(await named("100_Gas")).toEqual([]);
+});

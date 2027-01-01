@@ -3,10 +3,14 @@
 import { partyListSchema, PARTY_TYPE_NAMES, type Party, type PartyType } from "@gasflow/shared";
 import { buttonStyles } from "@/components/button-styles";
 import { SearchPicker } from "@/components/search-picker";
+import { listedDetail, partyDetail, type PartyDetails } from "@/lib/party-detail";
 import { NEW_BILL_PATH } from "@/lib/routes";
 
-/** The party on a bill, as much of one as the picker shows. */
-export type ChosenParty = Pick<Party, "id" | "name">;
+/**
+ * The party on a bill, as much of one as the picker shows. A saved bill gives no
+ * details of its party.
+ */
+export type ChosenParty = Pick<Party, "id" | "name"> & PartyDetails;
 
 /**
  * A box to search a company's active parties of one type by name and choose one, or
@@ -32,13 +36,15 @@ export function PartyPicker({
       label={PARTY_TYPE_NAMES[type]}
       noun={type}
       chosen={chosen}
-      onChoose={(party: Party | null) => onChoose(party && { id: party.id, name: party.name })}
+      onChoose={(party: Party | null) => onChoose(party)}
       address={(search) =>
         `${NEW_BILL_PATH}/parties?${new URLSearchParams({ companyId, type, search }).toString()}`
       }
       schema={partyListSchema}
       read={({ parties, total }) => ({ options: parties, total })}
-      detail={(party) => party.mobile}
+      detail={listedDetail}
+      chosenNote={chosen && partyDetail(chosen)}
+      otherwise="or add one with + New"
     >
       {(typed, close) => (
         <button

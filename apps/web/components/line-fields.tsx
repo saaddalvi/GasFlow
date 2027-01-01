@@ -2,7 +2,7 @@
 
 import { type BillLine, type Gas } from "@gasflow/shared";
 import { buttonStyles } from "./button-styles";
-import { Field, SelectField } from "./fields";
+import { CountField, SelectField } from "./fields";
 
 /** A line of a bill as it stands on a form, whatever has been filled in so far. */
 export interface FormLine {
@@ -137,12 +137,9 @@ function LineFields({
         </SelectField>
       </div>
       <div className="min-w-0">
-        <Field
+        <CountField
           label="Quantity"
-          type="number"
-          inputMode="numeric"
           min={1}
-          step={1}
           required={!line.optional}
           value={line.quantity}
           onChange={(event) => onChange({ ...line, quantity: event.target.value })}

@@ -179,7 +179,7 @@ function Form({
                 ))}
               </SelectField>
             )}
-            <BillDateField startDate={startDate} value={date} onChange={setDate} />
+            <BillDateField startDate={startDate} today={today} value={date} onChange={setDate} />
             {type === "write_off" && (
               <SelectField
                 label="Written off from"

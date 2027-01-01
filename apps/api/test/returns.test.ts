@@ -8,6 +8,9 @@ async function start(options?: { startDate: string | null }) {
   return { ...agency, customer };
 }
 
+/** A customer added with a name alone. */
+const NO_DETAILS = { mobile: null, contactPerson: null, address: null };
+
 test("pending cylinders are listed oldest first, one row for each bill and gas", async () => {
   const { customer, enter, dispatch, asLines, gas, pending } = await start();
   const later = await dispatch(customer.id, {
@@ -126,8 +129,8 @@ test("the picker lists active customers with what each has pending", async () =>
 
   expect(await agency.returnCustomers()).toEqual({
     customers: [
-      { id: clinic.id, name: "Apollo Clinic", mobile: null, pending: 0 },
-      { id: customer.id, name: "City Hospital", mobile: null, pending: 7 },
+      { id: clinic.id, name: "Apollo Clinic", ...NO_DETAILS, pending: 0 },
+      { id: customer.id, name: "City Hospital", ...NO_DETAILS, pending: 7 },
     ],
     total: 2,
     page: 1,

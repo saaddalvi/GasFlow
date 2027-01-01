@@ -31,6 +31,8 @@ export function SearchPicker<Answer, Option extends Choice>({
   schema,
   read,
   detail,
+  chosenNote,
+  otherwise = "or clear the box",
   focused = false,
   optional = false,
   children,
@@ -50,8 +52,12 @@ export function SearchPicker<Answer, Option extends Choice>({
   /** Checks what came back. It must not change between renders. */
   schema: { parse: (body: unknown) => Answer };
   read: (answer: Answer) => Matches<Option>;
-  /** A second line under an option's name. */
-  detail?: (option: Option) => React.ReactNode;
+  /** A second line under an option's name, given every option listed with it. */
+  detail?: (option: Option, listed: Option[]) => React.ReactNode;
+  /** Said under the box about the one chosen, to tell it from others of its name. */
+  chosenNote?: React.ReactNode;
+  /** What can be done besides choosing from the list, when what is typed is not chosen. */
+  otherwise?: string;
   /** Whether the box takes the focus when it appears. */
   focused?: boolean;
   /** Whether it may be left blank. Otherwise its form is to see that one is chosen. */
@@ -83,13 +89,17 @@ export function SearchPicker<Answer, Option extends Choice>({
     list.current?.children[marked]?.scrollIntoView({ block: "nearest" });
   }, [marked]);
 
-  // A name typed but not chosen would be saved as blank, so the form is held back.
-  const unchosen = optional && !chosen && typed.trim() !== "";
+  // A name typed but not chosen looks much like a chosen one and counts as none, so
+  // the form is held back, and the box says so once the list is out of the way.
+  const unchosen = !chosen && typed.trim() !== "";
+  const warned = unchosen && !open;
+  const what = label.toLowerCase();
+  const noteId = `${id}-note`;
   useEffect(() => {
     input.current?.setCustomValidity(
-      unchosen ? `Choose a ${noun} from the list, or clear the box.` : "",
+      unchosen ? `Choose a ${what} from the list, ${otherwise}.` : "",
     );
-  }, [unchosen, noun]);
+  }, [unchosen, what, otherwise]);
 
   // The list always opens, and changes, with its first option marked.
   function show() {
@@ -122,74 +132,88 @@ export function SearchPicker<Answer, Option extends Choice>({
   }
 
   return (
-    <Labelled label={label} hint={optional ? "Optional." : undefined} required={!optional}>
-      {({ id: inputId, "aria-describedby": hintId }) => (
-        <>
-          <div className="relative flex min-w-0 flex-1">
-            <input
-              ref={input}
-              id={inputId}
-              role="combobox"
-              aria-expanded={expanded}
-              aria-controls={listId}
-              aria-autocomplete="list"
-              aria-activedescendant={expanded ? optionId(marked) : undefined}
-              aria-required={!optional}
-              aria-describedby={hintId}
-              autoComplete="off"
-              placeholder="Search by name"
-              value={chosen ? chosen.name : typed}
-              data-chosen={chosen?.id}
-              onChange={(event) => {
-                setTyped(event.target.value);
-                show();
-                if (chosen) onChoose(null);
-              }}
-              onFocus={(event) => event.target.select()}
-              onClick={show}
-              onKeyDown={onKeyDown}
-              onBlur={() => setOpen(false)}
-              className={controlStyles}
-            />
-            {open && (
-              // Keeps the box focused while the list is pressed or scrolled.
-              <div
-                onMouseDown={(event) => event.preventDefault()}
-                className="absolute inset-x-0 top-full z-20 mt-1 rounded-lg border border-slate-200 bg-white shadow-lg"
-              >
-                <ul
-                  ref={list}
-                  id={listId}
-                  role="listbox"
-                  aria-label={plural}
-                  className="max-h-64 overflow-y-auto"
+    <div>
+      <Labelled label={label} hint={optional ? "Optional." : undefined} required={!optional}>
+        {({ id: inputId, "aria-describedby": hintId }) => (
+          <>
+            <div className="relative flex min-w-0 flex-1">
+              <input
+                ref={input}
+                id={inputId}
+                role="combobox"
+                aria-expanded={expanded}
+                aria-controls={listId}
+                aria-autocomplete="list"
+                aria-activedescendant={expanded ? optionId(marked) : undefined}
+                aria-required={!optional}
+                aria-invalid={warned || undefined}
+                aria-describedby={[hintId, noteId].filter(Boolean).join(" ")}
+                autoComplete="off"
+                placeholder="Search by name"
+                value={chosen ? chosen.name : typed}
+                data-chosen={chosen?.id}
+                onChange={(event) => {
+                  setTyped(event.target.value);
+                  show();
+                  if (chosen) onChoose(null);
+                }}
+                onFocus={(event) => event.target.select()}
+                onClick={show}
+                onKeyDown={onKeyDown}
+                onBlur={() => setOpen(false)}
+                className={`${controlStyles} aria-invalid:border-rose-500`}
+              />
+              {open && (
+                // Keeps the box focused while the list is pressed or scrolled.
+                <div
+                  onMouseDown={(event) => event.preventDefault()}
+                  className="absolute inset-x-0 top-full z-20 mt-1 rounded-lg border border-slate-200 bg-white shadow-lg"
                 >
-                  {found.map((option, index) => (
-                    <li
-                      key={option.id}
-                      id={optionId(index)}
-                      role="option"
-                      aria-selected={index === marked}
-                      onClick={() => choose(option)}
-                      className={`cursor-pointer px-3 py-2 text-sm wrap-anywhere ${
-                        index === marked ? "bg-brand-50" : "hover:bg-slate-50"
-                      }`}
-                    >
-                      {option.name}
-                      {detail && (
-                        <span className="block text-slate-500 empty:hidden">{detail(option)}</span>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-                <Note plural={plural} noMatch={noMatch} answer={answer} matches={matches} />
-              </div>
-            )}
-          </div>
-          {children?.(search.trim(), () => setOpen(false))}
-        </>
-      )}
-    </Labelled>
+                  <ul
+                    ref={list}
+                    id={listId}
+                    role="listbox"
+                    aria-label={plural}
+                    className="max-h-64 overflow-y-auto"
+                  >
+                    {found.map((option, index) => (
+                      <li
+                        key={option.id}
+                        id={optionId(index)}
+                        role="option"
+                        aria-selected={index === marked}
+                        onClick={() => choose(option)}
+                        className={`cursor-pointer px-3 py-2 text-sm wrap-anywhere ${
+                          index === marked ? "bg-brand-50" : "hover:bg-slate-50"
+                        }`}
+                      >
+                        {option.name}
+                        {detail && (
+                          <span className="line-clamp-2 text-slate-500 empty:hidden">
+                            {detail(option, found)}
+                          </span>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                  <Note plural={plural} noMatch={noMatch} answer={answer} matches={matches} />
+                </div>
+              )}
+            </div>
+            {children?.(search.trim(), () => setOpen(false))}
+          </>
+        )}
+      </Labelled>
+      <div id={noteId} aria-live="polite" className="text-sm wrap-anywhere">
+        {warned ? (
+          <p className="mt-1 text-rose-700">
+            No {what} chosen. Pick one from the list, {otherwise}.
+          </p>
+        ) : (
+          chosen && chosenNote && <p className="mt-1 line-clamp-2 text-slate-500">{chosenNote}</p>
+        )}
+      </div>
+    </div>
   );
 }
 

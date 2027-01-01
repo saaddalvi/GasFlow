@@ -101,11 +101,14 @@ beforeEach(() => {
   user = userEvent.setup();
   vi.stubGlobal(
     "fetch",
-    vi.fn(() =>
-      Promise.resolve(
-        Response.json({ parties: [mehta, otherMehta], total: 2, page: 1, pageSize: 20 }),
-      ),
-    ),
+    vi.fn((address: string) => {
+      // Who has a whole name, if that is what is asked, and otherwise everyone.
+      const named = new URL(address, "http://web.test").searchParams.get("named");
+      const parties = [mehta, otherMehta].filter(({ name }) => named === null || name === named);
+      return Promise.resolve(
+        Response.json({ parties, total: parties.length, page: 1, pageSize: 20 }),
+      );
+    }),
   );
 });
 

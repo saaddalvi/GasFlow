@@ -135,7 +135,7 @@ function Form({
                 value={paperNumber}
                 onChange={(event) => setPaperNumber(event.target.value)}
               />
-              <BillDateField startDate={startDate} value={date} onChange={setDate} />
+              <BillDateField startDate={startDate} today={today} value={date} onChange={setDate} />
               <div className="sm:col-span-2 lg:col-span-1">
                 <PartyPicker
                   companyId={companyId}

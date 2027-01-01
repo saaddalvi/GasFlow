@@ -2,7 +2,7 @@
 
 import { checkInput, MOST_OVERDUE_DAYS, newOverdueLimitSchema } from "@gasflow/shared";
 import { ActionDialog } from "@/components/action-dialog";
-import { Field } from "@/components/fields";
+import { CountField } from "@/components/fields";
 import type { Outcome } from "@/lib/api";
 import { setOverdueLimit } from "./actions";
 
@@ -23,14 +23,11 @@ export function OverdueLimitDialog({ days }: { days: number }) {
       submitLabel="Save limit"
       action={submit}
     >
-      <Field
+      <CountField
         label="Days"
         name="days"
-        type="number"
-        inputMode="numeric"
         min={1}
         max={MOST_OVERDUE_DAYS}
-        step={1}
         defaultValue={days}
         required
       />

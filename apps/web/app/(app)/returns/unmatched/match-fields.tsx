@@ -3,7 +3,7 @@
 import { pendingBillName, pendingListSchema, type UnmatchedRow } from "@gasflow/shared";
 import { Link } from "@/components/link";
 import { useState } from "react";
-import { Field, SelectField } from "@/components/fields";
+import { CountField, SelectField } from "@/components/fields";
 import { LoadState } from "@/components/load-state";
 import { formatDate } from "@/lib/dates";
 import { NEW_BILL_PATH, RETURN_LOOKUP_PATH } from "@/lib/routes";
@@ -79,15 +79,12 @@ export function MatchFields({
         ))}
       </SelectField>
       {row && <input type="hidden" name="billName" value={pendingBillName(row.bill)} />}
-      <Field
+      <CountField
         label="Quantity"
         name="quantity"
-        type="number"
-        inputMode="numeric"
         required
         min={1}
         max={most}
-        step={1}
         value={typed ?? String(most)}
         onChange={(event) => setTyped(event.target.value)}
       />

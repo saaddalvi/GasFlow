@@ -1,11 +1,12 @@
 "use client";
 
-import { PARTY_TYPE_NAMES, partyListSchema, type Party } from "@gasflow/shared";
+import { partyListSchema, type Party } from "@gasflow/shared";
 import { SearchForm } from "@/components/search-form";
 import { useState } from "react";
 import { buttonStyles } from "@/components/button-styles";
 import { Field } from "@/components/fields";
 import { SearchPicker, type Choice } from "@/components/search-picker";
+import { listedDetail } from "@/lib/party-detail";
 import { STOCK_CARD_PATH } from "@/lib/routes";
 
 /**
@@ -44,7 +45,9 @@ export function CardFilters({
           }
           schema={partyListSchema}
           read={({ parties, total }) => ({ options: parties, total })}
-          detail={({ type, active }) => `${PARTY_TYPE_NAMES[type]}${active ? "" : " · Inactive"}`}
+          detail={(found, listed) =>
+            [!found.active && "Inactive", listedDetail(found, listed)].filter(Boolean).join(" · ")
+          }
         />
         {chosen && <input type="hidden" name="partyId" value={chosen.id} />}
         <Field

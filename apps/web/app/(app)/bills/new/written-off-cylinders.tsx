@@ -2,7 +2,7 @@
 
 import { pendingBillName, pendingListSchema } from "@gasflow/shared";
 import { useState } from "react";
-import { Field, SelectField } from "@/components/fields";
+import { CountField, SelectField } from "@/components/fields";
 import { LoadState } from "@/components/load-state";
 import { formatDate } from "@/lib/dates";
 import { RETURN_LOOKUP_PATH } from "@/lib/routes";
@@ -103,15 +103,12 @@ export function WrittenOffCylinders({
           </option>
         ))}
       </SelectField>
-      <Field
+      <CountField
         label="Quantity"
         name="quantity"
-        type="number"
-        inputMode="numeric"
         required
         min={1}
         max={row?.pending}
-        step={1}
         value={quantity}
         onChange={(event) => setTyped({ quantity: event.target.value, for: typingFor })}
         hint={row && `At most ${row.pending}, which is all that is pending.`}

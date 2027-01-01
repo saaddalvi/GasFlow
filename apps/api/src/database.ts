@@ -27,6 +27,15 @@ export function isMissing(error: unknown): boolean {
 
 /** Matches text that has this in it, in any capitals. */
 export function containing(text: string) {
-  // As itself in a LIKE pattern, which Prisma leaves to its caller.
-  return { contains: text.replace(/[\\%_]/g, "\\$&"), mode: "insensitive" as const };
+  return { contains: asItself(text), mode: "insensitive" as const };
+}
+
+/** Matches text that is this and no more, in any capitals. */
+export function sameAs(text: string) {
+  return { equals: asItself(text), mode: "insensitive" as const };
+}
+
+/** Text as itself in a LIKE pattern, which Prisma leaves to its caller. */
+function asItself(text: string): string {
+  return text.replace(/[\\%_]/g, "\\$&");
 }

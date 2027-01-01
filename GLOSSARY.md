@@ -101,6 +101,6 @@ Every cylinder the agency has that is not with a customer, shared by every compa
 _Avoid_: Warehouse, godown, store, location
 
 **Customer**:
-Someone who receives cylinders from the shop and is expected to return them. A customer belongs to exactly one company, so someone who deals with two is two customers.
+Someone who receives cylinders from the shop and is expected to return them. A customer belongs to exactly one company, so someone who deals with two is two customers. Two customers of one company may share a name, once staff have said that they are different.
 _Avoid_: Client, buyer
 
